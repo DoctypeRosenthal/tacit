@@ -435,7 +435,7 @@ FocusScope {
                             elide: Text.ElideLeft
                             text: {
                                 const controller = workspace.controller;
-                                if (controller.ui.searching && (workspace.listLoading || controller.loadingOlderMail))
+                                if (controller.ui.searching && !controller.rows.length && (workspace.listLoading || controller.loadingOlderMail))
                                     return qsTr("Searching… · All accounts, all folders");
                                 if (controller.ui.searching && workspace.listError)
                                     return qsTr("All accounts, all folders");
@@ -509,6 +509,50 @@ FocusScope {
                     Layout.rightMargin: workspace.t.space.xxl
                     Layout.topMargin: gmailCategoryBar.visible ? 0 : workspace.t.space.l
                     color: Qt.alpha(workspace.t.inkMain, workspace.t.wash.hover + 0.02)
+                }
+                Column {
+                    id: searchImportStatus
+                    objectName: "olderMailFooter"
+                    readonly property var progress: workspace.controller.olderImportProgress
+                    visible: workspace.controller.ui.searching && workspace.controller.loadingOlderMail
+                    Layout.fillWidth: true
+                    Layout.leftMargin: workspace.t.space.xxl
+                    Layout.rightMargin: workspace.t.space.xxl
+                    Layout.topMargin: workspace.t.space.s
+                    spacing: workspace.t.space.s
+
+                    K.TacitText {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        ink: "sec"
+                        text: workspace.controller.olderImportWaitingForProvider
+                            ? qsTr("Waiting for your mail provider. Older search results may still be missing.")
+                            : searchImportStatus.progress.interrupted
+                            ? qsTr("Loading older mail was interrupted. Older search results may be missing.")
+                            : qsTr("Mail is still being imported. Search results may be incomplete.")
+                    }
+                    K.TacitText {
+                        width: parent.width
+                        ink: "sec"
+                        wrapMode: Text.Wrap
+                        visible: !searchImportStatus.progress.waiting && searchImportStatus.progress.total > searchImportStatus.progress.saved
+                        text: qsTr("%Ln email(s) still to download from your accounts.", "",
+                            searchImportStatus.progress.total - searchImportStatus.progress.saved)
+                    }
+                    K.Progress {
+                        width: parent.width
+                        label: qsTr("Loading older mail")
+                        visible: !searchImportStatus.progress.waiting && searchImportStatus.progress.total > 0
+                        value: searchImportStatus.progress.total > 0 ? searchImportStatus.progress.saved / searchImportStatus.progress.total : 0
+                    }
+                    K.TacitText {
+                        objectName: "searchImportEmpty"
+                        visible: !workspace.listLoading && !workspace.listError && !workspace.controller.rows.length
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        ink: "sec"
+                        text: qsTr("No matches yet in downloaded mail.")
+                    }
                 }
                 K.PageState {
                     id: listState
@@ -742,39 +786,6 @@ FocusScope {
                             mailList.departing = [];
                         }
                     }
-                    view.footer: Column {
-                        id: olderMailFooter
-                        objectName: "olderMailFooter"
-                        readonly property var progress: workspace.controller.olderImportProgress
-                        visible: workspace.controller.ui.searching && workspace.controller.loadingOlderMail
-                        width: mailList.view.width
-                        height: visible ? implicitHeight : 0
-                        spacing: workspace.t.space.s
-
-                        K.TacitText {
-                            width: parent.width
-                            wrapMode: Text.Wrap
-                            ink: "sec"
-                            text: workspace.controller.olderImportWaitingForProvider
-                                ? qsTr("Waiting for your mail provider. Older search results may still be missing.")
-                                : olderMailFooter.progress.interrupted
-                                ? qsTr("Loading older mail was interrupted. Older search results may be missing.")
-                                : qsTr("Older search results may still be missing while older mail loads.")
-                        }
-                        K.TacitText {
-                            width: parent.width
-                            ink: "sec"
-                            visible: !olderMailFooter.progress.waiting
-                            text: qsTr("%L1 of %L2 older messages saved.")
-                                .arg(olderMailFooter.progress.saved).arg(olderMailFooter.progress.total)
-                        }
-                        K.Progress {
-                            width: parent.width
-                            label: qsTr("Loading older mail")
-                            going: olderMailFooter.progress.waiting && !olderMailFooter.progress.interrupted
-                            value: olderMailFooter.progress.total > 0 ? olderMailFooter.progress.saved / olderMailFooter.progress.total : 0
-                        }
-                    }
                     view.add: Transition {
                         enabled: !mailList.resettingScope && !workspace.controller.ui.searching
                         NumberAnimation {
@@ -975,7 +986,7 @@ FocusScope {
             ? workspace.controller.removalTotal : workspace.controller.importTotal
         Headline {
             width: parent.width
-            text: workspace.removingLocalMail ? qsTr("Removing local mail") : qsTr("Getting your mail")
+            text: workspace.removingLocalMail ? qsTr("Removing local mail") : qsTr("Importing the last year of mail…")
         }
         K.TacitText {
             width: parent.width
@@ -1014,9 +1025,16 @@ FocusScope {
                 && !workspace.controller.firstImportInterrupted && workspace.controller.importPreparation !== 3
                 && (mailProgress.total < 0 || mailProgress.completed < mailProgress.total
                     || workspace.controller.importPreparation === 10)
-            label: qsTr("Importing mail")
+            label: qsTr("Importing the last year of mail")
             going: mailProgress.total < 0 || workspace.controller.importPreparation === 10
             value: mailProgress.total > 0 ? mailProgress.completed / mailProgress.total : 0
+        }
+        K.TacitText {
+            visible: !workspace.removingLocalMail
+            width: parent.width
+            wrapMode: Text.Wrap
+            ink: "sec"
+            text: qsTr("You can use your inbox as soon as this finishes. Older mail will be imported in the background.")
         }
         Item {
             width: parent.width
