@@ -395,6 +395,7 @@ Item {
             return naturalHeight;
         }
         clip: true
+        flickableDirection: Flickable.VerticalFlick
         boundsBehavior: Flickable.StopAtBounds
         onMovementStarted: reader.beginUserScroll()
         onContentYChanged: {
@@ -614,7 +615,7 @@ Item {
                     <= Math.abs(event.pixelDelta.y) + Math.abs(event.angleDelta.y)) return false;
             for (const slot of reader.controller.htmlCache.slots) {
                 const html = slot.item;
-                if (!slot.owner || !html?.visible || !html.enabled) continue;
+                if (!slot.owner || !html?.visible || !html.ready) continue;
                 const point = readingGlide.mapToItem(html, event.x, event.y);
 
                 if (point.x < 0 || point.x >= html.width || point.y < 0 || point.y >= html.height) continue;

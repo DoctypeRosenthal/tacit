@@ -1,16 +1,24 @@
 cmake_minimum_required(VERSION 3.21)
 project(GrammaHtmlEngine LANGUAGES CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Qml Network WebEngineCore WebEngineQuick)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Qml Quick Network Widgets)
 qt_policy(SET QTP0001 NEW)
 set(CMAKE_AUTOMOC ON)
+
+include(FetchContent)
+set(QLITEHTML_LIBRARY_TYPE STATIC)
+FetchContent_Declare(qlitehtml
+    GIT_REPOSITORY https://code.qt.io/playground/qlitehtml.git
+    GIT_TAG dcab056bcf28fee0b7098f3ba4b4d9ee995e6ce6
+)
+FetchContent_MakeAvailable(qlitehtml)
+set_property(DIRECTORY "${qlitehtml_SOURCE_DIR}/tests/manual/browser" PROPERTY EXCLUDE_FROM_ALL TRUE)
 
 set(GRAMMA_QML_IMPORT_DIR "${CMAKE_BINARY_DIR}/qml" CACHE PATH "gràmma QML module output")
 qt_add_qml_module(GrammaHtmlEngine
     URI Gramma.Html
     OUTPUT_DIRECTORY "${GRAMMA_QML_IMPORT_DIR}/Gramma/Html"
-    SOURCES webprofile.h
+    SOURCES litehtmlitem.h litehtmlitem.cpp
 )
-set_target_properties(GrammaHtmlEngine PROPERTIES AUTOMOC ON)
 target_compile_features(GrammaHtmlEngine PRIVATE cxx_std_17)
-target_link_libraries(GrammaHtmlEngine PRIVATE Qt6::Qml Qt6::Network Qt6::WebEngineCore Qt6::WebEngineQuick)
+target_link_libraries(GrammaHtmlEngine PRIVATE Qt6::Qml Qt6::Quick Qt6::Network qlitehtml litehtml)

@@ -360,12 +360,12 @@ Column {
                     }
                 }
                 property real reveal: 0
-                readonly property bool cachedReady: !!htmlBody.item?.ready && !htmlBody.loading
                 width: message.textWidth
                 height: 0
                 visible: state !== ""
                 clip: true
-                state: htmlBody.item?.displayReady ? "ready" : htmlBody.loading ? "loading" : ""
+                state: htmlBody.item?.displayReady && htmlBody.implicitHeight > 0 ? "ready"
+                    : htmlBody.loading ? "loading" : ""
 
                 Item {
                     id: htmlBody
@@ -386,7 +386,7 @@ Column {
                         historyExpanded: message.quotedHistoryExpanded})
                     property var cache: message.controller.htmlCache
                     property bool initialized: false
-                    implicitHeight: lease?.implicitHeight ?? 0
+                    implicitHeight: item?.implicitHeight ?? 0
                     width: parent.width
                     // Keep the mail's own background below the remote progress surface.
                     opacity: item?.displayReady ? 1 : 0
@@ -447,7 +447,6 @@ Column {
 
                 transitions: Transition {
                     id: htmlArrival
-                    from: "loading"
                     to: "ready"
                     SequentialAnimation {
                         NumberAnimation {
@@ -457,8 +456,6 @@ Column {
                             easing.type: Easing.BezierSpline
                             easing.bezierCurve: K.Kit.motion("arriveSmall").curve
                         }
-                        // Let Chromium paint the newly exposed viewport before revealing it.
-                        PauseAnimation { duration: K.Kit.reducedMotion ? 0 : 140 }
                         NumberAnimation {
                             target: htmlPresentation
                             property: "reveal"

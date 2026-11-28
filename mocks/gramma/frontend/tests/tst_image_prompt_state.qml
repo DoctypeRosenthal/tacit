@@ -9,11 +9,8 @@ Item {
     width: 1720; height: 972
     QtObject {
         id: clientProbe
-        property int ticket: 0
         signal imagePoliciesChanged()
         signal messageImagesAllowed(string id, bool ok)
-        signal imageStateLoaded(string id, int ticket, var result, bool ok)
-        function inspectImages(id) { return ++ticket; }
     }
     Mail.WorkspaceSession { id: session; reduceAction: Fixture.reduce; queryRows: Fixture.results }
     Mail.Workspace { id: workspace; anchors.fill: parent; controller: session }
@@ -29,37 +26,29 @@ Item {
             K.Kit.reducedMotion = true;
             session.htmlCache.invalidate();
             const data = Fixture.initial("read");
-            Store.find(data, "studio").bodyHtml = "<p>Local HTML body</p>";
-            session.data = data; session.act("select", {id: "studio"});
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
-            const browser = findChild(workspace, "mailHtmlBrowser");
+            const kind = row.allowed ? "allow-slow" : row.cached ? "cached" : "blocked";
+            const url = "https://images.example.invalid/" + kind;
+            Store.find(data, "studio").bodyHtml = '<p>Local HTML body</p><img src="' + url + '">';
+            session.data = data;
+            session.act("select", {id: "studio"});
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
+            const document = findChild(workspace, "liteHtmlDocument");
             const surface = findChild(workspace, "htmlSurface-studio");
             const button = findChild(workspace, "loadImages-studio");
-            surface.item.mailboxClient = clientProbe;
-            let inserted = false;
-            browser.runJavaScript("(() => { const img = document.createElement('img');"
-                + " Object.defineProperty(img, 'currentSrc', {value: 'https://example.invalid/image.png'});"
-                + " Object.defineProperty(img, 'src', {get: () => 'data:', set: () => {}});"
-                + " Object.defineProperty(img, 'complete', {get: () => document.body.dataset.finished === 'yes'});"
-                + " document.body.append(img); return true; })()", 1, value => { inserted = value; });
-            tryVerify(() => inserted);
-            browser.loaded = false; browser.loadingMessage = true;
-            browser.inspectImageState(["https://example.invalid/image.png"]);
-            clientProbe.imageStateLoaded("studio", browser.imageStateTicket, {
-                cached_images: row.cached ? [{url: "https://example.invalid/image.png"}] : [],
-                origin_allowed: row.allowed
-            }, true);
-            browser.fitDocument();
-            tryVerify(() => surface.item.imagePromptReady);
-            verify(!browser.loaded, "The per-image check remains pending");
-            compare(button.visible, row.prompt);
-            compare(surface.opacity, 1);
-            // Permission changes invalidate any earlier status response.
-            browser.refreshPermissions();
-            clientProbe.imageStateLoaded("studio", clientProbe.ticket, {cached_images: [], origin_allowed: false}, true);
-            if (!row.prompt) verify(!surface.item.hasExternalImages);
-            browser.runJavaScript("document.body.dataset.finished = 'yes';", 1, () => {});
-            tryVerify(() => browser.loaded);
+            surface.lease.documentData = Object.assign({}, surface.lease.documentData, {client: clientProbe});
+            tryVerify(() => document.probingImages || document.loadingOriginImages
+                || document.resolvedImageUrls.includes(url));
+            if (document.probingImages) verify(!button.visible);
+            tryVerify(() => !document.probingImages);
+            tryCompare(button, "visible", row.prompt);
+            if (row.allowed) {
+                tryVerify(() => document.loadingOriginImages || document.resolvedImageUrls.includes(url));
+                clientProbe.imagePoliciesChanged();
+                tryVerify(() => document.resolvedImageUrls.includes(url));
+                compare(document.finishedOriginImages, 1);
+            }
+            tryCompare(surface, "opacity", 1);
+            compare(findChild(surface.item, "liteHtmlDocument"), document);
         }
     }
 }

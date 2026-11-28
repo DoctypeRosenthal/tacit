@@ -209,16 +209,6 @@ public:
             });
     }
 
-    Q_INVOKABLE int inspectImages(const QString &messageId)
-    {
-        const int ticket = ++nextImageStateTicket;
-        requestJson("GET", "/v1/messages/" + encode(messageId) + "/image-state", {},
-            [this, messageId, ticket](const QJsonObject &result, bool ok) {
-                emit imageStateLoaded(messageId, ticket, result.toVariantMap(), ok);
-            });
-        return ticket;
-    }
-
     Q_INVOKABLE void allowMessageImages(const QString &messageId)
     {
         requestJson("POST", "/v1/messages/" + encode(messageId) + "/image-consent", {},
@@ -653,7 +643,6 @@ private:
         }));
     }
 
-    int nextImageStateTicket = 0;
     int latestSearchRevision = 0;
     int latestMailboxRevision = 0;
 
@@ -895,7 +884,6 @@ signals:
     void messageImagesAllowed(const QString &messageId, bool ok);
     void imagePolicyLoaded(const QString &messageId, int revision, const QVariantMap &result, bool ok);
     void imagePoliciesChanged();
-    void imageStateLoaded(const QString &messageId, int ticket, const QVariantMap &result, bool ok);
     void mailboxInvalidated();
     void inboxSyncFinished(const QString &account, bool ok);
     void inboxImportProgress(const QString &account, int downloaded, int total);

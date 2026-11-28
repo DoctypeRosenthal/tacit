@@ -24,19 +24,7 @@ Item {
                 target: slot.owner
                 function onWidthChanged() { slot.width = slot.owner.width; }
             }
-            sourceComponent: HtmlView {
-                html: slot.documentData.html ?? ""
-                scrollViewport: slot.owner?.scrollViewport ?? null
-                searchTerm: slot.documentData.searchTerm ?? ""
-                messageId: slot.documentData.messageId ?? ""
-                mailboxClient: slot.documentData.client ?? null
-                attachments: slot.documentData.attachments ?? []
-                remoteImageSources: slot.documentData.sources ?? []
-                remoteImages: slot.documentData.allowed ?? false
-                backgroundMode: slot.documentData.background ?? "none"
-                quotedHistoryExpanded: slot.documentData.historyExpanded ?? false
-                onExternalLinkRequested: link => Qt.openUrlExternally(link)
-            }
+            source: "LiteHtmlView.qml"
         }
     }
 

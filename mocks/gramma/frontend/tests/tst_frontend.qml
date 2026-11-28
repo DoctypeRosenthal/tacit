@@ -20,7 +20,6 @@ Item {
     }
     QtObject {
         id: remoteImageClient
-        property int requests: 0
         readonly property string source: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
         signal messageImagesAllowed(string messageId, bool ok)
         signal imagePoliciesChanged()
@@ -28,7 +27,7 @@ Item {
     }
     Component {
         id: htmlBackgroundView
-        Mail.HtmlView { width: 600; html: "" }
+        Mail.LiteHtmlView { width: 600; html: "" }
     }
     Component { id: imageCacheComponent; Mail.HtmlCache {} }
     Component { id: imageOwnerComponent; Item { width: 600; height: 800 } }
@@ -249,61 +248,38 @@ Item {
         }
 
         function test_persistentRemoteImageRendersLocally(row) {
-            remoteImageClient.requests = 0;
             const url = "https://example.invalid/picture.gif";
             const view = createTemporaryObject(htmlBackgroundView, workspace, {
                 html: row.css ? '<div style="width:100px;height:100px;background-image:url(' + url + ')">Mail</div>'
                     : '<p>Mail</p><img src="' + url + '">',
-                mailboxClient: remoteImageClient, messageId: "cached-mail", remoteImages: !row.cached,
-                remoteImageSources: row.cached ? [{url, source: remoteImageClient.source}] : []
+                documentData: {client: remoteImageClient, messageId: "cached-mail",
+                    sources: row.cached ? [{url, source: remoteImageClient.source}] : []}
             });
             verify(view);
             tryCompare(view, "ready", true);
-            const browser = findChild(view, "mailHtmlBrowser");
-            let visible = false;
-            const inspect = row.css
-                ? "getComputedStyle(document.querySelector('div')).backgroundImage.includes('data:image/gif;base64,')"
-                : "(() => { const img = document.querySelector('img');"
-                    + " return img.complete && img.naturalWidth > 0 && img.src.startsWith('data:'); })()";
-            browser.runJavaScript(inspect, 1, result => { visible = result; });
-            tryVerify(() => visible);
-            compare(remoteImageClient.requests, row.cached ? 0 : 1);
+            const document = findChild(view, "liteHtmlDocument");
+            tryVerify(() => document.resolvedImageUrls.includes(url));
+            compare(document.originImageCount, 0);
             verify(!view.hasExternalImages);
         }
 
         function test_proxyProgressCountsOriginRequestsOnly() {
+            const base = "https://images.example.invalid/";
             const view = createTemporaryObject(htmlBackgroundView, workspace, {
-                html: '<body style="background:white"><p>Mail</p></body>',
-                mailboxClient: remoteImageClient, messageId: "proxy-progress", remoteImages: true
+                html: '<p>Mail</p><img src="' + base + 'cached"><img src="' + base
+                    + 'allow-fast"><img src="' + base + 'allow-slow"><img src="' + base + 'blocked">',
+                documentData: {client: remoteImageClient, messageId: "proxy-progress"}
             });
-            tryCompare(view, "ready", true);
-            compare(view.imageCount, 0);
-            const profile = findChild(view, "mailImageProfile");
-            const browser = findChild(view, "mailHtmlBrowser");
-            verify(profile);
-            let inserted = false;
-            browser.runJavaScript("(() => { const img = document.createElement('img');"
-                + " img.dataset.tacitRemote = 'https://example.invalid/two.gif';"
-                + " Object.defineProperty(img, 'complete', {get: () => document.body.dataset.decoded === 'yes'});"
-                + " document.body.append(img); return true; })()", 1, value => { inserted = value; });
-            tryVerify(() => inserted);
-            profile.originImageStarted("https://example.invalid/one.gif");
-            profile.originImageStarted("https://example.invalid/two.gif");
-            compare(view.imageCount, 2);
-            verify(view.loading);
-            verify(!view.ready);
-            profile.originImageFinished("https://example.invalid/one.gif", true);
-            tryCompare(view, "finishedImages", 1);
+            tryVerify(() => view.imageCount === 2 && view.finishedImages === 1);
             compare(view.progress, 0.5);
-            profile.originImageFinished("https://example.invalid/two.gif", true);
-            wait(150);
-            verify(!view.ready); // Bytes received is not yet an image ready to display.
-            compare(view.finishedImages, 1);
-            browser.runJavaScript("document.body.dataset.decoded = 'yes';", 1, () => {});
-            tryCompare(view, "ready", true);
-            compare(view.finishedImages, 2);
-            profile.imageCacheMiss("https://example.invalid/missing.gif");
-            verify(view.hasExternalImages);
+            verify(view.loading);
+            verify(!view.displayReady);
+            tryCompare(view, "finishedImages", 2);
+            tryVerify(() => view.displayReady);
+            const document = findChild(view, "liteHtmlDocument");
+            for (const asset of ["cached", "allow-fast", "allow-slow"])
+                verify(document.resolvedImageUrls.includes(base + asset));
+            tryVerify(() => view.hasExternalImages);
         }
 
         function test_threeRenderedMessagesSurviveReturnWithoutNavigation() {
@@ -313,8 +289,8 @@ Item {
                 messageId: id, client: remoteImageClient, allowed: false});
             const first = cache.acquire("one", data("one"), owner);
             tryVerify(() => first.item?.ready === true);
-            const browser = findChild(first, "mailHtmlBrowser");
-            const revision = browser.documentRevision;
+            const browser = findChild(first, "liteHtmlDocument");
+            const revision = browser.layoutRevision;
             cache.release(first, owner);
             const hiddenWidth = browser.width;
             compare(hiddenWidth, owner.width);
@@ -327,11 +303,11 @@ Item {
             const returned = cache.acquire("one", data("one"), owner);
             compare(returned, first);
             verify(returned.item.ready);
-            compare(findChild(returned, "mailHtmlBrowser"), browser);
-            compare(browser.documentRevision, revision);
+            compare(findChild(returned, "liteHtmlDocument"), browser);
+            compare(browser.layoutRevision, revision);
             returned.documentData = Object.assign({}, data("one"), {allowed: true});
             wait(40);
-            compare(browser.documentRevision, revision);
+            compare(browser.layoutRevision, revision);
             cache.release(returned, owner);
             const fourth = cache.acquire("four", data("four"), owner);
             compare(cache.count, 3);
@@ -387,20 +363,13 @@ Item {
             verify(view);
             tryCompare(view, "ready", true);
             compare(view.appliedBackground, row.background);
-            const browser = findChild(view, "mailHtmlBrowser");
-            let padding = -1;
-            browser.runJavaScript("parseFloat(getComputedStyle(document.body).paddingTop)", 1,
-                result => { padding = result; });
+            const document = findChild(view, "liteHtmlDocument");
             const expected = row.padding ?? (row.background === "none" ? 0 : K.Kit.tokens.space.s);
-            tryVerify(() => padding === expected);
+            verify(document.html.includes("padding:" + expected + "px"));
             if (row.background !== "none") {
                 view.backgroundMode = "none";
-                tryCompare(view, "ready", true);
                 compare(view.appliedBackground, "none");
-                padding = -1;
-                browser.runJavaScript("parseFloat(getComputedStyle(document.body).paddingTop)", 1,
-                    result => { padding = result; });
-                tryVerify(() => padding === 0);
+                verify(document.html.includes("padding:0px"));
             }
         }
 
@@ -558,44 +527,27 @@ Item {
 
         function test_htmlProgressWaitsForImages(row) {
             const data = Fixture.initial("read");
-            Store.find(data, "studio").bodyHtml = '<body style="background:white"><p>HTML message</p></body>';
+            const asset = row.remote ? "https://images.example.invalid/allow-fast"
+                : remoteImageClient.source;
+            const slow = row.remote ? "https://images.example.invalid/allow-slow" : asset;
+            Store.find(data, "studio").bodyHtml = '<p>HTML message</p><img src="' + asset + '"><img src="' + slow + '">';
             state.data = data;
-            if (row.remote)
-                state.allowRemoteImages("studio");
             state.act("select", {id: "studio"});
-            tryVerify(() => !!findChild(workspace, "mailHtmlBrowser"));
-            const browser = button("mailHtmlBrowser");
-            tryVerify(() => browser.loaded);
-
-            // Hold one image pending deterministically in the same isolated world as the reader.
-            let inserted = false;
-            browser.runJavaScript("(() => {"
-                + " for (const done of [true, false]) {"
-                + " const img = document.createElement('img');"
-                + " Object.defineProperty(img, 'currentSrc', {value: "
-                + JSON.stringify(row.remote ? "https://example.invalid/image.png" : "data:image/png;base64,") + "});"
-                + " Object.defineProperty(img, 'complete', {get: () => done || document.body.dataset.finish === 'yes'});"
-                + " document.body.append(img); } return true; })()", 1, result => { inserted = result; });
-            tryVerify(() => inserted);
-            browser.loaded = false;
-            browser.loadingMessage = true;
-            browser.fitDocument();
-
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
+            const surface = button("htmlSurface-studio");
+            surface.lease.documentData = Object.assign({}, surface.lease.documentData, {client: remoteImageClient});
             const progress = button("htmlLoadProgress");
             if (row.remote) {
                 tryCompare(progress, "value", 0.5);
                 verify(progress.visible);
-                compare(button("htmlSurface-studio").opacity, 0);
+                compare(surface.opacity, 0);
+                tryCompare(surface.item, "finishedImages", 2);
             } else {
-                tryCompare(browser, "imageCount", 0);
+                tryCompare(surface.item, "imageCount", 0);
                 verify(!progress.visible);
             }
-            verify(!browser.loaded);
-            browser.runJavaScript("document.body.dataset.finish = 'yes';", 1, () => {});
-            tryVerify(() => browser.loaded);
-            compare(browser.finishedImages, row.remote ? 2 : 0);
-            compare(browser.imageCount, row.remote ? 2 : 0);
-            compare(button("htmlSurface-studio").opacity, 1);
+            tryCompare(surface, "opacity", 1);
+            verify(!progress.visible);
         }
 
         function test_localHtmlImagesDoNotOfferRemoteLoading() {
@@ -604,7 +556,7 @@ Item {
                 + '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">';
             state.data = data;
             state.act("select", {id: "studio"});
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
             verify(!button("loadImages-studio").visible);
         }
 
@@ -619,7 +571,7 @@ Item {
             tryCompare(action, "visible", false);
             state.act("select", {id: "mara"});
             state.act("select", {id: "studio"});
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
             verify(!button("loadImages-studio").visible);
         }
 
@@ -648,9 +600,9 @@ Item {
             state.act("select", {id: "studio"});
 
             const scroll = button("readingScroll");
-            tryVerify(() => !!findChild(workspace, "mailHtmlBrowser"));
-            const browser = button("mailHtmlBrowser");
-            tryVerify(() => browser.loaded && browser.height > scroll.height);
+            tryVerify(() => !!findChild(workspace, "liteHtmlDocument"));
+            const browser = button("liteHtmlDocument");
+            tryVerify(() => browser.layoutRevision > 0 && browser.height > scroll.height);
             tryVerify(() => !!findChild(workspace, "reply")?.enabled);
             wait(0);
             verify(scroll.contentHeight > scroll.height);
@@ -670,9 +622,9 @@ Item {
 
             state.act("select", {id: "studio"});
             compare(state.ui.view, "read");
-            tryVerify(() => !!findChild(workspace, "mailHtmlBrowser"));
-            const browser = button("mailHtmlBrowser");
-            tryVerify(() => browser.loaded && browser.height > scroll.height);
+            tryVerify(() => !!findChild(workspace, "liteHtmlDocument"));
+            const browser = button("liteHtmlDocument");
+            tryVerify(() => browser.layoutRevision > 0 && browser.height > scroll.height);
             tryCompare(scroll, "contentY", 0);
         }
 
@@ -826,18 +778,12 @@ Item {
 
             button("mailEditor").sendDraft();
             compare(state.selected.replies[state.selected.replies.length - 1].bodyHtml, html);
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true, 10000);
-            const browser = button("mailHtmlBrowser");
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0, 10000);
+            const browser = button("liteHtmlDocument");
             verify(waitForRendering(browser));
-            compare(browser.backgroundColor, Qt.rgba(0, 0, 0, 0));
-            let rendered = false;
-            browser.runJavaScript(
-                "(() => { const image = document.querySelector('img');"
-                + " const range = document.createRange(); range.selectNodeContents(document.body);"
-                + " return !!image && image.naturalWidth > 0 && document.body.innerText.trim().endsWith('lol')"
-                + " && range.getBoundingClientRect().bottom <= window.innerHeight + 1; })()",
-                1, result => { rendered = result; });
-            tryVerify(() => rendered);
+            tryVerify(() => browser.resolvedImageUrls.some(url => url.startsWith("data:image/gif")));
+            verify(browser.html.includes("lol"));
+            verify(browser.paintedArea.height > 0);
         }
         function test_richTextDraft(){
             state.act("new");

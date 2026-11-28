@@ -20,28 +20,33 @@ Item {
             const data = Fixture.initial("read");
             const mail = Store.find(data, "studio");
             mail.history = []; mail.files = []; mail.bodyParts = null;
-            mail.bodyHtml = '<table style="width:1600px;min-width:1600px"><tr><td style="height:5000px">Wide newsletter</td></tr></table>';
+            mail.bodyHtml = '<table style="width:1600px;min-width:1600px"><tr><td><div style="height:5000px">Wide newsletter</div></td></tr></table>';
+            session.act("select", {id: "mara"});
+            session.htmlCache.invalidate();
             session.data = data;
             session.act("select", {id: "studio"});
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
-            const browser = findChild(workspace, "mailHtmlBrowser");
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
+            const browser = findChild(workspace, "liteHtmlDocument");
             const scroll = findChild(workspace, "readingScroll");
-            const viewport = findChild(workspace, "htmlHorizontalViewport");
-            tryVerify(() => viewport.contentWidth > viewport.width);
-            const revision = browser.documentRevision;
+            const surface = findChild(workspace, "htmlSurface-studio");
+            const viewport = findChild(surface.item, "htmlHorizontalViewport");
+            tryVerify(() => viewport.contentWidth > viewport.width && browser.documentHeight >= 5000);
+            const revision = browser.layoutRevision;
             if (row.deep) {
                 scroll.movementStarted();
                 scroll.contentY += 1200;
                 waitForRendering(scroll);
             }
+            tryVerify(() => surface.item.displayReady && surface.enabled);
+            waitForRendering(scroll);
             const y = scroll.contentY;
-            const sampleY = Math.max(40, -browser.mapToItem(scroll, 0, 0).y + 100);
+            const sampleY = Math.max(80, -browser.mapToItem(scroll, 0, 0).y + 140);
             const point = browser.mapToItem(scroll, 40, sampleY);
             verify(point.y > 0 && point.y < scroll.height);
             mouseWheel(scroll, point.x, point.y, -120, 0);
             tryCompare(viewport, "contentX", 120);
             compare(scroll.contentY, y);
-            compare(browser.documentRevision, revision);
+            compare(browser.layoutRevision, revision);
             const glide = findChild(workspace, "readingGlide");
             const gesturePoint = scroll.mapToItem(glide, point.x, point.y);
             // Trackpads use pixel deltas and can include small diagonal drift.

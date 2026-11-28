@@ -15,17 +15,19 @@ Item {
         name: "NavigationContract"
         when: windowShown
         function cleanupTestCase() {
-            // WebEngine flushes pending JavaScript callbacks when its profile is
-            // destroyed. Release the fixture while its QML engine is still alive.
             workspaceLoader.active = false;
             wait(0);
         }
         function test_searchAndRefreshKeepOpenDocumentAndLocalImages() {
             tryVerify(() => session.rows.some(row => row.id === "seed-rich-text"), 10000);
             session.act("select", {id: "seed-rich-text"});
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true, 10000);
-            const browser = findChild(workspace, "mailHtmlBrowser");
-            const revision = browser.documentRevision;
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0, 10000);
+            const browser = findChild(workspace, "liteHtmlDocument");
+            tryVerify(() => browser.resolvedImageUrls.includes("cid:seed-rich-text-gif"));
+            tryVerify(() => browser.resolvedImageUrls.some(url => url.startsWith("https://images.example.invalid/cached.gif")));
+            // Wait for the image-driven relayout before watching search retention.
+            tryVerify(() => browser.layoutRevision > 1);
+            const revision = browser.layoutRevision;
             const field = findChild(workspace, "mailSearch");
             field.forceActiveFocus();
             for (const key of [Qt.Key_D, Qt.Key_E, Qt.Key_S, Qt.Key_I, Qt.Key_G, Qt.Key_N, Qt.Key_R, Qt.Key_U, Qt.Key_N, Qt.Key_D, Qt.Key_E])
@@ -33,8 +35,8 @@ Item {
             tryVerify(() => session.data.search?.query === "designrunde"
                 && session.rows.some(row => row.id === "seed-rich-text"), 10000);
             tryVerify(() => browser.searchMatchCount > 0);
-            compare(findChild(workspace, "mailHtmlBrowser"), browser);
-            compare(browser.documentRevision, revision);
+            compare(findChild(workspace, "liteHtmlDocument"), browser);
+            compare(browser.layoutRevision, revision);
             session.act("closeSearch");
             compare(session.ui.selected, "seed-rich-text");
             tryCompare(browser, "searchMatchCount", 0);
@@ -49,12 +51,9 @@ Item {
             session.folderQuery.refresh();
             tryCompare(session.folderQuery, "loading", false, 10000);
             compare(session.ui.selected, "seed-rich-text");
-            compare(findChild(workspace, "mailHtmlBrowser"), browser);
-            compare(browser.documentRevision, revision);
-            let inlineLoaded = false;
-            browser.runJavaScript("Array.from(document.images).some(image => image.complete && image.naturalWidth > 0 && image.src.startsWith('gramma-image://mail/'))",
-                1, value => { inlineLoaded = value; });
-            tryVerify(() => inlineLoaded);
+            compare(findChild(workspace, "liteHtmlDocument"), browser);
+            compare(browser.layoutRevision, revision);
+            verify(browser.resolvedImageUrls.includes("cid:seed-rich-text-gif"));
         }
     }
 }

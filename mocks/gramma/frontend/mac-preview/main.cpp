@@ -1,5 +1,4 @@
 #include "PreviewMailbox.h"
-#include "../html-engine/webprofile.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -22,7 +21,6 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
-#include <QtWebEngineQuick>
 
 #include <memory>
 
@@ -88,7 +86,6 @@ static QVariantMap readJson(const QString &path)
 
 int main(int argc, char *argv[])
 {
-    QtWebEngineQuick::initialize();
     QApplication app(argc, argv);
     QQuickStyle::setStyle("Basic");
     const QDir source(PREVIEW_SOURCE_DIR);

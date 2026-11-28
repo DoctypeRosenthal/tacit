@@ -4,7 +4,7 @@ import ".." as Mail
 
 Item {
     width: 800; height: 600
-    Mail.HtmlView {
+    Mail.LiteHtmlView {
         id: html
         width: 600
         html: "<html><body><p>Needle and a second NEEDLE. A different word.</p></body></html>"
@@ -45,15 +45,15 @@ Item {
         }
         function test_highlightOpenDocumentWithoutReload() {
             tryCompare(html, "ready", true);
-            const browser = findChild(html, "mailHtmlBrowser");
-            const revision = browser.documentRevision;
+            const browser = findChild(html, "liteHtmlDocument");
+            const revision = browser.layoutRevision;
             html.searchTerm = "eed";
             tryCompare(html, "searchMatchCount", 2);
             html.searchTerm = "different";
             tryCompare(html, "searchMatchCount", 1);
             html.searchTerm = "";
             tryCompare(html, "searchMatchCount", 0);
-            compare(browser.documentRevision, revision);
+            compare(browser.layoutRevision, revision);
         }
     }
 }

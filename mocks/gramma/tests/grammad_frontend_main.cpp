@@ -1,17 +1,14 @@
 #include "PreviewMailbox.h"
-#include "../frontend/html-engine/webprofile.h"
 
 #include <QFile>
 #include <QJsonDocument>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QtQuickTest/quicktest.h>
-#include <QtWebEngineQuick>
 
 class IntegrationSetup : public QObject {
     Q_OBJECT
 public slots:
-    void applicationAvailable() { QtWebEngineQuick::initialize(); }
     void qmlEngineAvailable(QQmlEngine *engine)
     {
         QFile contract(qEnvironmentVariable("GRAMMA_TEST_CONTRACT"));

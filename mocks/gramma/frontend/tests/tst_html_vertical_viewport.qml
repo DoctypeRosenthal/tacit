@@ -16,21 +16,14 @@ Item {
         name: "HtmlVerticalViewport"
         when: windowShown
 
-        function evaluate(browser, script) {
-            let done = false;
-            let value;
-            browser.runJavaScript(script, 1, result => { value = result; done = true; });
-            tryVerify(() => done);
-            return value;
-        }
-
         function test_longMailStaysAlignedAfterJumpsAndReflow() {
             K.Kit.reducedMotion = true;
             const data = Fixture.initial("read");
             const mail = Store.find(data, "studio");
             mail.history = [];
             mail.files = [{id: "pdf", name: "End attachment", kind: "document"}];
-            const content = '<img id="late" alt=""><div style="height:44000px;background:#ddd">Newsletter</div>'
+            const lateUrl = 'https://example.invalid/late.gif';
+            const content = '<img src="' + lateUrl + '" alt="" style="width:80px"><div style="height:44000px;background:#ddd">Newsletter</div>'
                 + '<div id="tail" style="height:80px;background:#e4008b">Last paragraph</div>';
             mail.bodyHtml = content + '<blockquote style="height:8000px">History</blockquote>';
             mail.bodyParts = {html: [
@@ -40,12 +33,11 @@ Item {
             session.data = data;
             session.act("select", {id: "studio"});
             const scroll = findChild(workspace, "readingScroll");
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
-            const browser = findChild(workspace, "mailHtmlBrowser");
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
+            const browser = findChild(workspace, "liteHtmlDocument");
             const surface = findChild(workspace, "htmlSurface-studio");
-            const revision = browser.documentRevision;
             verify(surface.height > 44000);
-            verify(browser.height <= scroll.height * 3);
+            verify(browser.paintedArea.height <= scroll.height + 2048);
             scroll.movementStarted();
 
             function jump(y) {
@@ -53,28 +45,17 @@ Item {
                 checkAlignment(y);
             }
             function checkAlignment(y) {
-                let top, state, paintedTop;
-                function aligned() {
-                    top = Math.max(0, -surface.mapToItem(scroll, 0, 0).y);
-                    state = evaluate(browser,
-                        "({start: scrollY, end: scrollY + innerHeight, covers: !!document.elementFromPoint(10, "
-                        + (top + 10) + " - scrollY)})");
-                    paintedTop = browser.mapToItem(surface, 0, 0).y;
-                    return state && state.start <= top + 1
-                        && state.end >= Math.min(top + scroll.height, surface.height) - 1 && state.covers
-                        && Math.abs(paintedTop - state.start) <= 1;
-                }
-                const deadline = Date.now() + 5000;
-                while (Math.abs(scroll.contentY - y) > 1 || !aligned()) {
-                    verify(Date.now() < deadline, JSON.stringify({y, top, paintedTop, state,
-                        contentY: scroll.contentY, viewport: scroll.height, document: surface.height,
-                        target: browser.desiredScrollY}));
-                    wait(16);
-                }
+                tryVerify(() => Math.abs(scroll.contentY - y) <= 1 && coversViewport());
+            }
+            function coversViewport() {
+                const top = Math.max(0, -browser.mapToItem(scroll, 0, 0).y);
+                const painted = browser.paintedArea;
+                return painted.y <= top + 1
+                    && painted.y + painted.height >= Math.min(top + scroll.height, browser.documentHeight) - 1;
             }
             function checkEnd() {
                 jump(scroll.contentHeight - scroll.height);
-                const dom = evaluate(browser, "document.querySelector('#tail').getBoundingClientRect().bottom");
+                const dom = browser.quoteToggleY || browser.documentHeight;
                 const tailEnd = browser.mapToItem(scroll, 0, dom).y;
                 const chip = findChild(workspace, "attachment-pdf");
                 verify(tailEnd > 0 && tailEnd < scroll.height);
@@ -84,7 +65,7 @@ Item {
                     const px = Math.round(point.x * workspace.Screen.devicePixelRatio);
                     const py = Math.round(point.y * workspace.Screen.devicePixelRatio);
                     return image.red(px, py) > 180 && image.green(px, py) < 30 && image.blue(px, py) > 100;
-                }, 5000, "Chromium must paint the last paragraph in the reader");
+                }, 5000, "The renderer must paint the last paragraph in the reader");
                 verify(chip && chip.mapToItem(scroll, 0, 0).y - tailEnd < 230);
                 verify(chip.mapToItem(scroll, 0, 0).y >= tailEnd);
             }
@@ -100,10 +81,7 @@ Item {
             while (scroll.flicking) {
                 verify(Date.now() < flickDeadline, "The reader flick must settle");
                 wait(16);
-                const top = -surface.mapToItem(scroll, 0, 0).y;
-                const paintedTop = browser.mapToItem(surface, 0, 0).y;
-                verify(paintedTop <= top + 1 && paintedTop + browser.height >= top + scroll.height - 1,
-                    "The browser slice must cover the viewport during a fast flick: "+JSON.stringify({top, paintedTop, target: browser.desiredScrollY, height: browser.height, scrollY: scroll.contentY}));
+                verify(coversViewport(), "Rendered tiles must cover the viewport during a fast flick");
             }
             verify(scroll.contentY >= 7000);
             jump(36000);
@@ -115,7 +93,7 @@ Item {
             fixture.height = 760;
             tryVerify(() => scroll.height < originalViewport);
             tryVerify(() => browser.width < originalBrowserWidth);
-            tryVerify(() => browser.height <= scroll.height * 3);
+            tryVerify(() => browser.paintedArea.height <= scroll.height + 2048);
             checkAlignment(36000);
             checkEnd();
             jump(36000);
@@ -123,16 +101,16 @@ Item {
             fixture.width = originalWidth;
             fixture.height = originalHeight;
             tryVerify(() => scroll.height > smallerViewport);
-            tryVerify(() => browser.height <= scroll.height * 3);
+            tryVerify(() => browser.paintedArea.height <= scroll.height + 2048);
             checkAlignment(36000);
             checkEnd();
             const before = surface.height;
-            evaluate(browser, "document.getElementById('late').src = 'data:image/svg+xml,' + encodeURIComponent("
-                + "'<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"420\"/>')");
-            tryVerify(() => evaluate(browser, "document.getElementById('late').naturalHeight") === 420);
-            compare(evaluate(browser, "document.body.scrollHeight") >= before + 400, true);
-
-            tryVerify(() => surface.height >= before + 400);
+            const lateImage = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+            const updated = Store.find(session.data, "studio");
+            const row = Object.assign({}, updated, {remoteImages: [{url: lateUrl, source: lateImage}]});
+            session.data = Store.upsertMessages(session.data, [row]);
+            tryVerify(() => browser.resolvedImageUrls.includes(lateUrl));
+            tryVerify(() => surface.height >= before + 75);
             checkEnd();
             const grown = surface.height;
             session.setQuotedHistoryExpanded("studio", true);
@@ -143,8 +121,8 @@ Item {
             tryVerify(() => scroll.contentY <= scroll.contentHeight - scroll.height + 1,
                 5000, "Collapsing at the bottom must not leave the reader beyond the end");
             checkEnd();
-            compare(browser.documentRevision, revision);
-            verify(browser.height <= scroll.height * 3);
+            compare(findChild(surface.item, "liteHtmlDocument"), browser);
+            verify(browser.paintedArea.height <= scroll.height + 2048);
         }
     }
 }

@@ -5,7 +5,7 @@ import ".." as Mail
 
 Item {
     width: 640; height: 480
-    Mail.HtmlView {
+    Mail.LiteHtmlView {
         id: document
         width: parent.width
         html: "<p>New content</p><div data-tacit-quoted-history hidden><blockquote>Cited content</blockquote></div>"
@@ -16,23 +16,15 @@ Item {
         when: windowShown
         function test_qmlMatchesTheNativeHeaderRule() {
             tryVerify(() => document.ready);
-            const browser = findChild(document, "mailHtmlBrowser");
-            tryVerify(() => findChild(document, "htmlQuoteHairline--0") !== null);
-            const rule = findChild(document, "htmlQuoteHairline--0");
+            const browser = findChild(document, "liteHtmlDocument");
             const expected = Qt.alpha(K.Kit.tokens.inkMain, K.Kit.tokens.wash.hover + 0.02);
-            compare(rule.color.r, expected.r);
-            compare(rule.color.g, expected.g);
-            compare(rule.color.b, expected.b);
-            compare(rule.color.a, expected.a);
-            compare(rule.width, 1);
-            verify(rule.height > 0);
-            let cssBorder = null;
-            browser.runJavaScript("document.querySelector('[data-tacit-quoted-history]').style.borderInlineStart",
-                1, value => cssBorder = value);
-            tryVerify(() => cssBorder !== null);
-            compare(cssBorder, "");
+            compare(document.quoteRuleColor, expected);
+            verify(browser.html.includes("border-left:1px solid rgba("));
+            verify(browser.documentHeight > browser.quoteToggleY + K.Kit.tokens.height.action);
+            const expanded = browser.documentHeight;
             document.quotedHistoryExpanded = false;
-            tryVerify(() => findChild(document, "htmlQuoteHairline--0") === null);
+            tryVerify(() => browser.documentHeight < expanded);
+            compare(findChild(document, "liteHtmlDocument"), browser);
         }
     }
 }

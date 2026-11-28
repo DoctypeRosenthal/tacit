@@ -31,7 +31,7 @@ Item {
 
         function messageBrowser(messageId) {
             const body = findChild(workspace, "messageBody-" + messageId);
-            return body ? findChild(body, "mailHtmlBrowser") : null;
+            return body ? findChild(body, "liteHtmlDocument") : null;
         }
 
         function test_startupSyncWithUnlimitedTimeoutCompletes() {
@@ -55,7 +55,7 @@ Item {
             mouseClick(header);
             tryVerify(() => control("historyBody-seed-00").visible);
             session.act("select", {id: "seed-rich-text"});
-            tryVerify(() => messageBrowser("seed-rich-text")?.loaded === true, 10000);
+            tryVerify(() => messageBrowser("seed-rich-text")?.layoutRevision > 0, 10000);
             verify(session.selected.files.some(file => file.name === "funny-cat-52.gif" && file.inline));
             const chip = findChild(workspace, "attachment-seed-rich-text-gif");
             verify(!chip || !chip.visible);
@@ -63,15 +63,11 @@ Item {
 
         function test_cachedOriginAndMissingOriginUseGrammadProxy() {
             session.act("select", {id: "seed-rich-text"});
-            tryVerify(() => messageBrowser("seed-rich-text")?.loaded === true, 10000);
+            tryVerify(() => messageBrowser("seed-rich-text")?.layoutRevision > 0, 10000);
             const browser = messageBrowser("seed-rich-text");
-            let cachedVisible = false;
-            browser.runJavaScript("(() => { const img = document.querySelector('#proxy-cached');"
-                + " return img?.complete && img.naturalWidth > 0 && img.src.startsWith('gramma-image://mail/'); })()", 1,
-                value => { cachedVisible = value; });
-            tryVerify(() => cachedVisible);
-            verify(browser.hasExternalImages);
-            compare(browser.imageCount, 0); // Both probes are local; a miss must not start origin progress.
+            tryVerify(() => browser.resolvedImageUrls.includes("https://images.example.invalid/cached.gif?q=a%20b&size=2"));
+            tryVerify(() => browser.hasMissingImages);
+            compare(browser.originImageCount, 0);
             tryVerify(() => findChild(workspace, "loadImages-seed-rich-text")?.visible === true);
         }
 
@@ -101,13 +97,9 @@ Item {
             verify(!query.loading);
             verify(session.selected.files.some(file => file.inlineSource?.startsWith("gramma-image://mail/")));
 
-            tryVerify(() => messageBrowser("seed-rich-text")?.loaded === true);
+            tryVerify(() => messageBrowser("seed-rich-text")?.layoutRevision > 0);
             const browser = messageBrowser("seed-rich-text");
-            let imageVisible = false;
-            browser.runJavaScript("Array.from(document.images).some(image => "
-                + "image.complete && image.naturalWidth > 0 && image.src.startsWith('gramma-image://mail/'))",
-                1, result => { imageVisible = result === true; });
-            tryVerify(() => imageVisible);
+            tryVerify(() => browser.resolvedImageUrls.includes("cid:seed-rich-text-gif"));
         }
 
         function test_replyWithGifAndPdf() {
@@ -166,14 +158,16 @@ Item {
             compare(sent.files.length, 2);
             verify(sent.files.some(file => file.name === "review-summary.pdf"));
             session.act("select", {id: sent.id});
-            tryVerify(() => messageBrowser(sent.id)?.loaded === true, 15000);
+            tryVerify(() => messageBrowser(sent.id)?.layoutRevision > 0, 15000);
             const browser = messageBrowser(sent.id);
-            let rendered = false;
-            browser.runJavaScript(
-                "(() => { const image = document.querySelector('img');"
-                + " return !!image && image.naturalWidth > 0 && document.body.innerText.includes('lol'); })()",
-                1, result => { rendered = result; });
-            tryVerify(() => rendered);
+            tryVerify(() => browser.resolvedImageUrls.length > 0);
+            verify(browser.html.includes("lol"));
+            const scroll = control("readingScroll");
+            tryVerify(() => browser.height > 0);
+            scroll.movementStarted();
+            const bodyTop = browser.mapToItem(scroll.contentItem, 0, 0).y;
+            scroll.contentY = Math.min(bodyTop, Math.max(0, scroll.contentHeight - scroll.height));
+            tryVerify(() => browser.tileCount > 0);
         }
     }
 }

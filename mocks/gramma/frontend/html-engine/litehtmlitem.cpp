@@ -1,0 +1,535 @@
+#include "litehtmlitem.h"
+#include "container_qpainter.h"
+#include <litehtml/master_css.h>
+
+#include <QBuffer>
+#include <QClipboard>
+#include <QDir>
+#include <QGuiApplication>
+#include <QImageReader>
+#include <QMouseEvent>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QPainter>
+#include <QPalette>
+
+#include <QQuickWindow>
+#include <QSGImageNode>
+#include <QStandardPaths>
+#include <QTextBlock>
+#include <QTextDocument>
+#include <QTextFrame>
+#include <QtMath>
+#include <cmath>
+
+namespace {
+class BackgroundSample final : public QTextDocument
+{
+    QVariant loadResource(int, const QUrl &) override { return {}; }
+};
+
+constexpr int tileSide = 512;
+constexpr int previousTileLimit = 4;
+constexpr int imageByteLimit = 20 * 1024 * 1024;
+
+struct TileNode
+{
+    QSGImageNode *node;
+    qint64 imageKey;
+};
+class TilesNode : public QSGNode
+{
+public:
+    QHash<QPoint, TileNode> tiles;
+};
+
+bool decodableImage(const QByteArray &bytes)
+{
+    if (bytes.isEmpty() || bytes.size() > imageByteLimit)
+        return false;
+    QBuffer buffer;
+    buffer.setData(bytes);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    static const QSet<QByteArray> rasterFormats = {"png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif"};
+    if (!rasterFormats.contains(reader.format()))
+        return false;
+    const QSize size = reader.size();
+    return size.isValid() && qint64(size.width()) * size.height() <= 32 * 1024 * 1024;
+}
+}
+
+LiteHtmlItem::LiteHtmlItem(QQuickItem *parent)
+    : QQuickItem(parent), m_context(std::make_unique<DocumentContainerContext>())
+{
+    m_context->setMasterStyleSheet(QString::fromUtf8(litehtml::master_css));
+    setFlag(ItemHasContents);
+    setAcceptedMouseButtons(Qt::LeftButton);
+    m_network.setProxy(QNetworkProxy::NoProxy);
+    m_imageLayout.setSingleShot(true);
+    m_imageLayout.setInterval(50);
+    connect(&m_imageLayout, &QTimer::timeout, this, [this] { invalidateLayout(true); });
+    connect(this, &LiteHtmlItem::layoutWidthChanged, this, [this] { invalidateLayout(false); });
+    connect(this, &LiteHtmlItem::inlineSourcesChanged, this, &LiteHtmlItem::retryImages);
+    connect(this, &LiteHtmlItem::daemonImagesChanged, this, [this] {
+        m_missingImages.clear();
+        emit imagesChanged();
+        retryImages();
+    });
+    connect(this, &LiteHtmlItem::messageIdChanged, this, [this] {
+        m_images.clear();
+        m_missingImages.clear();
+        m_originImages.clear();
+        m_cacheProbes.clear();
+        m_finishedOriginImages = 0;
+        emit imagesChanged();
+        m_requestedImages.clear();
+        invalidateLayout(true);
+    });
+    connect(this, &LiteHtmlItem::searchTermChanged, this, [this] {
+        m_searchPending = true;
+        polish();
+    });
+    connect(this, &QQuickItem::visibleChanged, this, [this] { polish(); });
+    connect(this, &QQuickItem::windowChanged, this, [this] { polish(); });
+}
+
+LiteHtmlItem::~LiteHtmlItem() = default;
+
+void LiteHtmlItem::setHtml(const QString &html)
+{
+    if (html == m_html)
+        return;
+    m_html = html;
+    invalidateLayout(true);
+    emit htmlChanged();
+}
+
+void LiteHtmlItem::setViewport(const QRectF &viewport)
+{
+    if (viewport == m_viewport)
+        return;
+    if (std::ceil(viewport.height()) != std::ceil(m_viewport.height()))
+        invalidateLayout(false);
+    m_viewport = viewport;
+    if (viewportTiles() != m_cachedCells)
+        polish();
+    emit viewportChanged();
+}
+
+QRect LiteHtmlItem::viewportTiles() const
+{
+    const QRect bounds(0, 0, qMax(m_documentWidth, m_layoutWidth), m_documentHeight);
+    const QRect visible = m_viewport.toAlignedRect().intersected(bounds);
+    if (visible.isEmpty())
+        return {};
+    const QRect wanted = visible.adjusted(-tileSide, -tileSide, tileSide, tileSide).intersected(bounds);
+    return QRect(QPoint(wanted.left() / tileSide, wanted.top() / tileSide),
+                 QPoint(wanted.right() / tileSide, wanted.bottom() / tileSide));
+}
+
+void LiteHtmlItem::invalidateLayout(bool rebuild)
+{
+    m_rebuildDocument |= rebuild;
+    m_layoutPending = true;
+    polish();
+}
+
+void LiteHtmlItem::invalidateTiles(const QRect &area)
+{
+    const auto invalidated = [&area](auto it) {
+        return QRect(it.key() * tileSide, QSize(tileSide, tileSide)).intersects(area);
+    };
+    m_tiles.removeIf(invalidated);
+    m_previousTiles.removeIf(invalidated);
+    polish();
+}
+
+void LiteHtmlItem::updatePolish()
+{
+    if (!window() || !isVisible() || m_layoutWidth < 1) {
+        m_previousTiles.clear();
+        if (!m_tiles.isEmpty()) {
+            m_tiles.clear();
+            m_paintedArea = {};
+            m_cachedCells = {};
+            emit tilesChanged();
+            update();
+        }
+        return;
+    }
+    if (m_rebuildDocument) {
+        m_document = std::make_unique<DocumentContainer>();
+        m_document->setMediaType(DocumentContainer::MediaType::Screen);
+        m_document->setPaintDevice(&m_fontMetricsDevice);
+        m_document->setPaletteCallback([] { return QGuiApplication::palette(); });
+        m_document->setClipboardCallback([this](bool copy) {
+            if (copy && QGuiApplication::clipboard()->supportsSelection())
+                QGuiApplication::clipboard()->setText(selectedText(), QClipboard::Selection);
+        });
+        m_document->setDataCallback([this](const QUrl &url) { return resource(url); });
+        m_document->setCursorCallback([this](const QCursor &cursor) { setCursor(cursor); });
+        m_document->setLinkCallback([this](const QUrl &url) {
+            if (url.scheme() == "http" || url.scheme() == "https")
+                emit linkRequested(url);
+        });
+        m_document->setRepaintCallback([this](const QRect &rect) { invalidateTiles(rect); });
+        m_document->setDocument(m_html.toUtf8(), m_context.get());
+        m_rebuildDocument = false;
+    }
+    if (m_layoutPending) {
+        m_document->render(m_layoutWidth, qMax(1, qCeil(m_viewport.height())));
+        m_documentWidth = m_document->documentWidth();
+        m_documentHeight = m_document->documentHeight();
+        m_quoteToggleY = qMax(0, m_document->anchorY("gramma-quote-toggle-slot"));
+        m_layoutPending = false;
+        ++m_layoutRevision;
+        m_searchPending = true;
+        m_tiles.clear();
+        m_previousTiles.clear();
+        emit layoutChanged();
+    }
+
+    if (m_searchPending)
+        updateSearchMatches();
+
+    const qreal dpr = window()->effectiveDevicePixelRatio();
+    if (!qFuzzyCompare(m_tileDpr, dpr)) {
+        m_tileDpr = dpr;
+        m_tiles.clear();
+        m_previousTiles.clear();
+    }
+    const QRect bounds(0, 0, qMax(m_documentWidth, m_layoutWidth), m_documentHeight);
+    // Cache one tile around the visible rectangle. A scroll within those
+    // same cells only moves existing scene graph textures.
+    const QRect cells = viewportTiles();
+    if (cells == m_cachedCells && m_tiles.size() == cells.width() * cells.height())
+        return;
+    QRect painted;
+    QHash<QPoint, QImage> next;
+    if (!cells.isEmpty()) {
+        for (int row = cells.top(); row <= cells.bottom(); ++row) {
+            for (int column = cells.left(); column <= cells.right(); ++column) {
+                const QPoint cell(column, row);
+                const QRect tile = QRect(cell * tileSide, QSize(tileSide, tileSide)).intersected(bounds);
+                QImage image = m_tiles.value(cell);
+                if (image.isNull())
+                    image = m_previousTiles.value(cell);
+                if (image.isNull()) {
+                    image = QImage(QSize(qCeil(tile.width() * dpr), qCeil(tile.height() * dpr)),
+                                   QImage::Format_ARGB32_Premultiplied);
+                    image.setDevicePixelRatio(dpr);
+                    image.fill(Qt::transparent);
+                    QPainter painter(&image);
+                    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+                    painter.translate(-tile.topLeft());
+                    painter.setClipRect(tile);
+                    m_document->draw(&painter, tile);
+                    for (const QRect &match : std::as_const(m_searchRects)) {
+                        if (tile.intersects(match))
+                            painter.fillRect(match, QColor(255, 189, 40, 100));
+                    }
+                }
+                painted = painted.united(tile);
+                next.insert(cell, image);
+            }
+        }
+    }
+    const bool changed = m_paintedArea != painted || m_tiles != next;
+    if (cells != m_cachedCells) {
+        // Reversing direction can reuse the last strip without keeping its GPU textures.
+        const QRect neighbors = cells.adjusted(-1, -1, 1, 1);
+        m_previousTiles.removeIf([&](auto it) {
+            return cells.isEmpty() || cells.contains(it.key()) || !neighbors.contains(it.key());
+        });
+        if (!cells.isEmpty()) {
+            for (auto it = m_tiles.cbegin(); it != m_tiles.cend(); ++it) {
+                if (cells.contains(it.key()) || !neighbors.contains(it.key()))
+                    continue;
+                if (m_previousTiles.size() >= previousTileLimit)
+                    m_previousTiles.erase(m_previousTiles.begin());
+                m_previousTiles.insert(it.key(), it.value());
+            }
+        }
+    }
+    m_tiles.swap(next);
+    m_cachedCells = cells;
+    m_paintedArea = painted;
+    if (changed) {
+        emit tilesChanged();
+        update();
+    }
+}
+
+void LiteHtmlItem::updateSearchMatches()
+{
+    m_searchPending = false;
+    m_searchRects.clear();
+    int matches = 0;
+    const QString term = m_searchTerm.trimmed();
+    if (!term.isEmpty()) {
+        // qlitehtml exposes find results as document-space selection rectangles.
+        // Clear the transient selection outside the document after collecting them.
+        const QPoint outside(-1, -1);
+        m_document->mousePressEvent(outside, outside, Qt::LeftButton);
+        while (true) {
+            bool wrapped = false;
+            bool found = false;
+            QVector<QRect> rectangles;
+            m_document->findText(term, {}, false, &wrapped, &found, nullptr, &rectangles);
+            if (wrapped || !found || rectangles.isEmpty() || m_searchRects.endsWith(rectangles.constLast()))
+                break;
+            m_searchRects.append(rectangles);
+            ++matches;
+        }
+        m_document->mousePressEvent(outside, outside, Qt::LeftButton);
+        m_document->mouseReleaseEvent(outside, outside, Qt::LeftButton);
+        emit selectionChanged();
+    }
+    m_tiles.clear();
+    m_previousTiles.clear();
+    if (matches != m_searchMatchCount) {
+        m_searchMatchCount = matches;
+        emit searchMatchesChanged();
+    }
+}
+
+QSGNode *LiteHtmlItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
+{
+    auto *root = node ? static_cast<TilesNode *>(node) : new TilesNode;
+    for (auto it = root->tiles.begin(); it != root->tiles.end();) {
+        const auto image = m_tiles.constFind(it.key());
+        if (image != m_tiles.constEnd() && image.value().cacheKey() == it->imageKey) {
+            ++it;
+        } else {
+            root->removeChildNode(it->node);
+            delete it->node;
+            it = root->tiles.erase(it);
+        }
+    }
+    for (auto it = m_tiles.constBegin(); it != m_tiles.constEnd(); ++it) {
+        if (root->tiles.contains(it.key()))
+            continue;
+        auto *texture = window()->createTextureFromImage(it.value());
+        if (!texture)
+            continue;
+        auto *tile = window()->createImageNode();
+        tile->setTexture(texture);
+        tile->setOwnsTexture(true);
+        tile->setRect(QRectF(it.key() * tileSide, it.value().deviceIndependentSize()));
+        root->appendChildNode(tile);
+        root->tiles.insert(it.key(), {tile, it.value().cacheKey()});
+    }
+    return root;
+}
+
+QStringList LiteHtmlItem::resolvedImageUrls() const
+{
+    QStringList urls;
+    for (auto it = m_images.cbegin(); it != m_images.cend(); ++it)
+        urls.append(it.key().toString(QUrl::FullyEncoded));
+    return urls;
+}
+
+QByteArray LiteHtmlItem::resource(const QUrl &url)
+{
+    if (m_images.contains(url))
+        return m_images.value(url);
+    if (url.scheme() == "data") {
+        const QByteArray encoded = url.toEncoded();
+        const auto comma = encoded.indexOf(',');
+        if (comma < 0 || encoded.size() > 2 * imageByteLimit || !encoded.startsWith("data:image/"))
+            return {};
+        const auto payload = QByteArray::fromPercentEncoding(encoded.mid(comma + 1));
+        const auto bytes = encoded.left(comma).endsWith(";base64") ? QByteArray::fromBase64(payload) : payload;
+        if (!decodableImage(bytes))
+            return {};
+        m_images.insert(url, bytes);
+        QMetaObject::invokeMethod(this, &LiteHtmlItem::imagesChanged, Qt::QueuedConnection);
+        return bytes;
+    }
+
+    const bool external = url.scheme() == "https";
+    QUrl source(m_inlineSources.value(external ? url.toString(QUrl::FullyEncoded) : url.path()).toString());
+    if ((external || url.scheme() == "cid") && source.scheme() == "data") {
+        const auto bytes = resource(source);
+        if (!bytes.isEmpty())
+            m_images.insert(url, bytes);
+        return bytes;
+    }
+    if (external && !url.host().isEmpty() && url.userInfo().isEmpty()) {
+        if (!m_daemonImages && !m_missingImages.contains(url)) {
+            m_missingImages.insert(url);
+            QMetaObject::invokeMethod(this, &LiteHtmlItem::imagesChanged, Qt::QueuedConnection);
+        }
+        if (m_daemonImages && source.isEmpty() && !m_messageId.isEmpty()) {
+            source = QUrl::fromEncoded("gramma-image://mail/v1/messages/"
+                + QUrl::toPercentEncoding(m_messageId) + "/remote-image?url="
+                + QUrl::toPercentEncoding(url.toString(QUrl::FullyEncoded)));
+        }
+    } else if (url.scheme() != "cid") {
+        return {};
+    }
+    if (source.scheme() == "gramma-image" && source.host() == "mail"
+            && source.path().startsWith("/v1/messages/" + m_messageId + "/")
+            && !m_requestedImages.contains(url)) {
+        m_requestedImages.insert(url);
+        requestImage(url, source, external);
+    }
+    return {};
+}
+
+void LiteHtmlItem::requestImage(const QUrl &key, const QUrl &source, bool cacheOnly)
+{
+    QUrl endpoint = source;
+    endpoint.setScheme("unix+http");
+    endpoint.setHost("localhost");
+    QNetworkRequest request(endpoint);
+    request.setAttribute(QNetworkRequest::FullLocalServerNameAttribute, qEnvironmentVariable("GRAMMA_SOCKET",
+        QDir(qEnvironmentVariable("XDG_RUNTIME_DIR", QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation)))
+            .filePath("gramma-mock/mail.sock")));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    if (cacheOnly) {
+        request.setRawHeader("Cache-Control", "only-if-cached");
+        m_cacheProbes.insert(key);
+        QMetaObject::invokeMethod(this, &LiteHtmlItem::imagesChanged, Qt::QueuedConnection);
+    }
+    request.setTransferTimeout(cacheOnly ? 5000 : 40000);
+    if (!cacheOnly && key.scheme() == "https") {
+        if (m_originImages.isEmpty())
+            m_finishedOriginImages = 0;
+        m_originImages.insert(key);
+        m_missingImages.remove(key);
+        emit imagesChanged();
+    }
+    auto *reply = m_network.get(request);
+    connect(reply, &QNetworkReply::readyRead, reply, [reply] {
+        if (reply->bytesAvailable() > imageByteLimit)
+            reply->abort();
+    });
+    const QString messageId = m_messageId;
+    connect(reply, &QNetworkReply::finished, this, [this, key, source, cacheOnly, reply, messageId] {
+        reply->deleteLater();
+        if (messageId != m_messageId)
+            return;
+        if (cacheOnly)
+            m_cacheProbes.remove(key);
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (cacheOnly && status == 504 && reply->rawHeader("X-Mail-Image-Origin-Allowed") == "true") {
+            requestImage(key, source, false);
+            return;
+        }
+        if (!cacheOnly && m_originImages.remove(key))
+            ++m_finishedOriginImages;
+        const bool imageReply = status == 200 && reply->error() == QNetworkReply::NoError
+            && reply->header(QNetworkRequest::ContentTypeHeader).toByteArray().startsWith("image/");
+        const auto bytes = imageReply ? reply->readAll() : QByteArray{};
+        if (decodableImage(bytes)) {
+            m_images.insert(key, bytes);
+            m_missingImages.remove(key);
+            m_imageLayout.start();
+        } else if (cacheOnly && status == 504) {
+            m_missingImages.insert(key);
+        }
+        emit imagesChanged();
+    });
+}
+
+QString LiteHtmlItem::fallbackBackground(const QString &html, const QString &mode,
+    const QColor &primary, const QColor &overlay) const
+{
+    if (mode == "none")
+        return mode;
+    BackgroundSample sample;
+    sample.setHtml(html);
+    const auto *root = sample.rootFrame();
+    const auto hasBackground = [](const QTextFrame *frame) {
+        return frame && frame->frameFormat().background().style() != Qt::NoBrush;
+    };
+    if (hasBackground(root) || hasBackground(root->childFrames().value(0)))
+        return QStringLiteral("none");
+    if (mode != "auto")
+        return mode;
+
+    const auto luminance = [](const QColor &color) {
+        const auto linear = [](qreal value) {
+            return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF())
+            + 0.0722 * linear(color.blueF());
+    };
+    const auto primaryValue = luminance(primary);
+    const auto overlayValue = luminance(overlay);
+    const auto contrast = [](qreal a, qreal b) {
+        return (qMax(a, b) + 0.05) / (qMin(a, b) + 0.05);
+    };
+    qreal score = 0;
+    int remaining = 200;
+    for (auto block = sample.begin(); block.isValid() && remaining > 0; block = block.next()) {
+        for (auto it = block.begin(); !it.atEnd() && remaining > 0; ++it) {
+            const auto part = it.fragment();
+            const auto brush = part.charFormat().foreground();
+            const auto weight = qMin<qsizetype>(1000, part.text().trimmed().size());
+            if (brush.style() == Qt::NoBrush || weight == 0)
+                continue;
+            const auto value = luminance(brush.color());
+            score += weight * (contrast(value, primaryValue) - contrast(value, overlayValue));
+            --remaining;
+        }
+    }
+    return score > 0 ? QStringLiteral("primary") : QStringLiteral("overlay");
+}
+
+void LiteHtmlItem::retryImages()
+{
+    m_requestedImages = m_originImages | m_cacheProbes;
+    invalidateLayout(true);
+}
+
+QString LiteHtmlItem::selectedText() const
+{
+    return m_document ? m_document->selectedText() : QString{};
+}
+
+void LiteHtmlItem::copySelection()
+{
+    if (!selectedText().isEmpty())
+        QGuiApplication::clipboard()->setText(selectedText());
+}
+
+void LiteHtmlItem::mousePressEvent(QMouseEvent *event)
+{
+    if (!m_document)
+        return;
+    forceActiveFocus(Qt::MouseFocusReason);
+    const QPoint point = event->position().toPoint();
+    for (const auto &rect : m_document->mousePressEvent(point, point, event->button()))
+        invalidateTiles(rect);
+}
+void LiteHtmlItem::mouseMoveEvent(QMouseEvent *event)
+{
+    if (!m_document)
+        return;
+    const QPoint point = event->position().toPoint();
+    for (const auto &rect : m_document->mouseMoveEvent(point, point))
+        invalidateTiles(rect);
+    emit selectionChanged();
+}
+void LiteHtmlItem::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (!m_document)
+        return;
+    const QPoint point = event->position().toPoint();
+    for (const auto &rect : m_document->mouseReleaseEvent(point, point, event->button()))
+        invalidateTiles(rect);
+    emit selectionChanged();
+}
+void LiteHtmlItem::mouseDoubleClickEvent(QMouseEvent *event)
+{
+    if (!m_document)
+        return;
+    const QPoint point = event->position().toPoint();
+    for (const auto &rect : m_document->mouseDoubleClickEvent(point, point, event->button()))
+        invalidateTiles(rect);
+    emit selectionChanged();
+}

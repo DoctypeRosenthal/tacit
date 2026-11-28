@@ -30,7 +30,7 @@ Item {
             if (row.html) mail.bodyParts.html = [{kind: "content", content: "<p>New content</p>"},
                 {kind: "quotedHistory", content: oldHTML}];
             session.data = data; session.act("select", {id: "studio"});
-            if (row.html) tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
+            if (row.html) tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
             const action = findChild(workspace, "quotedHistory-studio");
             verify(!findChild(action, "quotedHistoryChevron-studio"));
             verify(action && action.visible);
@@ -49,9 +49,9 @@ Item {
             tryVerify(() => body.height > collapsedHeight + 100);
             compare(action.mapToItem(workspace, 0, 0), before);
             if (row.html) {
-                tryVerify(() => findChild(workspace, "htmlQuoteHairline-studio-0") !== null);
-                const line = findChild(workspace, "htmlQuoteHairline-studio-0");
-                verify(line.mapToItem(action, 0, 0).y - action.height >= K.Kit.tokens.space.m);
+                const document = findChild(workspace, "liteHtmlDocument");
+                const historyY = document.quoteToggleY + K.Kit.tokens.height.action + K.Kit.tokens.space.m;
+                verify(document.mapToItem(action, 0, historyY).y - action.height >= K.Kit.tokens.space.m);
             } else {
                 const content = findChild(workspace, "quotedHistoryBlock-studio");
                 verify(content.mapToItem(action, 0, 0).y - action.height >= K.Kit.tokens.space.m);
