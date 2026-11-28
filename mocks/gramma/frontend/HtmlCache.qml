@@ -26,6 +26,7 @@ Item {
             }
             sourceComponent: HtmlView {
                 html: slot.documentData.html ?? ""
+                scrollViewport: slot.owner?.scrollViewport ?? null
                 searchTerm: slot.documentData.searchTerm ?? ""
                 messageId: slot.documentData.messageId ?? ""
                 mailboxClient: slot.documentData.client ?? null

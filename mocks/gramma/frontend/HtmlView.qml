@@ -7,6 +7,7 @@ Rectangle {
     id: view
 
     required property string html
+    property Item scrollViewport
     property string backgroundMode: "none"
     property bool quotedHistoryExpanded: false
     readonly property bool quotedHistoryAnimating: browser.animatingHistory
@@ -54,6 +55,18 @@ Rectangle {
         if (!Number.isFinite(delta)) return;
         htmlViewport.contentX = Math.max(0, Math.min(htmlViewport.contentWidth - htmlViewport.width,
             htmlViewport.contentX + delta));
+    }
+    // Keep the full layout in the thread and render at most three screenfuls.
+    readonly property real viewportPage: Math.max(1, Math.min(scrollViewport?.height ?? 720,
+        Math.floor(4096 / Screen.devicePixelRatio)))
+    readonly property real viewportTop: {
+        if (!scrollViewport || browser.documentHeight <= 3 * viewportPage)
+            return 0;
+        // Observe all the layout offsets between the cached view and the reader.
+        let top = 0;
+        for (let item = view; item && item !== scrollViewport; item = item.parent)
+            top += item.y;
+        return -top;
     }
     implicitHeight: browser.displayHeight
     color: appliedBackground === "primary" ? K.Kit.tokens.inkMain
@@ -114,6 +127,35 @@ Rectangle {
         property bool bodyReady: false
         property bool animatingHistory: false
         property real displayHeight: 1
+        property real documentHeight: 1
+        property bool scrollInFlight: false
+        property real documentScrollY: 0
+        readonly property real desiredScrollY: {
+            // Shift before the viewport reaches an edge of the current slice.
+            const reserve = Math.max(0, (height - (view.scrollViewport?.height ?? height)) / 2);
+            const step = Math.max(1, Math.floor(reserve / 2));
+            const centered = Math.round((view.viewportTop - reserve) / step) * step;
+            return Math.max(0, Math.min(documentHeight - height, centered));
+        }
+
+        function syncVerticalScroll() {
+            if (!documentPrepared || !view.visible || scrollInFlight || Math.abs(documentScrollY - desiredScrollY) < 1)
+                return;
+            const revision = documentRevision;
+            const target = desiredScrollY;
+            scrollInFlight = true;
+            runJavaScript("window.scrollTo({top:" + target + ",left:0,behavior:'instant'}); window.scrollY", 1, position => {
+                if (revision !== documentRevision)
+                    return;
+                scrollInFlight = false;
+                if (Number.isFinite(position))
+                    documentScrollY = position;
+                if (target !== desiredScrollY)
+                    Qt.callLater(browser.syncVerticalScroll);
+            });
+        }
+
+        onDesiredScrollYChanged: Qt.callLater(browser.syncVerticalScroll)
         property int historyRevision: 0
         property real quoteToggleY: 0
         property var quoteRegions: []
@@ -144,7 +186,9 @@ Rectangle {
         property int remoteTotal: 0
         property int remoteFinished: 0
         width: Math.max(view.width, documentWidth)
-        height: 1
+        height: Math.min(documentHeight, 3 * view.viewportPage)
+        // Chromium can clamp the requested offset after a document shrinks.
+        y: documentScrollY
         profile: mailProfile
         lifecycleState: !view.visible && loaded && !loadingMessage
             ? WebEngineView.LifecycleState.Frozen : WebEngineView.LifecycleState.Active
@@ -190,8 +234,10 @@ Rectangle {
             imageCount = -1;
             finishedImages = 0;
             loadingMessage = true;
-            height = 1;
+            documentHeight = 1;
             displayHeight = 1;
+            scrollInFlight = false;
+            documentScrollY = 0;
             const t = K.Kit.tokens;
             const html = view.html;
             // Keep the initial data URL below Chromium's navigation limit.
@@ -201,7 +247,7 @@ Rectangle {
                 + "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src data: gramma-image:" + (view.remoteImages && !view.mailboxClient ? " https:" : "") + "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">"
                 + "<meta name='referrer' content='no-referrer'>"
                 + "<meta http-equiv='x-dns-prefetch-control' content='off'>"
-                + "<style>body{margin:0;color:" + t.inkMain
+                + "<style>html{overflow-anchor:none!important}html::-webkit-scrollbar{display:none}body{margin:0;color:" + t.inkMain
                 + ";font:" + t.size.body + "px sans-serif;overflow-wrap:anywhere}"
                 + ":where(body > :first-child, body > style + :first-of-type){margin-block-start:0}"
                 + "a{color:" + t.accent + "}img{max-width:100%;height:auto}"
@@ -446,6 +492,13 @@ Rectangle {
                 + " document.body.style.padding = '" + K.Kit.tokens.space.s + "px'; }"
                 + " }"
                 + " for (const img of document.images) if (img.loading === 'lazy') img.loading = 'eager';"
+                // The WebEngine contentsSize signal may stay stale after reflow.
+                // This document's title is unused by the UI and can notify QML without a polling timer.
+                + " if (!globalThis.grammaLayoutObserver) {"
+                + " let generation = 0;"
+                + " globalThis.grammaLayoutObserver = new ResizeObserver(() => {"
+                + " document.title = 'gramma-layout-" + revision + "-' + ++generation; });"
+                + " globalThis.grammaLayoutObserver.observe(document.body); }"
                 + " " + inlineImageScript() + ";"
                 + " return {background, urls: " + externalImageURLsScript() + "}; })()", 1, prepared => {
                     if (revision !== documentRevision || !loadingMessage)
@@ -528,7 +581,7 @@ Rectangle {
                     const motion = K.Kit.motion(expanding ? "arriveSmall" : "leave");
                     const destination = Math.max(1, Math.ceil(result.height));
                     // Keep Chromium's viewport stable; only QML's outer clip moves.
-                    height = Math.max(height, destination);
+                    documentHeight = Math.max(documentHeight, destination);
                     historyResize.from = displayHeight;
                     historyResize.to = destination;
                     historyResize.duration = K.Kit.ms(motion.ms);
@@ -592,8 +645,9 @@ Rectangle {
                     finishedImages = managed ? result.decoded : result.finished;
                     // Local cache probes may still be pending; they must not hide the HTML body.
                     documentWidth = Math.max(view.width, Math.ceil(result.width));
-                    height = Math.max(1, Math.ceil(result.height));
-                    displayHeight = height;
+                    documentHeight = Math.max(1, Math.ceil(result.height));
+                    displayHeight = documentHeight;
+                    syncVerticalScroll();
                     quoteToggleY = result.quoteToggleY;
                     quoteRegions = result.quoteRegions;
                     bodyReady = true;
@@ -617,6 +671,9 @@ Rectangle {
             loadMessage();
         }
         onWidthChanged: if (loaded || loadingMessage) measureLayout.restart()
+        onContentsSizeChanged: if (documentPrepared && (loaded || loadingMessage)) measureLayout.restart()
+        onTitleChanged: if (documentPrepared && title.startsWith("gramma-layout-" + documentRevision + "-"))
+            measureLayout.restart()
         onLoadingChanged: info => {
             if (info.status === WebEngineView.LoadFailedStatus) {
                 measureLayout.stop();
@@ -677,7 +734,10 @@ Rectangle {
     onQuotedHistoryExpandedChanged: browser.updateHistoryVisibility()
     onSearchTermChanged: browser.highlightSearch()
     onVisibleChanged: {
-        if (visible) browser.highlightSearch();
+        if (visible) {
+            browser.highlightSearch();
+            Qt.callLater(browser.syncVerticalScroll);
+        }
         if (visible && browser.initialized && browser.retryOnShow) {
             browser.retryOnShow = false;
             browser.refreshPermissions();

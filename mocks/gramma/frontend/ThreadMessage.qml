@@ -7,6 +7,7 @@ Column {
     id: message
 
     required property var controller
+    property Item scrollViewport
     required property var entry
     required property real textInset
     required property bool expanded
@@ -371,6 +372,7 @@ Column {
                     objectName: "htmlSurface-" + message.entry.id
                     property var lease: null
                     readonly property var item: lease?.item ?? null
+                    readonly property Item scrollViewport: message.scrollViewport
                     readonly property string html: message.preparedHTML
                     readonly property bool loading: !!lease && (lease.status === Loader.Loading || !!item?.loading)
                     readonly property bool failed: !!lease && (lease.status === Loader.Error

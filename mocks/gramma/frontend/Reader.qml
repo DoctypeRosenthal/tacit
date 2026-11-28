@@ -468,6 +468,7 @@ Item {
 
                             width: messageBlocks.width
                             controller: reader.controller
+                            scrollViewport: paper
                             entry: modelData
                             opacity: modelData.optimistic ? sendArrivalState.value : 1
                             transform: Translate {
