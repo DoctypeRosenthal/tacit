@@ -77,6 +77,9 @@ func (s *Store) syncGmail(ctx context.Context, account Account, client gmailClie
 			if err := s.fetchGmail(ctx, client, account.ID, ids, known, true, true, nil, &result); err != nil {
 				return result, err
 			}
+			if err := s.repairGmailReplyBodies(ctx, client, account.ID, &result); err != nil {
+				return result, err
+			}
 			return result, s.finishGmailSync(ctx, account.ID, next, &result)
 		}
 		if !errors.Is(err, gmailHTTPError(http.StatusNotFound)) {
@@ -289,8 +292,15 @@ func (s *Store) saveGmailFetch(ctx context.Context, account string, item gmailFe
 		message, err = item.record.parse()
 		message.AccountID = account
 		if err == nil && message.MessageID != "" && slices.Contains(message.GmailLabels, "SENT") {
-			matchErr := tx.QueryRowContext(ctx, `SELECT id FROM messages WHERE account_id=? AND mailbox='Sent'
-					AND remote_id LIKE 'smtp:%' AND json_extract(payload,'$.message_id')=? LIMIT 1`, account, message.MessageID).Scan(&message.ID)
+			var localConversation string
+			matchErr := tx.QueryRowContext(ctx, `SELECT id,conversation_id,
+                    coalesce(json_extract(payload,'$.reply_source_id'),'') FROM messages WHERE account_id=? AND mailbox='Sent'
+					AND remote_id LIKE 'smtp:%' AND json_extract(payload,'$.message_id')=? LIMIT 1`, account, message.MessageID).Scan(&message.ID, &localConversation, &message.ReplySourceID)
+			// A forward may have a new Gmail thread ID even though it was
+			// composed from an existing conversation in gràmma.
+			if matchErr == nil && localConversation != "" && localConversation != message.ID {
+				message.ConversationID = localConversation
+			}
 			if matchErr != nil && !errors.Is(matchErr, sql.ErrNoRows) {
 				return matchErr
 			}

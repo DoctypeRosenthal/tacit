@@ -233,6 +233,8 @@ Item {
     property string revealedReplyId: ""
     property string sendOriginId: ""
     property real sendOriginY: 0
+    property string restoreDraftId: ""
+    property real restoreOriginY: 0
     function revealPendingReply() {
         Qt.callLater(function () {
             if (reader.editing || reader.controller.ui.attachment)
@@ -286,6 +288,12 @@ Item {
         function onReplySubmitting(draftId) {
             reader.sendOriginId = reader.editor ? draftId : "";
             reader.sendOriginY = reader.editor?.mapToItem(messageBlocks, 0, 0).y ?? 0;
+        }
+        function onReplyRestoring(draftId) {
+            const index = reader.entries.findIndex(entry => entry.id === draftId);
+            const row = index < 0 ? null : threadRows.itemAt(index);
+            reader.restoreDraftId = row ? draftId : "";
+            reader.restoreOriginY = row?.mapToItem(messageBlocks, 0, 0).y ?? 0;
         }
     }
     component Rule:Rectangle {height:1;color:Qt.alpha(reader.t.inkMain,reader.t.wash.hover+0.02)}
@@ -685,6 +693,26 @@ Item {
             maximumImageHeight: Math.max(1, paper.height * 0.45)
             maximumWritingHeight: Math.max(120, availableHeight - 160)
             height: Math.max(implicitHeight, availableHeight)
+            transform: Translate { id: editorRestoreOffset }
+            NumberAnimation {
+                id: editorRestoreMotion
+                target: editorRestoreOffset
+                property: "y"
+                to: 0
+                duration: K.Kit.ms(K.Kit.motion("arriveSmall").ms)
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: K.Kit.motion("arriveSmall").curve
+            }
+            Component.onCompleted: {
+                if (reader.restoreDraftId && reader.restoreDraftId === reader.controller.draft?.id) {
+                    const originY = reader.restoreOriginY;
+                    reader.restoreDraftId = "";
+                    Qt.callLater(() => {
+                        editorRestoreMotion.from = originY - draftEditor.mapToItem(messageBlocks, 0, 0).y;
+                        editorRestoreMotion.start();
+                    });
+                }
+            }
             onBodyEdited: {
                 if (!reader.composing && reader.editor === draftEditor && !reader.inlineReplySlot) {
                     reader.followOpeningPosition = false;

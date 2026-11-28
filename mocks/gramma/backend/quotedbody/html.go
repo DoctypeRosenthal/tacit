@@ -229,3 +229,48 @@ func inlineElement(tag string) bool {
 	}
 	return false
 }
+
+// WrapForwardHTML quotes the suffix of a rich-text editor fragment. The caller
+// verifies the plain-text forward header first. Other HTML is left alone.
+func WrapForwardHTML(body string) string {
+	if len(body) > MaxBytes {
+		return body
+	}
+	z := html.NewTokenizer(strings.NewReader(body))
+	depth, offset, paragraph := 0, 0, -1
+	var text strings.Builder
+	for count := 0; count < maxTokens; count++ {
+		kind := z.Next()
+		start := offset
+		offset += len(z.Raw())
+		switch kind {
+		case html.ErrorToken:
+			return body
+		case html.StartTagToken:
+			tag, _ := z.TagName()
+			if depth == 0 && string(tag) == "p" {
+				paragraph = start
+				text.Reset()
+			}
+			if !voidElement(string(tag)) {
+				depth++
+			}
+		case html.EndTagToken:
+			depth--
+			if depth < 0 {
+				return body
+			}
+			if depth == 0 && paragraph >= 0 {
+				if strings.TrimSpace(text.String()) == ForwardMarker {
+					return body[:paragraph] + `<blockquote type="cite">` + body[paragraph:] + "</blockquote>"
+				}
+				paragraph = -1
+			}
+		case html.TextToken:
+			if paragraph >= 0 {
+				text.Write(z.Text())
+			}
+		}
+	}
+	return body
+}

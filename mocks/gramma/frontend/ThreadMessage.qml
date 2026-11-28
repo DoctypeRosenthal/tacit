@@ -36,6 +36,7 @@ Column {
         entry.bodyHtml ?? entry.body_html ?? "")
     readonly property string preparedText: MailStore.quotedBodyText(bodyParts?.text,
         entry.body ?? "", false)
+    readonly property bool previewWaitingToSend: entry.status === "queued" && !controller.mailboxClient
     readonly property bool hasQuotedHistory: (htmlBody.active && !htmlBody.failed
         ? bodyParts?.html : bodyParts?.text)?.some(part => part.kind === "quotedHistory") ?? false
     readonly property bool layoutPending: htmlBody.loading || htmlArrival.running
@@ -153,9 +154,10 @@ Column {
             }
 
             K.TacitText {
+                objectName: "deliveryStatus-" + message.entry.id
                 text: {
                     switch (message.entry.status) {
-                    case "queued": return message.entry.date ?? "";
+                    case "queued": return message.previewWaitingToSend ? qsTr("Waiting to send") : qsTr("Sending…");
                     case "sending": return qsTr("Sending…");
                     case "sent": return Number.isFinite(message.entry.timestamp)
                         ? Qt.formatTime(new Date(message.entry.timestamp), Qt.locale().timeFormat(Locale.ShortFormat))
@@ -246,7 +248,8 @@ Column {
             }
 
             Rectangle {
-                visible: message.entry.status === "queued"
+                objectName: "waitingToSend-" + message.entry.id
+                visible: message.previewWaitingToSend
                 width: parent.width
                 height: queueStatus.implicitHeight + 2 * message.t.space.m
                 radius: message.t.radius.panel
@@ -274,13 +277,6 @@ Column {
                             weight: "strong"
                             text: qsTr("Waiting to send")
                         }
-                    }
-
-                    K.TacitText {
-                        width: parent.width
-                        wrapMode: Text.Wrap
-                        ink: "sec"
-                        text: qsTr("Mail sends this message automatically when you are back online.")
                     }
 
                     Flow {
@@ -474,7 +470,7 @@ Column {
 
             Repeater {
                 model: htmlBody.active && !htmlBody.failed
-                    ? [] : message.preparedText.split("\n\n")
+                    ? [] : MailStore.visibleBodyParagraphs(message.preparedText)
                 delegate: K.TacitText {
                     required property string modelData
                     objectName: "plainMailParagraph"

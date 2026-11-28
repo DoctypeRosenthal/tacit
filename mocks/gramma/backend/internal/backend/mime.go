@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"html"
 	"io"
 	"mime"
 	"net/mail"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/emersion/go-message"
+	"tacit.local/quotedbody"
 )
 
 // WriteMIME serializes a queued message for a transport. Bcc belongs in the
@@ -86,6 +88,7 @@ func WriteMIME(w io.Writer, m Message, open func(Attachment) (io.ReadCloser, err
 		content = strings.ReplaceAll(strings.ReplaceAll(content, "\r\n", "\n"), "\n", "\r\n")
 		return writePart(parent, header, strings.NewReader(content))
 	}
+	m = formatForward(m)
 	isInline := func(file Attachment) bool {
 		return strings.Contains(m.BodyHTML, "cid:"+file.ID+"\"") || strings.Contains(m.BodyHTML, "cid:"+file.ID+"'")
 	}
@@ -141,4 +144,30 @@ func (s *Store) WriteMessageMIME(ctx context.Context, w io.Writer, m Message) er
 		}
 		return file, nil
 	})
+}
+
+// formatForward applies quotation semantics only to the wire copy. Drafts
+// remain editable, and legacy Sent copies can still be read using SplitText.
+func formatForward(m Message) Message {
+	offset := quotedbody.ForwardOffset(m.BodyText)
+	if offset < 0 {
+		return m
+	}
+	intro, history := m.BodyText[:offset], m.BodyText[offset:]
+	if m.BodyHTML == "" {
+		plainHTML := func(text string) string {
+			text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+			return strings.ReplaceAll(html.EscapeString(text), "\n", "<br>")
+		}
+		m.BodyHTML = plainHTML(strings.TrimRight(intro, "\r\n")) +
+			`<blockquote type="cite">` + plainHTML(history) + "</blockquote>"
+	} else {
+		m.BodyHTML = quotedbody.WrapForwardHTML(m.BodyHTML)
+	}
+	lines := strings.Split(strings.ReplaceAll(history, "\r\n", "\n"), "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimRight("> "+line, " ")
+	}
+	m.BodyText = intro + strings.Join(lines, "\n")
+	return m
 }

@@ -156,12 +156,14 @@ QtObject {
     function restoreOptimisticReply(id, notice) {
         const reply = optimisticReplies[id];
         if (reply) {
+            const reopen = ui.view === "read" && selectedRow?.backendAccount === reply.draft.backendAccount
+                && selectedRow?.backendConversation === reply.conversation;
+            if (reopen)
+                replyRestoring(id);
             removeOptimisticReply(id);
             const drafts = data.drafts.filter(entry => entry.id !== id
                 && entry.id !== (savedDraftIds[id] || reply.draft.backendId));
             drafts.push(reply.draft);
-            const reopen = ui.view === "read" && selectedRow?.backendAccount === reply.draft.backendAccount
-                && selectedRow?.backendConversation === reply.conversation;
             data = Object.assign({}, data, {drafts,
                 ui: reopen ? Object.assign({}, ui, {view: "draft", draftId: id}) : ui});
             if (reopen)
@@ -551,7 +553,7 @@ QtObject {
             else
                 next[job.id] = job;
             state.outbox = next;
-            if (job.state === "queued" || job.state === "sending")
+            if (["queued", "sending", "sent"].includes(job.state))
                 state.threadQuery.refresh();
             if (job.state === "queued" && job.undo_until > Date.now())
                 state.act("notice", {text: qsTr("Sending soon")});
@@ -707,6 +709,7 @@ QtObject {
     signal notificationRequested(var message)
     signal sendStatusChanged(var status)
     signal replySubmitting(string draftId)
+    signal replyRestoring(string draftId)
     function completeAuthorization(email){act("providerEmail",{text:email});act("connect");}
     function notificationAction(action){
         if(action==="markRead")act("readNotification");
@@ -808,7 +811,7 @@ QtObject {
             if (!Store.canSend(latest))
                 return;
             const conversation = latest.backendConversation || Store.find(data, latest.conversation)?.backendConversation || "";
-            if (conversation && latest.mode !== "Forward" && ui.view === "draft") {
+            if (conversation && ui.view === "draft") {
                 replySubmitting(latest.id);
                 optimisticReplies = Object.assign({}, optimisticReplies, {
                     [latest.id]: {draft: latest, conversation, startedAt: Date.now()}

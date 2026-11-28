@@ -142,6 +142,7 @@ func (s *Store) finish(ctx context.Context, j Job, r Receipt, sendErr error) err
 		if e != nil {
 			return e
 		}
+		m = formatForward(m)
 		m.Mailbox = "Sent"
 		m.RemoteID = r.RemoteID
 		m.Date = r.SentAt

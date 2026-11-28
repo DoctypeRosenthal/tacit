@@ -101,10 +101,12 @@ func ReadMIME(r io.Reader) (Message, error) {
 		}
 		if name == "" && disposition != "attachment" && (kind == "text/plain" || kind == "text/html") {
 			text := string(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))
+			body := &m.BodyText
 			if kind == "text/html" {
-				m.BodyHTML = text
-			} else {
-				m.BodyText = text
+				body = &m.BodyHTML
+			}
+			if strings.TrimSpace(text) != "" || *body == "" {
+				*body = text
 			}
 			return nil
 		}

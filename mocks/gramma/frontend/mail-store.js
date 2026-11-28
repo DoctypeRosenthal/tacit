@@ -436,3 +436,7 @@ function quotedBodyText(parts, fallback, expanded) {
     return parts.filter(part => expanded || part.kind !== "quotedHistory")
         .map(part => part.content).join("");
 }
+
+function visibleBodyParagraphs(text) {
+    return text.trim() ? text.replace(/^(?:[ \t]*\r?\n)+|(?:\r?\n[ \t]*)+$/g, "").split(/\r?\n\r?\n/) : [];
+}
