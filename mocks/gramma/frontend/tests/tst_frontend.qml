@@ -417,6 +417,21 @@ Item {
             }
         }
 
+        function test_smartColourKeepsPlainTextAtMetaInk() {
+            const original = state.readingPreferences.bodyInk;
+            try {
+                state.act("setting", {key: "bodyInk", value: "smart"});
+                state.act("select", {id: "mara"});
+                const paragraph = findChild(button("messageBody-mara"), "plainMailParagraph");
+                verify(paragraph !== null);
+                compare(paragraph.ink, "meta");
+                compare(paragraph.color, K.Kit.tokens.inkMeta);
+            } finally {
+                state.readingPreferences.bodyInk = original;
+                state.readingPreferences.sync();
+            }
+        }
+
         function test_textMailColourChoicesApplyAndPersist() {
             const original = state.readingPreferences.bodyInk;
             try {

@@ -423,6 +423,25 @@ function highlight(text, query, ink, background) {
     }).join("").replace(/\n/g, "<br>");
 }
 
+// Keep any author doctype and place reader defaults before the author's styles.
+function withReaderStyles(html, style) {
+    const preamble = /^(?:\s|<!--[\s\S]*?-->)*(?:<!doctype\b[^>]*>(?:\s|<!--[\s\S]*?-->)*)?/i.exec(html)[0];
+    const content = html.slice(preamble.length);
+    const root = /^(<html\b(?:[^>"']|"[^"]*"|'[^']*')*>(?:\s|<!--[\s\S]*?-->)*)/i.exec(content);
+    const rootTag = root?.[0] ?? "";
+    const inner = content.slice(rootTag.length);
+    const head = /^<head\b(?:[^>"']|"[^"]*"|'[^']*')*>/i.exec(inner);
+    if (head) {
+        const rest = inner.slice(head[0].length);
+        return preamble + rootTag + head[0] + style + rest;
+    }
+
+    const readerHead = "<head>" + style + "</head>";
+    if (root || /^<body\b/i.test(inner))
+        return preamble + rootTag + readerHead + inner;
+    return preamble + "<html>" + readerHead + "<body>" + inner + "</body></html>";
+}
+
 // grammad already identified these spans. Preserve their order and HTML context;
 // this only adds visibility wrappers, never performs quotation detection.
 function quotedBodyHTML(parts, fallback) {

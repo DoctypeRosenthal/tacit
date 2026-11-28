@@ -31,12 +31,15 @@ Column {
         }
     }
     property bool animateExpansion: true
-    readonly property bool quotedHistoryExpanded: controller.quotedHistoryExpansion?.[entry.id] === true
-    readonly property var bodyParts: entry.excerpt ? null : (entry.bodyParts ?? entry.body_parts ?? null)
+    readonly property string renderId: entry.renderId ?? entry.id
+    readonly property var renderedBody: entry.presentation?.draft ?? entry
+    readonly property string plainBodyInk: controller.settings.bodyInk === "smart" ? "meta" : controller.settings.bodyInk
+    readonly property bool quotedHistoryExpanded: controller.quotedHistoryExpansion?.[renderId] === true
+    readonly property var bodyParts: entry.excerpt ? null : (renderedBody.bodyParts ?? renderedBody.body_parts ?? null)
     readonly property string preparedHTML: MailStore.quotedBodyHTML(bodyParts?.html,
-        entry.bodyHtml ?? entry.body_html ?? "")
+        renderedBody.bodyHtml ?? renderedBody.body_html ?? "")
     readonly property string preparedText: MailStore.quotedBodyText(bodyParts?.text,
-        entry.body ?? "", false)
+        renderedBody.body ?? "", false)
     readonly property bool previewWaitingToSend: entry.status === "queued" && !controller.mailboxClient
     readonly property bool hasQuotedHistory: (htmlBody.active && !htmlBody.failed
         ? bodyParts?.html : bodyParts?.text)?.some(part => part.kind === "quotedHistory") ?? false
@@ -378,12 +381,12 @@ Column {
                     readonly property bool failed: !!lease && (lease.status === Loader.Error
                         || (lease.status === Loader.Ready && !!item && !item.loading && !item.ready))
                     readonly property bool active: message.expanded && !message.entry.excerpt && html.trim() !== ""
-                    readonly property var documentData: ({html, messageId: message.entry.id,
+                    readonly property var documentData: ({html, messageId: message.renderId,
                         searchTerm: message.controller.ui.searching ? message.controller.ui.query : "",
                         background: message.controller.settings.htmlBackground ?? "none",
                         smartInk: message.controller.settings.bodyInk === "smart",
-                        attachments: message.entry.files ?? [], client: message.controller.mailboxClient,
-                        sources: message.entry.remoteImages ?? [], allowed: htmlPresentation.imagesAllowed,
+                        attachments: message.renderedBody.files ?? [], client: message.controller.mailboxClient,
+                        sources: message.renderedBody.remoteImages ?? [], allowed: htmlPresentation.imagesAllowed,
                         historyExpanded: message.quotedHistoryExpanded})
                     property var cache: message.controller.htmlCache
                     property bool initialized: false
@@ -395,11 +398,11 @@ Column {
 
                     function syncDocument() {
                         if (!initialized || !cache) return;
-                        if (lease && (!active || lease.discard || lease.messageKey !== message.entry.id)) {
+                        if (lease && (!active || lease.discard || lease.messageKey !== message.renderId)) {
                             cache.release(lease, htmlBody);
                             lease = null;
                         }
-                        if (active) lease = cache.acquire(message.entry.id, documentData, htmlBody);
+                        if (active) lease = cache.acquire(message.renderId, documentData, htmlBody);
                     }
                     onDocumentDataChanged: syncDocument()
                     onActiveChanged: syncDocument()
@@ -473,7 +476,7 @@ Column {
                 width: message.textWidth
                 source: htmlBody.active && !htmlBody.failed ? "" : message.preparedText
                 query: message.controller.ui.searching ? message.controller.ui.query : ""
-                ink: message.controller.settings.bodyInk === "smart" ? "main" : message.controller.settings.bodyInk
+                ink: message.plainBodyInk
             }
 
             K.IconButton {
@@ -488,7 +491,7 @@ Column {
                 symbol: message.quotedHistoryExpanded ? "expand_less" : "expand_more"
                 label: message.quotedHistoryExpanded ? qsTr("Hide expanded content") : qsTr("Show clipped content")
                 tip: label
-                onActivated: message.controller.setQuotedHistoryExpanded(message.entry.id, !message.quotedHistoryExpanded)
+                onActivated: message.controller.setQuotedHistoryExpanded(message.renderId, !message.quotedHistoryExpanded)
 
             }
 
@@ -521,7 +524,7 @@ Column {
                             ? (message.bodyParts?.text ?? []).filter(part => part.kind === "quotedHistory")
                                 .map(part => part.content).join("") : ""
                         query: message.controller.ui.searching ? message.controller.ui.query : ""
-                        ink: message.controller.settings.bodyInk === "smart" ? "main" : message.controller.settings.bodyInk
+                        ink: message.plainBodyInk
                     }
                 }
             }

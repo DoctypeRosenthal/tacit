@@ -34,6 +34,23 @@ Item {
             return body ? findChild(body, "liteHtmlDocument") : null;
         }
 
+        function test_sentReplyRemainsInOriginalConversationAfterRestart() {
+            if (testPhase !== "read")
+                return;
+            session.act("folder", {folder: "Sent"});
+            tryVerify(() => session.rows.some(row => row.body.includes("lol")));
+            const sent = session.rows.find(row => row.body.includes("lol"));
+            session.act("select", {id: sent.id});
+            tryVerify(() => session.threadQuery.messages.some(row => row.id === sent.id && row.reply_source_id));
+            const source = session.threadQuery.messages.find(row => row.id === sent.id).reply_source_id;
+            verify(session.threadQuery.messages.some(row => row.id === source));
+            session.act("folder", {folder: "Inbox"});
+            tryVerify(() => session.rows.some(row => row.id === source));
+            session.act("select", {id: source});
+            tryVerify(() => session.selected?.history?.some(row => row.id === sent.id && row.folder === "Sent"));
+            tryVerify(() => findChild(workspace, "history-" + sent.id)?.visible === true);
+        }
+
         function test_startupSyncWithUnlimitedTimeoutCompletes() {
             tryVerify(() => session.accounts.some(account => account.id === "work"));
             syncFinished.clear();

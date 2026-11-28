@@ -43,9 +43,23 @@ Item {
             return [];
         const optimistic = Object.entries(controller.optimisticReplies ?? {}).filter(([, reply]) =>
             reply.draft.backendAccount === message.backendAccount && reply.conversation === message.backendConversation);
-        const sendingIds = new Set(optimistic.map(([id, reply]) => controller.savedDraftIds[id] || reply.draft.backendId));
-        const history = (message.history ?? []).filter(entry => entry.folder !== "Outbox" || !sendingIds.has(entry.id))
-            .map(entry => Object.assign({historical: true}, entry));
+        const pendingById = new Map(optimistic.map(([id, reply]) =>
+            [controller.savedDraftIds[id] || reply.draft.backendId, Object.assign({id}, reply)]));
+        const confirmed = controller.confirmedReplyPresentations ?? {};
+        const history = [];
+        for (const entry of message.history ?? []) {
+            const pending = pendingById.get(entry.id);
+            const sent = entry.folder === "Sent" || entry.gmailSent;
+            if (pending && (!pending.sentAt || !sent))
+                continue;
+            const presentation = sent ? pending ?? confirmed[entry.id] : null;
+            history.push(presentation ? Object.assign({}, entry, {
+                presentation, renderId: presentation.id, sortTimestamp: presentation.startedAt,
+                timestamp: presentation.sentAt, status: "sent", from: qsTr("You"), outgoing: true,
+                to: presentation.draft.to, cc: presentation.draft.cc,
+                agent: presentation.draft.agent, edited: presentation.draft.edited
+            }) : Object.assign({historical: true}, entry));
+        }
         const context = queued && !editing;
         if (!message.outgoing && (!context || history.length > 0)) {
             const body = context && message.id === "mara"
@@ -61,15 +75,16 @@ Item {
         }
         history.push(...(message.replies ?? []).map(entry => Object.assign({outgoing: true, from: qsTr("You")}, entry)));
         for (const [id, reply] of optimistic) {
-            if (history.some(entry => entry.id === (controller.savedDraftIds[id] || reply.draft.backendId)))
+            const savedId = controller.savedDraftIds[id] || reply.draft.backendId;
+            if (history.some(entry => entry.id === savedId))
                 continue;
             history.push(Object.assign({}, reply.draft, {
-                id, timestamp: reply.startedAt, from: qsTr("You"), outgoing: true,
-                status: "sending", optimistic: true
+                id, sortTimestamp: reply.startedAt, timestamp: reply.sentAt ?? reply.startedAt, from: qsTr("You"), outgoing: true,
+                status: reply.sentAt ? "sent" : "sending", optimistic: true
             }));
         }
         if (message.backendAccount)
-            history.sort((left, right) => left.timestamp - right.timestamp);
+            history.sort((left, right) => (left.sortTimestamp ?? left.timestamp) - (right.sortTimestamp ?? right.timestamp));
         return history;
     }
     readonly property int replySourceIndex: !editing || composing || controller.draft?.agent ? -1
@@ -113,9 +128,10 @@ Item {
         const next = Object.assign({}, expandedMessages);
         let changed = false;
         entries.forEach((entry, index) => {
-            if (next[entry.id] !== undefined)
+            const id = entry.renderId ?? entry.id;
+            if (next[id] !== undefined)
                 return;
-            next[entry.id] = entry.backendAccount ? index === entries.length - 1
+            next[id] = entry.backendAccount ? index === entries.length - 1
                 : entry.historical ? !!entry.expanded : !entry.context;
             changed = true;
         });
@@ -380,7 +396,7 @@ Item {
             const naturalHeight = thread.y + thread.height + reader.t.space.l;
             if (!reader.editing) {
                 const latest = reader.entries[reader.entries.length - 1];
-                const row = latest && ["queued", "sending"].includes(latest.status)
+                const row = latest && (latest.optimistic || latest.presentation || ["queued", "sending"].includes(latest.status))
                     ? threadRows.itemAt(reader.entries.length - 1) : null;
                 return row ? Math.max(naturalHeight, row.mapToItem(thread, 0, 0).y + thread.y + height)
                     : naturalHeight;
@@ -501,7 +517,7 @@ Item {
                                 property real destinationY: 0
                             }
                             textInset: reader.textInset
-                            expanded: !!reader.expandedMessages[modelData.id]
+                            expanded: !!reader.expandedMessages[modelData.renderId ?? modelData.id]
                             animateExpansion: !reader.preparingReply && !reader.followOpeningPosition
                             hasPrevious: index > 0
                             hasNext: index + 1 < reader.entries.length
@@ -515,7 +531,7 @@ Item {
                             replyEditorComponent: index === reader.replySourceIndex && !reader.controller.ui.attachment ? editorComponent : null
                             actionsVisible: !reader.restrictedFolder && !modelData.context && !reader.editing
                                 && !["queued", "sending"].includes(modelData.status)
-                            onToggleRequested: reader.toggleMessage(entry.id)
+                            onToggleRequested: reader.toggleMessage(entry.renderId ?? entry.id)
                         }
                     }
                     Item {

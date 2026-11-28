@@ -10,6 +10,7 @@ set(QLITEHTML_LIBRARY_TYPE STATIC)
 FetchContent_Declare(qlitehtml
     GIT_REPOSITORY https://code.qt.io/playground/qlitehtml.git
     GIT_TAG dcab056bcf28fee0b7098f3ba4b4d9ee995e6ce6
+    PATCH_COMMAND "${CMAKE_COMMAND}" -DSOURCE_DIR=<SOURCE_DIR> -P "${CMAKE_CURRENT_SOURCE_DIR}/patch-qlitehtml.cmake"
 )
 function(load_qlitehtml)
     # Apply the compatibility floor only to this pinned dependency.

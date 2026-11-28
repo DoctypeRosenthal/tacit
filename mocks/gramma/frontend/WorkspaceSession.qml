@@ -39,11 +39,8 @@ QtObject {
     readonly property var selectedRow: reader.selectedRow
     readonly property var threadMessages: reader.threadMessages
     onThreadMessagesChanged: {
-        for (const [id, reply] of Object.entries(optimisticReplies || {})) {
-            const remoteId = savedDraftIds?.[id] || reply.draft.backendId;
-            if (reply.sent && threadMessages.some(message => message.id === remoteId && message.folder === "Sent"))
-                removeOptimisticReply(id);
-        }
+        if (Object.keys(optimisticReplies ?? {}).length)
+            Qt.callLater(state.finishConfirmedReplies);
     }
     readonly property var selected: reader.selected
     readonly property bool canReplyAll: reader.canReplyAll
@@ -146,6 +143,31 @@ QtObject {
     property bool conversationTrashBusy: false
     property var outbox: ({})
     property var optimisticReplies: ({})
+    property var confirmedReplyPresentations: ({})
+    readonly property string presentationThread: selectedRow?.backendAccount && selectedRow?.backendConversation
+        ? JSON.stringify([selectedRow.backendAccount, selectedRow.backendConversation]) : ""
+    onPresentationThreadChanged: confirmedReplyPresentations = ({})
+
+    function finishConfirmedReplies() {
+        const remaining = Object.assign({}, optimisticReplies);
+        const presentations = Object.assign({}, confirmedReplyPresentations);
+        let changed = false;
+        for (const [id, reply] of Object.entries(optimisticReplies)) {
+            const savedId = savedDraftIds[id] || reply.draft.backendId;
+            if (!reply.sentAt || !threadMessages.some(message => message.id === savedId
+                    && message.backendAccount === reply.draft.backendAccount
+                    && message.backendConversation === reply.conversation
+                    && (message.folder === "Sent" || message.gmailSent)))
+                continue;
+            presentations[savedId] = {id, draft: reply.draft, startedAt: reply.startedAt, sentAt: reply.sentAt};
+            delete remaining[id];
+            changed = true;
+        }
+        if (changed) {
+            confirmedReplyPresentations = presentations;
+            optimisticReplies = remaining;
+        }
+    }
 
     function removeOptimisticReply(id) {
         const next = Object.assign({}, optimisticReplies);
@@ -532,10 +554,15 @@ QtObject {
                     ? qsTr("Message delivery failed. Draft restored.") : qsTr("Sending cancelled. Draft restored."));
             if (optimistic && job.state === "uncertain")
                 state.removeOptimisticReply(optimisticId);
-            if (optimistic && job.state === "sent")
+            if (optimistic && job.state === "sent") {
+                const timestamp = Date.parse(job.sent_at);
                 state.optimisticReplies = Object.assign({}, state.optimisticReplies, {
-                    [optimisticId]: Object.assign({}, optimistic, {sent: true})
+                    [optimisticId]: Object.assign({}, optimistic, {
+                        sentAt: Number.isFinite(timestamp) ? timestamp : Date.now()
+                    })
                 });
+                Qt.callLater(state.finishConfirmedReplies);
+            }
             const active = state.draft;
             if (active && (state.savedDraftIds[active.id] || active.backendId) === job.message_id
                     && ["queued", "sending", "sent"].includes(job.state)) {

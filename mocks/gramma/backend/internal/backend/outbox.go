@@ -14,7 +14,8 @@ func job(ctx context.Context, q interface {
 }, where string, arg string) (Job, error) {
 	var j Job
 	var b []byte
-	e := q.QueryRowContext(ctx, `SELECT id,message_id,idempotency_key,state,attempts,last_error,payload,undo_until FROM outbox WHERE `+where+`=?`, arg).Scan(&j.ID, &j.MessageID, &j.Key, &j.State, &j.Attempts, &j.LastError, &b, &j.UndoUntil)
+	e := q.QueryRowContext(ctx, `SELECT id,message_id,idempotency_key,state,attempts,last_error,payload,undo_until,
+		CASE WHEN state='sent' THEN (SELECT date FROM messages WHERE id=outbox.message_id) ELSE '' END FROM outbox WHERE `+where+`=?`, arg).Scan(&j.ID, &j.MessageID, &j.Key, &j.State, &j.Attempts, &j.LastError, &b, &j.UndoUntil, &j.SentAt)
 	if e != nil {
 		return j, mapped(e)
 	}

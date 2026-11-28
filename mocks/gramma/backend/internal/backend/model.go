@@ -108,6 +108,7 @@ type SyncResult struct {
 	HasMore           bool              `json:"has_more"`
 }
 type Job struct {
+	SentAt    string  `json:"sent_at,omitempty"`
 	UndoUntil int64   `json:"undo_until,omitempty"`
 	ID        string  `json:"id"`
 	MessageID string  `json:"message_id"`

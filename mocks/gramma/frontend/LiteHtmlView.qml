@@ -1,5 +1,6 @@
 import QtQuick
 import Gramma.Html
+import "mail-store.js" as MailStore
 import Tacit.Kit as K
 
 Item {
@@ -106,9 +107,10 @@ Item {
                     + "[data-tacit-quoted-history]{display:" + (view.quotedHistoryExpanded ? "block" : "none")
                     + " !important;padding-left:" + view.t.space.m + "px;border-left:1px solid " + rgba
                     + "}</style>";
-                return style + source.replace(/<div data-tacit-quoted-history(?:="")? hidden>/,
+                const withQuoteToggle = source.replace(/<div data-tacit-quoted-history(?:="")? hidden>/,
                     '<div id="gramma-quote-toggle-slot" style="height:' + (view.t.height.action + view.t.space.m)
                     + 'px"></div><div data-tacit-quoted-history="">');
+                return MailStore.withReaderStyles(withQuoteToggle, style);
             }
             onLinkRequested: link => Qt.openUrlExternally(link)
             Keys.onPressed: event => {
