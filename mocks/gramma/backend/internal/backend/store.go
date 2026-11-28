@@ -65,6 +65,10 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := s.initAddressSuggestions(); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err := s.initRemoteImages(); err != nil {
 		db.Close()
 		return nil, err

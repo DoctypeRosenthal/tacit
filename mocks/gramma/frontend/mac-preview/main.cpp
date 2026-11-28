@@ -25,6 +25,7 @@
 #include <memory>
 
 void installMacWindowMaterial(QQuickWindow &window, qreal radius);
+void showMacCharacterPalette();
 void dragMacWindow(QQuickWindow &window);
 void setMacPointingCursor(bool pointing);
 
@@ -192,6 +193,9 @@ int main(int argc, char *argv[])
     refreshWatch();
 
     QMenuBar menuBar;
+    auto *edit = menuBar.addMenu(QObject::tr("Edit"));
+    auto *emoji = edit->addAction(QObject::tr("Emoji && Symbols"), &window, showMacCharacterPalette);
+    emoji->setShortcut(QKeySequence(Qt::CTRL | Qt::META | Qt::Key_Space));
     auto *preview = menuBar.addMenu(QObject::tr("Preview"));
     const auto simulate = [&](const QString &label, const QString &action) {
         preview->addAction(label, &window, [&, action] {

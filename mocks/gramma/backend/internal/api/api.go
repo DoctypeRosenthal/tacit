@@ -5,12 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"gramma.local/backend/internal/backend"
 	"io"
 	"mime"
 	"net/http"
 	"strconv"
 	"strings"
-	"gramma.local/backend/internal/backend"
 	"time"
 )
 
@@ -155,6 +155,10 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 			return
 		}
 		respond(w, map[string]string{"draft": draft}, err)
+	})
+	mux.HandleFunc("GET /v1/accounts/{id}/address-suggestions", func(w http.ResponseWriter, r *http.Request) {
+		addresses, err := store.SuggestAddresses(r.Context(), r.PathValue("id"), r.URL.Query().Get("q"))
+		respond(w, addresses, err)
 	})
 	mux.HandleFunc("GET /v1/accounts/{id}/folders", func(w http.ResponseWriter, r *http.Request) {
 		v, err := s.FolderSettings(r.Context(), r.PathValue("id"), nil)

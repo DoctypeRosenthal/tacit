@@ -896,6 +896,24 @@ QtObject {
     }
     function highlight(text, ink, background){return Store.highlight(String(text),ui.searching?ui.query:"",ink,background);}
     function names(addresses){return String(addresses).split(",").map(function(a){return a.trim().split("@")[0].split(/[._]/).map(function(s){return s?s[0].toUpperCase()+s.slice(1):s;}).join(" ");}).join(", ");}
+    function previewAddressSuggestions(query) {
+        const matches = new Map();
+        const needle = query.toLowerCase();
+        const own = new Set(accounts.map(account => account.email.toLowerCase()));
+        function add(email, name) {
+            email = email.trim();
+            const key = email.toLowerCase();
+            if (email.includes("@") && !own.has(key) && !matches.has(key)
+                && (key.includes(needle) || name.toLowerCase().includes(needle)))
+                matches.set(key, {email, name});
+        }
+        for (const row of Store.mailboxMessages(data)) {
+            add(row.address ?? "", row.from ?? "");
+            for (const email of ((row.to ?? "") + "," + (row.cc ?? "")).split(","))
+                add(email, "");
+        }
+        return Array.from(matches.values()).slice(0, 8);
+    }
     function addressesValid(value){return Store.validRecipients(value);}
     function agentDraft(id) { return Store.agentDraft(data,id); }
     function reply(mode, agent, sourceId) {

@@ -11,7 +11,15 @@ FetchContent_Declare(qlitehtml
     GIT_REPOSITORY https://code.qt.io/playground/qlitehtml.git
     GIT_TAG dcab056bcf28fee0b7098f3ba4b4d9ee995e6ce6
 )
-FetchContent_MakeAvailable(qlitehtml)
+function(load_qlitehtml)
+    # Apply the compatibility floor only to this pinned dependency.
+    if(NOT CMAKE_POLICY_VERSION_MINIMUM OR CMAKE_POLICY_VERSION_MINIMUM VERSION_LESS 3.11)
+        set(CMAKE_POLICY_VERSION_MINIMUM 3.11)
+    endif()
+    FetchContent_MakeAvailable(qlitehtml)
+endfunction()
+load_qlitehtml()
+FetchContent_GetProperties(qlitehtml)
 set_property(DIRECTORY "${qlitehtml_SOURCE_DIR}/tests/manual/browser" PROPERTY EXCLUDE_FROM_ALL TRUE)
 
 set(GRAMMA_QML_IMPORT_DIR "${CMAKE_BINARY_DIR}/qml" CACHE PATH "gràmma QML module output")

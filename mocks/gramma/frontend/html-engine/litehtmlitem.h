@@ -60,6 +60,7 @@ public:
     int tileCount() const { return m_tiles.size(); }
     int searchMatchCount() const { return m_searchMatchCount; }
     QString selectedText() const;
+    Q_INVOKABLE QString lightenDarkText(const QString &html, const QColor &ink, const QColor &ground) const;
     Q_INVOKABLE QString fallbackBackground(const QString &html, const QString &mode,
         const QColor &primary, const QColor &overlay) const;
     Q_INVOKABLE void retryImages();

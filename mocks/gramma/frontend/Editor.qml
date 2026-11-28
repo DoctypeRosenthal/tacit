@@ -131,32 +131,96 @@ Item {
                 }
             }
             FieldRule {}
-            K.MenuSurface {
+            K.Menu {
                 id: recipientSuggestions
-                visible: recipients.input.activeFocus
-                         && recipients.text.toLowerCase().includes("anna")
-                         && !recipients.text.includes("@")
-                Layout.leftMargin: editor.labelWidth + editor.labelGap
-                cursor: 0
-                onVisibleChanged: if (visible) cursor = 0
-                items: [
-                    {label: qsTr("Anna Richter · Personal"), detail: "anna.richter@example.net"},
-                    {label: qsTr("Anna Richter · Work"), detail: "a.richter@moss.example"}
-                ]
+                objectName: "recipientSuggestions"
+                readonly property var client: editor.controller.mailboxClient
+                readonly property string account: editor.draft?.backendAccount
+                    || editor.controller.accounts.find(row => row.name === editor.draft?.account)?.id || ""
+                readonly property int start: recipients.input.cursorPosition > 0
+                    ? recipients.text.lastIndexOf(",", recipients.input.cursorPosition - 1) + 1 : 0
+                readonly property int end: {
+                    const next = recipients.text.indexOf(",", recipients.input.cursorPosition);
+                    return next < 0 ? recipients.text.length : next;
+                }
+                readonly property string query: recipients.input.activeFocus
+                    ? recipients.text.slice(start, end).trim() : ""
+                property int revision: 0
+                parent: recipients
+                y: recipients.height + editor.t.space.xs
+                focus: false
+                margins: editor.t.space.s
+                closePolicy: K.Menu.CloseOnPressOutsideParent
+
+                function refresh() {
+                    ++revision;
+                    close();
+                    suggestionDelay.restart();
+                }
+                onQueryChanged: refresh()
+                onAccountChanged: refresh()
+                onClientChanged: refresh()
+                function show(addresses) {
+                    const entered = new Set((recipients.text.slice(0, start)
+                        + "," + recipients.text.slice(end)).toLowerCase().split(",").map(value => value.trim()));
+                    items = addresses.filter(row => !entered.has(row.email.toLowerCase())
+                        && row.email.toLowerCase() !== query.toLowerCase())
+                        .map(row => ({label: row.name || row.email, detail: row.name ? row.email : "", email: row.email}));
+                    if (items.length && recipients.input.activeFocus) {
+                        open();
+                        cursor = 0;
+                    }
+                }
+                Timer {
+                    id: suggestionDelay
+                    interval: 45
+                    onTriggered: {
+                        const menu = recipientSuggestions;
+                        if (menu.query.length < 2)
+                            return;
+                        if (menu.client && menu.account)
+                            menu.client.suggestAddresses?.(menu.account, menu.query, menu.revision);
+                        if (!menu.client)
+                            menu.show(editor.controller.previewAddressSuggestions(menu.query));
+                    }
+                }
+                Connections {
+                    target: recipientSuggestions.client
+                    ignoreUnknownSignals: true
+                    function onAddressSuggestionsLoaded(revision, addresses) {
+                        if (revision === recipientSuggestions.revision && recipients.input.activeFocus)
+                            recipientSuggestions.show(addresses);
+                    }
+                }
                 onPicked: index => {
-                    editor.controller.act("draft", {to: items[index].detail});
-                    body.focusIn();
+                    const address = items[index].email;
+                    const prefix = recipients.text.slice(0, start);
+                    const suffix = recipients.text.slice(end);
+                    const insertion = (start ? " " : "") + address;
+                    editor.controller.act("draft", {to: prefix + insertion + suffix});
+                    recipients.input.cursorPosition = prefix.length + insertion.length;
+                    refresh();
+                }
+
+                Shortcut {
+                    sequence: "Escape"
+                    enabled: recipientSuggestions.visible
+                    onActivated: recipientSuggestions.refreshAndDismiss()
+                }
+                function refreshAndDismiss() {
+                    refresh();
+                    suggestionDelay.stop();
                 }
 
                 Shortcut {
                     sequence: "Down"
                     enabled: recipientSuggestions.visible
-                    onActivated: recipientSuggestions.cursor = (recipientSuggestions.cursor + 1) % recipientSuggestions.items.length
+                    onActivated: recipientSuggestions.step(1)
                 }
                 Shortcut {
                     sequence: "Up"
                     enabled: recipientSuggestions.visible
-                    onActivated: recipientSuggestions.cursor = (recipientSuggestions.cursor + recipientSuggestions.items.length - 1) % recipientSuggestions.items.length
+                    onActivated: recipientSuggestions.step(-1)
                 }
                 Shortcut {
                     sequences: ["Return", "Enter"]
@@ -164,7 +228,6 @@ Item {
                     onActivated: recipientSuggestions.pick(recipientSuggestions.cursor)
                 }
             }
-            FieldRule { visible: recipientSuggestions.visible }
             RowLayout {
                 visible: editor.draft?.showCc ?? false
                 Layout.fillWidth: true

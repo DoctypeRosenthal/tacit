@@ -128,13 +128,41 @@ Item {
         }
         function test_replyKeepsDraft(){click("replyAll");compare(state.ui.view,"draft");verify(state.draft.showCc);verify(button("archive").visible);verify(!findChild(workspace,"keepDraft"));state.act("select",{id:"studio"});state.act("select",{id:"mara"});compare(state.ui.view,"draft");}
         function test_newMessageTyping(){click("newMessage");compare(state.ui.view,"compose");var to=button("draftTo");to.input.forceActiveFocus();keyClicks("anna.richter@example.net");compare(state.draft.to,"anna.richter@example.net");var body=button("draftBody");body.input.forceActiveFocus();keyClicks("A local message");compare(state.draft.body,"A local message");verify(state.canSend);click("sendDraft");compare(state.data.jobs.length,1);state.act("undoSend");compare(state.ui.view,"compose");compare(state.draft.body,"A local message");}
-        function test_recipientSuggestionKeyboard(){
+        function test_recipientMenuLeavesComposerLayoutInPlace() {
+            const row = Store.find(state.data, "anna");
+            state.data = Store.upsertMessages(state.data, [Object.assign({}, row, {address: "anna@personal.test"})]);
+            click("newMessage");
+            const to = button("draftTo");
+            const subject = button("draftSubject");
+            const body = button("draftBody");
+            const subjectPosition = subject.mapToItem(workspace, 0, 0);
+            const bodyPosition = body.mapToItem(workspace, 0, 0);
+            to.input.forceActiveFocus();
+            keyClicks("an");
+            const menu = button("recipientSuggestions");
+            tryCompare(menu, "opened", true);
+            verify(to.input.activeFocus);
+            compare(subject.mapToItem(workspace, 0, 0), subjectPosition);
+            compare(body.mapToItem(workspace, 0, 0), bodyPosition);
+            keyClicks("na");
+            tryVerify(() => menu.opened && to.text === "anna");
+            keyClick(Qt.Key_Escape);
+            tryCompare(menu, "visible", false);
+            verify(to.input.activeFocus);
+        }
+        function test_recipientSuggestionKeyboard() {
+            const row = Store.find(state.data, "anna");
+            const cached = Object.assign({}, row, {address: "anna@personal.test", cc: "anna@work.test"});
+            state.data = Store.upsertMessages(state.data, [cached]);
             click("newMessage");
             button("draftTo").input.forceActiveFocus();
-            keyClicks("anna");
+            keyClicks("existing@example.net, anna");
+            const menu = button("recipientSuggestions");
+            tryCompare(menu, "visible", true);
+            compare(menu.items.length, 2);
             keyClick(Qt.Key_Down);
             keyClick(Qt.Key_Return);
-            compare(state.draft.to, "a.richter@moss.example");
+            compare(state.draft.to, "existing@example.net, anna@work.test");
         }
         function test_archiveAndUndo(){click("archive");compare(Store.find(state.data,"mara").folder,"Archive");state.act("undo");compare(Store.find(state.data,"mara").folder,"Inbox");}
         function test_clickOutsideSearchReleasesFocus() {

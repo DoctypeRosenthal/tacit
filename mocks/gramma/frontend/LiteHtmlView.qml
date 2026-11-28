@@ -91,7 +91,10 @@ Item {
             }
 
             html: {
-                const source = view.html;
+                const source = view.documentData.smartInk
+                    ? document.lightenDarkText(view.html, view.t.inkMain,
+                        view.appliedBackground === "primary" ? view.t.inkMain : view.t.overlay)
+                    : view.html;
                 const background = view.appliedBackground === "primary" ? view.t.inkMain
                     : view.appliedBackground === "overlay" ? view.t.overlay : "transparent";
                 const rule = view.quoteRuleColor;

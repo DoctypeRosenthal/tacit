@@ -378,6 +378,14 @@ public:
             loadNextThreadImageMessage(pending, revision);
     }
 
+    Q_INVOKABLE void suggestAddresses(const QString &account, const QString &query, int revision)
+    {
+        const auto route = "/v1/accounts/" + encode(account) + "/address-suggestions?q=" + encode(query);
+        requestDocument("GET", route, {}, [this, revision](const QJsonDocument &document, bool ok) {
+            emit addressSuggestionsLoaded(revision, ok ? document.array().toVariantList() : QVariantList{});
+        });
+    }
+
     Q_INVOKABLE void search(const QString &query, int revision, const QString &filter = QStringLiteral("All mail"))
     {
         latestSearchRevision = revision;
@@ -877,6 +885,7 @@ signals:
     void threadMessageLoaded(int revision, const QVariantMap &message);
     void demoMailReceived(bool ok);
     void searchFirstPage(int revision, const QVariantList &messages);
+    void addressSuggestionsLoaded(int revision, const QVariantList &addresses);
     void searched(int revision, const QVariantList &messages, bool ok);
     void failed();
     void outboxChanged(const QVariantMap &job);

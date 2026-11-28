@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 project(GrammaMacPreview LANGUAGES CXX OBJCXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Widgets)
+# The macOS preview uses Qt Quick's Metal backend.
+set(CMAKE_DISABLE_FIND_PACKAGE_WrapVulkanHeaders TRUE)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Widgets Concurrent)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 qt_standard_project_setup()

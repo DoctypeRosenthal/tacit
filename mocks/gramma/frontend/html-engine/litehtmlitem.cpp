@@ -14,6 +14,7 @@
 #include <QPalette>
 
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QSGImageNode>
 #include <QStandardPaths>
 #include <QTextBlock>
@@ -433,6 +434,83 @@ void LiteHtmlItem::requestImage(const QUrl &key, const QUrl &source, bool cacheO
         }
         emit imagesChanged();
     });
+}
+
+QString LiteHtmlItem::lightenDarkText(const QString &html, const QColor &ink, const QColor &ground) const
+{
+    constexpr auto insensitive = QRegularExpression::CaseInsensitiveOption;
+    // Keep author-provided colour pairs together, including coloured panels and gradients.
+    static const QRegularExpression backgrounds(
+        QStringLiteral(R"((?:\bbgcolor\s*=|\bbackground(?:-color|-image)?\s*:\s*(?!(?:transparent|none)\s*[;}"'])))"),
+        insensitive);
+    if (backgrounds.match(html).hasMatch() || ground.lightnessF() >= 0.5)
+        return html;
+
+    static const QRegularExpression regions(
+        QStringLiteral(R"rx(<style\b[^>]*>([\s\S]*?)</style\s*>|\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')|<font\b[^>]*?\scolor\s*=\s*["']?([#\w]+))rx"),
+        insensitive);
+    static const QRegularExpression declarations(
+        QStringLiteral(R"((?:^|[;{])\s*color\s*:\s*(#[0-9a-f]{3,8}\b|rgb\([^)]*\)|[a-z]+\b))"), insensitive);
+    static const QRegularExpression rgb(
+        QStringLiteral(R"(^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$)"), insensitive);
+    const auto luminance = [](const QColor &color) {
+        const auto linear = [](qreal channel) {
+            return channel <= 0.04045 ? channel / 12.92 : std::pow((channel + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+    };
+    const qreal base = luminance(ground);
+    struct Edit { qsizetype start; qsizetype length; QColor colour; };
+    QList<Edit> edits;
+    const auto add = [&](qsizetype offset, const QString &value) {
+        QString css = value;
+        if (css.startsWith('#') && css.size() == 4) {
+            css = QStringLiteral("#%1%1%2%2%3%3").arg(css[1], css[2], css[3]);
+        } else if (css.startsWith('#') && css.size() != 7) {
+            return;
+        }
+        const auto components = rgb.match(css);
+        const QColor original = components.hasMatch()
+            ? QColor(qMin(255, components.captured(1).toInt()), qMin(255, components.captured(2).toInt()),
+                     qMin(255, components.captured(3).toInt()))
+            : QColor::fromString(css);
+        if (!original.isValid() || original.alpha() != 255)
+            return;
+        const qreal light = luminance(original);
+        if ((qMax(light, base) + 0.05) / (qMin(light, base) + 0.05) >= 4.5 || light >= luminance(ink))
+            return;
+
+        QColor adjusted = ink;
+        for (int step = 1; step < 16; ++step) {
+            const qreal amount = step / 16.0;
+            const auto mix = [amount](qreal from, qreal to) { return from + (to - from) * amount; };
+            const QColor candidate = QColor::fromRgbF(mix(original.redF(), ink.redF()),
+                mix(original.greenF(), ink.greenF()), mix(original.blueF(), ink.blueF()));
+            if ((luminance(candidate) + 0.05) / (base + 0.05) >= 4.5) {
+                adjusted = candidate;
+                break;
+            }
+        }
+        edits.append({offset, value.size(), adjusted});
+    };
+    auto matches = regions.globalMatch(html);
+    while (matches.hasNext()) {
+        const auto region = matches.next();
+        if (region.capturedStart(4) >= 0) {
+            add(region.capturedStart(4), region.captured(4));
+            continue;
+        }
+        const int group = region.capturedStart(1) >= 0 ? 1 : (region.capturedStart(2) >= 0 ? 2 : 3);
+        auto styles = declarations.globalMatch(region.captured(group));
+        while (styles.hasNext()) {
+            const auto style = styles.next();
+            add(region.capturedStart(group) + style.capturedStart(1), style.captured(1));
+        }
+    }
+    QString result = html;
+    for (auto edit = edits.crbegin(); edit != edits.crend(); ++edit)
+        result.replace(edit->start, edit->length, edit->colour.name());
+    return result;
 }
 
 QString LiteHtmlItem::fallbackBackground(const QString &html, const QString &mode,

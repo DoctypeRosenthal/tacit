@@ -381,6 +381,7 @@ Column {
                     readonly property var documentData: ({html, messageId: message.entry.id,
                         searchTerm: message.controller.ui.searching ? message.controller.ui.query : "",
                         background: message.controller.settings.htmlBackground ?? "none",
+                        smartInk: message.controller.settings.bodyInk === "smart",
                         attachments: message.entry.files ?? [], client: message.controller.mailboxClient,
                         sources: message.entry.remoteImages ?? [], allowed: htmlPresentation.imagesAllowed,
                         historyExpanded: message.quotedHistoryExpanded})
@@ -467,22 +468,12 @@ Column {
                 }
             }
 
-            Repeater {
-                model: htmlBody.active && !htmlBody.failed
-                    ? [] : MailStore.visibleBodyParagraphs(message.preparedText)
-                delegate: K.TacitText {
-                    required property string modelData
-                    objectName: "plainMailParagraph"
-                    width: message.textWidth
-                    text: message.controller.highlight(modelData, message.t.inkOnAccent, message.t.accent)
-                    textFormat: message.controller.ui.searching ? Text.RichText : Text.StyledText
-                    size: "body"
-                    cut: "main"
-                    ink: message.controller.settings.bodyInk ?? "meta"
-                    weight: "regular"
-                    wrapMode: Text.Wrap
-                    lineHeight: 1.3
-                }
+            SelectableMailText {
+                objectName: visible ? "plainMailParagraph" : ""
+                width: message.textWidth
+                source: htmlBody.active && !htmlBody.failed ? "" : message.preparedText
+                query: message.controller.ui.searching ? message.controller.ui.query : ""
+                ink: message.controller.settings.bodyInk === "smart" ? "main" : message.controller.settings.bodyInk
             }
 
             K.IconButton {
@@ -520,31 +511,17 @@ Column {
                         Accessible.ignored: true
                     }
 
-                    Column {
+                    SelectableMailText {
                         id: plainQuoteContent
+                        objectName: visible ? "plainMailParagraph" : ""
                         x: message.t.space.m
                         width: parent.width - x
-                        spacing: message.t.space.m
-                        Repeater {
-                            id: quoteParagraphs
-                            model: (!htmlBody.active || htmlBody.failed)
-                                && (message.quotedHistoryExpanded || quotedTextBody.height > 0)
-                                ? (message.bodyParts?.text ?? []).filter(part => part.kind === "quotedHistory")
-                                    .map(part => part.content).join("").split("\n\n") : []
-                            delegate: K.TacitText {
-                                required property string modelData
-                                objectName: "plainMailParagraph"
-                                width: plainQuoteContent.width
-                                text: message.controller.highlight(modelData, message.t.inkOnAccent, message.t.accent)
-                                textFormat: message.controller.ui.searching ? Text.RichText : Text.StyledText
-                                size: "body"
-                                cut: "main"
-                                ink: message.controller.settings.bodyInk ?? "meta"
-                                weight: "regular"
-                                wrapMode: Text.Wrap
-                                lineHeight: 1.3
-                            }
-                        }
+                        source: (!htmlBody.active || htmlBody.failed)
+                            && (message.quotedHistoryExpanded || quotedTextBody.height > 0)
+                            ? (message.bodyParts?.text ?? []).filter(part => part.kind === "quotedHistory")
+                                .map(part => part.content).join("") : ""
+                        query: message.controller.ui.searching ? message.controller.ui.query : ""
+                        ink: message.controller.settings.bodyInk === "smart" ? "main" : message.controller.settings.bodyInk
                     }
                 }
             }
