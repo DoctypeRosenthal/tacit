@@ -221,10 +221,9 @@ Item {
             Controls.ScrollBar.horizontal: Controls.ScrollBar {
                 id: toolbarBar
                 parent: toolbar
-                anchors.left: toolbar.left
-                anchors.right: toolbar.right
-                anchors.top: toolbarLayout.bottom
-                anchors.topMargin: (body.t.space.s - height) / 2
+                x: toolbarLayout.x
+                y: toolbarLayout.y + toolbarLayout.height + (body.t.space.s - height) / 2
+                width: toolbarLayout.width
                 height: 2
                 padding: 0
                 policy: toolbarLayout.interactive ? Controls.ScrollBar.AsNeeded : Controls.ScrollBar.AlwaysOff

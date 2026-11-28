@@ -194,7 +194,7 @@ func (s *Store) UndoSend(ctx context.Context, id string) error {
 	if j.State == "cancelled" {
 		return nil
 	}
-	if j.State != "queued" || j.UndoUntil <= time.Now().UnixMilli() {
+	if j.State != "failed" && (j.State != "queued" || j.UndoUntil <= time.Now().UnixMilli()) {
 		return ErrConflict
 	}
 	if err = s.write(ctx, tx, j.Message); err != nil {

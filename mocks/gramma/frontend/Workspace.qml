@@ -558,7 +558,7 @@ FocusScope {
                     id: listState
                     objectName: "mailListState"
                     visible: !workspace.listLoading && (!!workspace.listError || workspace.listImportInterrupted
-                        || (!workspace.controller.rows.length && !workspace.controller.loadingOlderMail))
+                        || (!workspace.controller.rows.length && !searchImportStatus.visible))
                     Layout.fillWidth: true
                     Layout.leftMargin: workspace.t.space.xxl
                     Layout.rightMargin: workspace.t.space.xxl

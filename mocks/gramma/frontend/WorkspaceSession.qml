@@ -5,6 +5,7 @@ QtObject {
     id: state
     property var visibleMessageRows: []
     property ReadingState readingState: ReadingState {
+        pendingSends: state.pendingThreadSends
         id: reader
         data: state.data
         client: state.mailboxClient
@@ -37,6 +38,13 @@ QtObject {
     readonly property var ui: data.ui
     readonly property var selectedRow: reader.selectedRow
     readonly property var threadMessages: reader.threadMessages
+    onThreadMessagesChanged: {
+        for (const [id, reply] of Object.entries(optimisticReplies || {})) {
+            const remoteId = savedDraftIds?.[id] || reply.draft.backendId;
+            if (reply.sent && threadMessages.some(message => message.id === remoteId && message.folder === "Sent"))
+                removeOptimisticReply(id);
+        }
+    }
     readonly property var selected: reader.selected
     readonly property bool canReplyAll: reader.canReplyAll
     readonly property var draft: Store.draft(data)
@@ -137,6 +145,38 @@ QtObject {
     property string conversationUndoToken: ""
     property bool conversationTrashBusy: false
     property var outbox: ({})
+    property var optimisticReplies: ({})
+
+    function removeOptimisticReply(id) {
+        const next = Object.assign({}, optimisticReplies);
+        delete next[id];
+        optimisticReplies = next;
+    }
+
+    function restoreOptimisticReply(id, notice) {
+        const reply = optimisticReplies[id];
+        if (reply) {
+            removeOptimisticReply(id);
+            const drafts = data.drafts.filter(entry => entry.id !== id
+                && entry.id !== (savedDraftIds[id] || reply.draft.backendId));
+            drafts.push(reply.draft);
+            const reopen = ui.view === "read" && selectedRow?.backendAccount === reply.draft.backendAccount
+                && selectedRow?.backendConversation === reply.conversation;
+            data = Object.assign({}, data, {drafts,
+                ui: reopen ? Object.assign({}, ui, {view: "draft", draftId: id}) : ui});
+            if (reopen)
+                editorRequested();
+        }
+        act("notice", {text: notice});
+    }
+    readonly property var pendingThreadSends: {
+        const pending = {};
+        for (const job of Object.values(outbox)) {
+            if (job.state === "queued" || job.state === "sending")
+                pending[job.message_id] = job.state;
+        }
+        return pending;
+    }
     function suggestDraft() {
         const current = draft;
         if (!mailboxClient || !current || pendingDraftSuggestion)
@@ -476,6 +516,24 @@ QtObject {
             state.draftQuery.refresh();
         }
         function onOutboxChanged(job) {
+            const optimisticId = Object.keys(state.optimisticReplies).find(id =>
+                (state.savedDraftIds[id] || state.optimisticReplies[id].draft.backendId) === job.message_id);
+            const optimistic = state.optimisticReplies[optimisticId];
+            if (optimistic && job.state === "failed" && !optimistic.restoring) {
+                state.optimisticReplies = Object.assign({}, state.optimisticReplies, {
+                    [optimisticId]: Object.assign({}, optimistic, {restoring: true})
+                });
+                state.mailboxClient.undoSend(job.id);
+            }
+            if (optimistic && job.state === "cancelled")
+                state.restoreOptimisticReply(optimisticId, optimistic.restoring
+                    ? qsTr("Message delivery failed. Draft restored.") : qsTr("Sending cancelled. Draft restored."));
+            if (optimistic && job.state === "uncertain")
+                state.removeOptimisticReply(optimisticId);
+            if (optimistic && job.state === "sent")
+                state.optimisticReplies = Object.assign({}, state.optimisticReplies, {
+                    [optimisticId]: Object.assign({}, optimistic, {sent: true})
+                });
             const active = state.draft;
             if (active && (state.savedDraftIds[active.id] || active.backendId) === job.message_id
                     && ["queued", "sending", "sent"].includes(job.state)) {
@@ -493,11 +551,13 @@ QtObject {
             else
                 next[job.id] = job;
             state.outbox = next;
+            if (job.state === "queued" || job.state === "sending")
+                state.threadQuery.refresh();
             if (job.state === "queued" && job.undo_until > Date.now())
                 state.act("notice", {text: qsTr("Sending soon")});
-            if (job.state === "sent" && state.ui.notice === qsTr("Sending soon") && !state.undoAvailable)
+            if (job.state === "sent")
                 state.act("notice", {text: qsTr("Message sent.")});
-            if (job.state === "cancelled")
+            if (job.state === "cancelled" && !optimistic)
                 state.act("notice", {text: qsTr("Sending cancelled. Draft restored.")});
             if (job.state === "failed" || job.state === "uncertain")
                 state.act("notice", {text: job.last_error || qsTr("Message delivery failed.")});
@@ -506,7 +566,10 @@ QtObject {
     property DraftQuery draftQuery: DraftQuery {
         client: state.mailboxClient
         onRefreshed: messages => {
-            const loaded = Store.mailboxDrafts(state.data.accounts, messages, Store.mailboxMessages(state.data));
+            const sending = new Set(Object.entries(state.optimisticReplies).map(([id, reply]) =>
+                state.savedDraftIds[id] || reply.draft.backendId).filter(Boolean));
+            const loaded = Store.mailboxDrafts(state.data.accounts, messages, Store.mailboxMessages(state.data))
+                .filter(draft => !sending.has(draft.id));
             const working = state.data.drafts.filter(draft =>
                 !draft.backendId || draft.id === state.ui.draftId && ["draft", "compose"].includes(state.ui.view));
             const represented = new Set(working.map(draft => state.savedDraftIds[draft.id] || draft.backendId));
@@ -525,6 +588,7 @@ QtObject {
         client: state.mailboxClient
         undoSeconds: state.settings.undoSeconds
         onFailed: message => state.act("notice", {text: message})
+        onSendFailed: (id, message) => state.restoreOptimisticReply(id, message)
     }
     readonly property var savedDraftIds: draftSync.savedDraftIds
     readonly property bool draftSaving: draftSync.saving
@@ -632,7 +696,8 @@ QtObject {
     readonly property int signedInAccountCount: accounts.filter(account =>
         !["offline-imap", "stopping-imap", "removing-imap"].includes(account.provider)).length
     readonly property bool canSend: !draftSync.sendingId && Store.canSend(draft)
-    readonly property bool hasPending: mailboxClient ? Object.keys(outbox).length > 0 : data.jobs.length > 0
+    readonly property bool hasPending: mailboxClient
+        ? !!draftSync.sendingId || Object.keys(outbox).length > 0 : data.jobs.length > 0
     readonly property var undoJob: Object.values(outbox).reverse().find(job =>
         job.state === "queued" && job.undo_until > Date.now())
     readonly property bool undoAvailable: mailboxClient ? !!undoJob
@@ -641,6 +706,7 @@ QtObject {
     signal authorizationRequested(string provider)
     signal notificationRequested(var message)
     signal sendStatusChanged(var status)
+    signal replySubmitting(string draftId)
     function completeAuthorization(email){act("providerEmail",{text:email});act("connect");}
     function notificationAction(action){
         if(action==="markRead")act("readNotification");
@@ -741,7 +807,19 @@ QtObject {
             const latest = Object.assign({}, draft, p);
             if (!Store.canSend(latest))
                 return;
-            draftSync.send(latest, latest.backendConversation || Store.find(data, latest.conversation)?.backendConversation || "");
+            const conversation = latest.backendConversation || Store.find(data, latest.conversation)?.backendConversation || "";
+            if (conversation && latest.mode !== "Forward" && ui.view === "draft") {
+                replySubmitting(latest.id);
+                optimisticReplies = Object.assign({}, optimisticReplies, {
+                    [latest.id]: {draft: latest, conversation, startedAt: Date.now()}
+                });
+                data = Object.assign({}, data, {
+                    drafts: data.drafts.filter(entry => entry.id !== latest.id),
+                    ui: Object.assign({}, ui, {view: "read", draftId: ""})
+                });
+                sendStatusChanged({pending: true});
+            }
+            draftSync.send(latest, conversation);
             return;
         }
         if (mailboxClient && action === "discard" && draft)

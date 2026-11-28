@@ -14,6 +14,7 @@ QtObject {
     property bool discardActive: false
     readonly property bool saving: activeId !== "" || Object.keys(pending).length > 0
     signal failed(string message)
+    signal sendFailed(string localId, string message)
 
     function enqueue(draft, conversation, immediate) {
         if (!client)
@@ -125,6 +126,7 @@ QtObject {
                     sync.client.sendDraft(remoteId, sync.undoSeconds);
                 } else {
                     sync.sendingId = "";
+                    sync.sendFailed(localId, qsTr("Could not save the local draft."));
                 }
             }
             sync.flush();
@@ -140,9 +142,10 @@ QtObject {
         function onSendRejected(draftId) {
             if (draftId !== sync.submittingId)
                 return;
+            const localId = sync.sendingId;
             sync.submittingId = "";
             sync.sendingId = "";
-            sync.failed(qsTr("Could not queue the draft for sending."));
+            sync.sendFailed(localId, qsTr("Could not queue the draft for sending."));
         }
     }
 }

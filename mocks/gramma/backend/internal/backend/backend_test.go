@@ -229,6 +229,31 @@ func TestFailureRetryAndUnknownCrashOutcome(t *testing.T) {
 		t.Fatal("duplicate mock delivery")
 	}
 }
+func TestFailedSendCanBeRestoredAsDraft(t *testing.T) {
+	s, p, svc := openTest(t)
+	p.FailNext(ctx, "work")
+	d := draft(t, s, "Restore after failure")
+	j, err := svc.SendDraft(ctx, d.ID, "restore-after-failure")
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Flush(ctx)
+	failed, err := s.Job(ctx, j.ID)
+	if err != nil || failed.State != "failed" {
+		t.Fatalf("failed job: %+v, %v", failed, err)
+	}
+	if err := s.UndoSend(ctx, j.ID); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := s.Get(ctx, d.ID)
+	if err != nil || restored.Mailbox != "Drafts" || restored.Subject != d.Subject {
+		t.Fatalf("restored draft: %+v, %v", restored, err)
+	}
+	if err := s.Retry(ctx, j.ID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("restored job must no longer be retryable: %v", err)
+	}
+}
+
 func TestConcurrentSendClaimsOnce(t *testing.T) {
 	s, _, svc := openTest(t)
 	d := draft(t, s, "Concurrent")

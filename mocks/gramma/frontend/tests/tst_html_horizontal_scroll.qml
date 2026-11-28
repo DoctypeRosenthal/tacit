@@ -12,12 +12,6 @@ Item {
     TestCase {
         name: "HtmlHorizontalScroll"
         when: windowShown
-        function evaluate(browser, script) {
-            let done = false, result;
-            browser.runJavaScript(script, 1, value => {result = value; done = true;});
-            tryVerify(() => done);
-            return result;
-        }
         function test_wheelReachesWideDocumentWithoutMovingReader_data() {
             return [{tag: "top", deep: false}, {tag: "scrolled-long-mail", deep: true}];
         }

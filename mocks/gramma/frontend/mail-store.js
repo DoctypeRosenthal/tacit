@@ -157,8 +157,9 @@ function accountLabel(accounts, fallback) {
     return accounts.find(account => account.id === fallback)?.name
         || ({work: "Work", personal: "Personal"})[fallback] || fallback;
 }
-function mailboxRows(accounts, messages) {
-    return messages.filter(entry => entry.mailbox !== "Drafts" && entry.mailbox !== "Outbox")
+function mailboxRows(accounts, messages, pendingSends = {}) {
+    return messages.filter(entry => entry.mailbox !== "Drafts"
+        && (entry.mailbox !== "Outbox" || pendingSends[entry.id]))
         .map(entry => {
             const date = new Date(entry.date);
             const row = message(entry.id, entry.from.name || entry.from.email, entry.subject,
@@ -174,6 +175,10 @@ function mailboxRows(accounts, messages) {
             row.to = (entry.to || []).map(address => address.email).join(", ");
             row.cc = (entry.cc || []).map(address => address.email).join(", ");
             row.folder = entry.mailbox;
+            if (entry.mailbox === "Outbox")
+                row.status = pendingSends[entry.id];
+            else if (entry.mailbox === "Sent" && entry.reply_source_id)
+                row.status = "sent";
             row.gmailLabels = entry.gmail_labels || [];
             row.gmail = String(entry.remote_id || "").startsWith("gmail:") || row.gmailLabels.length > 0;
             row.gmailSent = row.folder === "Inbox" && !!entry.gmail_labels?.includes("SENT");
@@ -187,7 +192,7 @@ function mailboxRows(accounts, messages) {
             row.bodyParts = entry.body_parts || null;
             row.hasHtml = !!entry.has_html || !!entry.body_html;
             row.files = (entry.attachments || []).map(file => ({
-                id: file.id, messageId: entry.id, name: file.filename, bytes: file.size,
+                id: file.id, messageId: entry.id, backendId: file.id, name: file.filename, bytes: file.size,
                 kind: file.media_type.startsWith("image/") ? "image" : "document",
                 inline: file.inline || row.bodyHtml.includes('cid:' + file.id),
                 width: file.width, height: file.height, inlineSource: file.inlineSource

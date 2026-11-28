@@ -57,7 +57,8 @@ QtObject {
         account: reader.selectedRow?.backendAccount ?? ""
         conversation: reader.selectedRow?.backendConversation ?? ""
     }
-    readonly property var threadMessages: Store.mailboxRows(data.accounts, threadQuery.messages)
+    property var pendingSends: ({})
+    readonly property var threadMessages: Store.mailboxRows(data.accounts, threadQuery.messages, pendingSends)
     readonly property var selected: {
         if (!selectedRow)
             return null;

@@ -41,7 +41,11 @@ Item {
     readonly property var entries: {
         if (!message)
             return [];
-        const history = (message.history ?? []).map(entry => Object.assign({historical: true}, entry));
+        const optimistic = Object.entries(controller.optimisticReplies ?? {}).filter(([, reply]) =>
+            reply.draft.backendAccount === message.backendAccount && reply.conversation === message.backendConversation);
+        const sendingIds = new Set(optimistic.map(([id, reply]) => controller.savedDraftIds[id] || reply.draft.backendId));
+        const history = (message.history ?? []).filter(entry => entry.folder !== "Outbox" || !sendingIds.has(entry.id))
+            .map(entry => Object.assign({historical: true}, entry));
         const context = queued && !editing;
         if (!message.outgoing && (!context || history.length > 0)) {
             const body = context && message.id === "mara"
@@ -56,6 +60,14 @@ Item {
             }));
         }
         history.push(...(message.replies ?? []).map(entry => Object.assign({outgoing: true, from: qsTr("You")}, entry)));
+        for (const [id, reply] of optimistic) {
+            if (history.some(entry => entry.id === (controller.savedDraftIds[id] || reply.draft.backendId)))
+                continue;
+            history.push(Object.assign({}, reply.draft, {
+                id, timestamp: reply.startedAt, from: qsTr("You"), outgoing: true,
+                status: "sending", optimistic: true
+            }));
+        }
         if (message.backendAccount)
             history.sort((left, right) => left.timestamp - right.timestamp);
         return history;
@@ -219,6 +231,8 @@ Item {
     }
 
     property string revealedReplyId: ""
+    property string sendOriginId: ""
+    property real sendOriginY: 0
     function revealPendingReply() {
         Qt.callLater(function () {
             if (reader.editing || reader.controller.ui.attachment)
@@ -269,6 +283,10 @@ Item {
         target: reader.controller
         function onEditorRequested() { reader.focusEditor(true); }
         function onSendStatusChanged() { reader.revealPendingReply(); }
+        function onReplySubmitting(draftId) {
+            reader.sendOriginId = reader.editor ? draftId : "";
+            reader.sendOriginY = reader.editor?.mapToItem(messageBlocks, 0, 0).y ?? 0;
+        }
     }
     component Rule:Rectangle {height:1;color:Qt.alpha(reader.t.inkMain,reader.t.wash.hover+0.02)}
 
@@ -443,6 +461,35 @@ Item {
                             width: messageBlocks.width
                             controller: reader.controller
                             entry: modelData
+                            opacity: modelData.optimistic ? sendArrivalState.value : 1
+                            transform: Translate {
+                                y: modelData.optimistic && modelData.id === reader.sendOriginId
+                                    ? (reader.sendOriginY - sendArrivalState.destinationY) * (1 - sendArrivalState.value) : 0
+                            }
+                            onYChanged: if (!sendArrival.running) sendArrivalState.destinationY = y
+                            Component.onCompleted: {
+                                sendArrivalState.destinationY = y;
+                                if (modelData.optimistic)
+                                    Qt.callLater(() => {
+                                        sendArrivalState.destinationY = y;
+                                        sendArrival.start();
+                                    });
+                            }
+                            NumberAnimation {
+                                id: sendArrival
+                                target: sendArrivalState
+                                property: "value"
+                                from: 0
+                                to: 1
+                                duration: K.Kit.ms(K.Kit.motion("arriveSmall").ms)
+                                easing.bezierCurve: K.Kit.motion("arriveSmall").curve
+                                easing.type: Easing.BezierSpline
+                            }
+                            QtObject {
+                                id: sendArrivalState
+                                property real value: 1
+                                property real destinationY: 0
+                            }
                             textInset: reader.textInset
                             expanded: !!reader.expandedMessages[modelData.id]
                             animateExpansion: !reader.preparingReply && !reader.followOpeningPosition
@@ -456,7 +503,8 @@ Item {
                                 return agentEntry.visible ? agentEntry.tickOffset : draftTimeline.visible ? footerEditor.item.fromCenter : -1;
                             }
                             replyEditorComponent: index === reader.replySourceIndex && !reader.controller.ui.attachment ? editorComponent : null
-                            actionsVisible: !reader.restrictedFolder && !modelData.context && !reader.editing && modelData.status !== "queued"
+                            actionsVisible: !reader.restrictedFolder && !modelData.context && !reader.editing
+                                && !["queued", "sending"].includes(modelData.status)
                             onToggleRequested: reader.toggleMessage(entry.id)
                         }
                     }

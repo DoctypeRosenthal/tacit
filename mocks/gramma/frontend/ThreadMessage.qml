@@ -156,8 +156,10 @@ Column {
                 text: {
                     switch (message.entry.status) {
                     case "queued": return message.entry.date ?? "";
-                    case "sending": return qsTr("%1 · Sending").arg(message.entry.date);
-                    case "sent": return qsTr("%1 · Sent").arg(message.entry.date);
+                    case "sending": return qsTr("Sending…");
+                    case "sent": return Number.isFinite(message.entry.timestamp)
+                        ? Qt.formatTime(new Date(message.entry.timestamp), Qt.locale().timeFormat(Locale.ShortFormat))
+                        : qsTr("%1 · Sent").arg(message.entry.date);
                     default: {
                         if (!Number.isFinite(message.entry.timestamp))
                             return message.entry.date ?? "";
