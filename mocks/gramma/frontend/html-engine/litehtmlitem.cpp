@@ -44,6 +44,58 @@ public:
     QHash<QPoint, TileNode> tiles;
 };
 
+qreal luminance(const QColor &color)
+{
+    const auto linear = [](qreal channel) {
+        return channel <= 0.04045 ? channel / 12.92 : std::pow((channel + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+}
+
+QColor lighterText(const QColor &original, const QColor &ink, qreal base)
+{
+    const qreal light = luminance(original);
+    if ((qMax(light, base) + 0.05) / (qMin(light, base) + 0.05) >= 4.5 || light >= luminance(ink))
+        return original;
+
+    QColor adjusted = ink;
+    for (int step = 1; step < 16; ++step) {
+        const qreal amount = step / 16.0;
+        const auto mix = [amount](qreal from, qreal to) { return from + (to - from) * amount; };
+        const QColor candidate = QColor::fromRgbF(mix(original.redF(), ink.redF()),
+            mix(original.greenF(), ink.greenF()), mix(original.blueF(), ink.blueF()));
+        if ((luminance(candidate) + 0.05) / (base + 0.05) >= 4.5) {
+            adjusted = candidate;
+            break;
+        }
+    }
+    return adjusted;
+}
+
+QColor smartTextColor(const QPainter &painter, const QRectF &bounds,
+                      const QColor &original, const QColor &ground, const QColor &ink)
+{
+    if (ground.alpha() == 0 || original.alpha() != 255)
+        return original;
+
+    // The tile already contains the HTML backgrounds drawn under this text.
+    const auto *tile = static_cast<const QImage *>(painter.device());
+    const QRect pixels = painter.deviceTransform().mapRect(bounds).toAlignedRect().intersected(tile->rect());
+    if (pixels.isEmpty())
+        return original;
+    const QColor pixel = tile->pixelColor(pixels.center());
+    const qreal alpha = pixel.alphaF();
+    const QColor background = QColor::fromRgbF(
+        pixel.redF() * alpha + ground.redF() * (1 - alpha),
+        pixel.greenF() * alpha + ground.greenF() * (1 - alpha),
+        pixel.blueF() * alpha + ground.blueF() * (1 - alpha));
+    const qreal base = luminance(background);
+    if (base >= 0.175)
+        return original;
+    const QColor target = (luminance(ink) + 0.05) / (base + 0.05) >= 4.5 ? ink : Qt::white;
+    return lighterText(original, target, base);
+}
+
 bool decodableImage(const QByteArray &bytes)
 {
     if (bytes.isEmpty() || bytes.size() > imageByteLimit)
@@ -65,6 +117,11 @@ LiteHtmlItem::LiteHtmlItem(QQuickItem *parent)
 {
     m_context->setMasterStyleSheet(QString::fromUtf8(litehtml::master_css));
     setFlag(ItemHasContents);
+    connect(this, &LiteHtmlItem::smartInkChanged, this, [this] {
+        m_tiles.clear();
+        m_previousTiles.clear();
+        polish();
+    });
     setAcceptedMouseButtons(Qt::LeftButton);
     m_network.setProxy(QNetworkProxy::NoProxy);
     m_imageLayout.setSingleShot(true);
@@ -163,6 +220,10 @@ void LiteHtmlItem::updatePolish()
         m_document = std::make_unique<DocumentContainer>();
         m_document->setMediaType(DocumentContainer::MediaType::Screen);
         m_document->setPaintDevice(&m_fontMetricsDevice);
+        m_document->setTextColorCallback([this](const QPainter &painter, const QRectF &bounds,
+                                                const QColor &ink) {
+            return smartTextColor(painter, bounds, ink, m_smartInkGround, m_smartInk);
+        });
         m_document->setPaletteCallback([] { return QGuiApplication::palette(); });
         m_document->setClipboardCallback([this](bool copy) {
             if (copy && QGuiApplication::clipboard()->supportsSelection())
@@ -453,12 +514,6 @@ QString LiteHtmlItem::lightenDarkText(const QString &html, const QColor &ink, co
         QStringLiteral(R"((?:^|[;{])\s*color\s*:\s*(#[0-9a-f]{3,8}\b|rgb\([^)]*\)|[a-z]+\b))"), insensitive);
     static const QRegularExpression rgb(
         QStringLiteral(R"(^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$)"), insensitive);
-    const auto luminance = [](const QColor &color) {
-        const auto linear = [](qreal channel) {
-            return channel <= 0.04045 ? channel / 12.92 : std::pow((channel + 0.055) / 1.055, 2.4);
-        };
-        return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
-    };
     const qreal base = luminance(ground);
     struct Edit { qsizetype start; qsizetype length; QColor colour; };
     QList<Edit> edits;
@@ -476,21 +531,9 @@ QString LiteHtmlItem::lightenDarkText(const QString &html, const QColor &ink, co
             : QColor::fromString(css);
         if (!original.isValid() || original.alpha() != 255)
             return;
-        const qreal light = luminance(original);
-        if ((qMax(light, base) + 0.05) / (qMin(light, base) + 0.05) >= 4.5 || light >= luminance(ink))
+        const QColor adjusted = lighterText(original, ink, base);
+        if (adjusted == original)
             return;
-
-        QColor adjusted = ink;
-        for (int step = 1; step < 16; ++step) {
-            const qreal amount = step / 16.0;
-            const auto mix = [amount](qreal from, qreal to) { return from + (to - from) * amount; };
-            const QColor candidate = QColor::fromRgbF(mix(original.redF(), ink.redF()),
-                mix(original.greenF(), ink.greenF()), mix(original.blueF(), ink.blueF()));
-            if ((luminance(candidate) + 0.05) / (base + 0.05) >= 4.5) {
-                adjusted = candidate;
-                break;
-            }
-        }
         edits.append({offset, value.size(), adjusted});
     };
     auto matches = regions.globalMatch(html);

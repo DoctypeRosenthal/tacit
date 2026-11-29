@@ -36,10 +36,10 @@ Folder patches accept `Inbox`, `Archive`, `Trash`, `Spam`; queued drafts cannot 
 
 ## Try it
 
-Run the daemon with the explicit development paths in BACKEND.md, then:
+Start a seeded daemon as shown in the [backend README](README.md), then set `socket` to the path it printed:
 
 ```sh
-socket=/tmp/gramma-dev/mail.sock
+socket=/tmp/gramma-dev.REPLACE_ME/mail.sock
 curl --unix-socket "$socket" http://localhost/v1/health
 curl --unix-socket "$socket" 'http://localhost/v1/messages?account_id=work&q=palette'
 curl --unix-socket "$socket" 'http://localhost/v1/conversations/review?account_id=work'

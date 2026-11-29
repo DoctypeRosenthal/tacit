@@ -91,23 +91,24 @@ Item {
                 return sources;
             }
 
+            smartInkGround: view.documentData.smartInk
+                ? (view.appliedBackground === "primary" ? view.t.inkMain : view.t.overlay)
+                : "transparent"
+            smartInk: view.t.inkMain
+
             html: {
-                const source = view.documentData.smartInk
-                    ? document.lightenDarkText(view.html, view.t.inkMain,
-                        view.appliedBackground === "primary" ? view.t.inkMain : view.t.overlay)
-                    : view.html;
                 const background = view.appliedBackground === "primary" ? view.t.inkMain
                     : view.appliedBackground === "overlay" ? view.t.overlay : "transparent";
                 const rule = view.quoteRuleColor;
                 const rgba = "rgba(" + Math.round(rule.r * 255) + "," + Math.round(rule.g * 255)
                     + "," + Math.round(rule.b * 255) + "," + rule.a + ")";
-                const style = "<style>body{margin:0;color:" + view.t.inkMain
+                const style = "<style>body{margin:0;color:" + (view.documentData.smartInk ? "black" : view.t.inkMain)
                     + ";background:" + background + ";padding:" + view.fallbackPadding + "px;font:" + view.t.size.body + "px sans-serif}"
-                    + "img{max-width:100%;height:auto}a{color:" + view.t.accent + "}"
+                    + "img{max-width:100%}a{color:" + view.t.accent + "}"
                     + "[data-tacit-quoted-history]{display:" + (view.quotedHistoryExpanded ? "block" : "none")
                     + " !important;padding-left:" + view.t.space.m + "px;border-left:1px solid " + rgba
                     + "}</style>";
-                const withQuoteToggle = source.replace(/<div data-tacit-quoted-history(?:="")? hidden>/,
+                const withQuoteToggle = view.html.replace(/<div data-tacit-quoted-history(?:="")? hidden>/,
                     '<div id="gramma-quote-toggle-slot" style="height:' + (view.t.height.action + view.t.space.m)
                     + 'px"></div><div data-tacit-quoted-history="">');
                 return MailStore.withReaderStyles(withQuoteToggle, style);

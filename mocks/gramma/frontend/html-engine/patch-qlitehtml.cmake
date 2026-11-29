@@ -31,3 +31,43 @@ else()
         message(FATAL_ERROR "qlitehtml document decoding changed upstream. Review the UTF-8 patch.")
     endif()
 endif()
+
+# Supply the reader with the painted surface beneath each text run.
+function(patch_text_paint path original replacement)
+    file(READ "${path}" contents)
+    string(FIND "${contents}" "${replacement}" patched)
+    if(NOT patched EQUAL -1)
+        return()
+    endif()
+    string(FIND "${contents}" "${original}" position)
+    if(position EQUAL -1)
+        message(FATAL_ERROR "qlitehtml text painting changed upstream: ${path}")
+    endif()
+    string(REPLACE "${original}" "${replacement}" contents "${contents}")
+    file(WRITE "${path}" "${contents}")
+endfunction()
+
+patch_text_paint("${SOURCE_DIR}/src/container_qpainter.h"
+    [=[    using PaletteCallback]=]
+    [=[    using TextColorCallback = std::function<QColor(const QPainter &, const QRectF &, const QColor &)>;
+    void setTextColorCallback(const TextColorCallback &callback);
+
+    using PaletteCallback]=])
+patch_text_paint("${SOURCE_DIR}/src/container_qpainter_p.h"
+    [=[    DocumentContainer::PaletteCallback m_paletteCallback;]=]
+    [=[    DocumentContainer::TextColorCallback m_textColorCallback;
+    DocumentContainer::PaletteCallback m_paletteCallback;]=])
+patch_text_paint("${container}"
+    [=[    painter->setPen(toQColor(color));
+    painter->drawText]=]
+    [=[    const auto ink = toQColor(color);
+    painter->setPen(m_textColorCallback ? m_textColorCallback(*painter, toQRectF(pos), ink) : ink);
+    painter->drawText]=])
+patch_text_paint("${container}"
+    [=[void DocumentContainer::setPaletteCallback]=]
+    [=[void DocumentContainer::setTextColorCallback(const TextColorCallback &callback)
+{
+    d->m_textColorCallback = callback;
+}
+
+void DocumentContainer::setPaletteCallback]=])

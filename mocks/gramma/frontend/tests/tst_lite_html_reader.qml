@@ -35,6 +35,39 @@ Item {
             return findChild(workspace, "liteHtmlDocument");
         }
 
+        function test_smartInkUsesLocalSurfacesAndKeepsImageHeight() {
+            const icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAIAAAC1nk4lAAAAUElEQVR4nO3OAQkAIBAAsc9vVkMYw3sYLMDmzllnvg+kw6SlpQOkpaUDpKWlA6SlpQOkpaUDpKWlA6SlpQOkpaUDpKWlA6SlpQOkpaUDVqYfXRmMjRyM0K4AAAAASUVORK5CYII=";
+            const white = "width:200px;height:42px;background:#fff;font-size:24px";
+            const dark = "width:200px;height:42px;background:#202020;font-size:24px";
+            const document = openMail('<div style="' + white + '">Default text</div>'
+                + '<div style="' + dark + ';color:#121212">Dark author text</div>'
+                + '<div style="' + white + ';color:#0066cc">Author blue</div>'
+                + '<div style="width:200px;height:42px;font-size:24px;color:#121212">Transparent panel</div>'
+                + '<img style="display:block" height="20" src="' + icon + '">');
+            tryCompare(document, "documentHeight", 188);
+            function scan(x0, y0, width, height, matches) {
+                const image = grabImage(workspace);
+                const origin = document.mapToItem(workspace, 0, 0);
+                const scale = workspace.Screen.devicePixelRatio;
+                for (let y = y0; y < y0 + height; ++y) {
+                    for (let x = x0; x < x0 + width; ++x) {
+                        const px = Math.round((origin.x + x) * scale);
+                        const py = Math.round((origin.y + y) * scale);
+                        if (matches(image.red(px, py), image.green(px, py), image.blue(px, py)))
+                            return true;
+                    }
+                }
+                return false;
+            }
+            const darkText = (r, g, b) => r < 40 && g < 40 && b < 40;
+            const lightText = (r, g, b) => r > 130 && g > 130 && b > 130;
+            tryVerify(() => scan(1, 1, 150, 30, darkText));
+            tryVerify(() => scan(1, 43, 150, 30, lightText));
+            tryVerify(() => scan(1, 85, 150, 30, (r, g, b) => r < 20 && g === 102 && b === 204));
+            tryVerify(() => scan(1, 127, 170, 30, lightText));
+            tryVerify(() => scan(0, 168, 20, 20, (r, g, b) => r > 220 && g < 10 && b > 120));
+        }
+
         function test_wheelKeepsAxesSeparateAndSmallGesturesGlide() {
             const document = openMail('<div style="width:1600px;height:4800px">Wide and tall</div>');
             const scroll = findChild(workspace, "readingScroll");
@@ -67,6 +100,49 @@ Item {
             mouseWheel(scroll, point.x, point.y, -120, 0);
             tryCompare(horizontal, "contentX", 120);
             compare(scroll.contentY, y);
+        }
+
+        function test_longLinkInsideNestedTablesScrollsHorizontally() {
+            const link = "https://example.test/" + "longsegment".repeat(16);
+            const document = openMail('<table style="width:100%"><tr><td align="center">'
+                + '<table style="width:100%"><tr><td width="100%">'
+                + '<table align="center" style="width:600px"><tr><td>'
+                + '<table><tr><td style="padding:24px;word-break:break-all;overflow-wrap:break-word">'
+                + '<p style="word-break:break-all;overflow-wrap:break-word"><a style="color:#e4008b" href="'
+                + link + '">' + link + '</a></p>'
+                + '</td></tr></table></td></tr></table></td></tr></table></td></tr></table>');
+            const scroll = findChild(workspace, "readingScroll");
+            const horizontal = findChild(workspace, "htmlHorizontalViewport");
+            tryVerify(() => document.documentWidth > horizontal.width + 240);
+            const point = document.mapToItem(scroll, 40, document.height / 2);
+            const originalY = scroll.contentY;
+            function overflowLinkIsPainted() {
+                const origin = horizontal.mapToItem(workspace, 0, 0);
+                const image = grabImage(workspace);
+                const scale = workspace.Screen.devicePixelRatio;
+                for (let y = 0; y < horizontal.height; ++y) {
+                    const py = Math.round((origin.y + y) * scale);
+                    if (py < 0 || py >= image.height)
+                        continue;
+                    for (let x = Math.max(0, Math.ceil(horizontal.width - horizontal.contentX)); x < horizontal.width; ++x) {
+                        const px = Math.round((origin.x + x) * scale);
+                        if (px < 0 || px >= image.width)
+                            continue;
+                        const green = image.green(px, py);
+                        if (image.red(px, py) > green + 70 && image.blue(px, py) > green + 40)
+                            return true;
+                    }
+                }
+                return false;
+            }
+            mouseWheel(scroll, point.x, point.y, -120, 0);
+            tryCompare(horizontal, "contentX", 120);
+            const rightEdge = horizontal.contentWidth - horizontal.width;
+            for (let x = 120; x < rightEdge; x += 120)
+                mouseWheel(scroll, point.x, point.y, -120, 0);
+            tryCompare(horizontal, "contentX", rightEdge);
+            tryVerify(overflowLinkIsPainted);
+            compare(scroll.contentY, originalY);
         }
 
         function test_qmlScrollsAcrossTiles() {

@@ -19,6 +19,8 @@ class LiteHtmlItem : public QQuickItem
 {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(QColor smartInkGround MEMBER m_smartInkGround NOTIFY smartInkChanged)
+    Q_PROPERTY(QColor smartInk MEMBER m_smartInk NOTIFY smartInkChanged)
     Q_PROPERTY(QString html MEMBER m_html WRITE setHtml NOTIFY htmlChanged)
     Q_PROPERTY(int layoutWidth MEMBER m_layoutWidth NOTIFY layoutWidthChanged)
     Q_PROPERTY(QRectF viewport MEMBER m_viewport WRITE setViewport NOTIFY viewportChanged)
@@ -67,6 +69,7 @@ public:
     Q_INVOKABLE void copySelection();
 
 signals:
+    void smartInkChanged();
     void htmlChanged();
     void viewportChanged();
     void layoutWidthChanged();
@@ -97,6 +100,8 @@ private:
     QByteArray resource(const QUrl &url);
     void requestImage(const QUrl &key, const QUrl &source, bool cacheOnly);
 
+    QColor m_smartInkGround = Qt::transparent;
+    QColor m_smartInk = Qt::white;
     QString m_html;
     QString m_searchTerm;
     QVector<QRect> m_searchRects;
