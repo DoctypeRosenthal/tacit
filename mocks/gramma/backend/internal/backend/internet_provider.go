@@ -22,6 +22,7 @@ var ErrDeliveryUncertain = errors.New("SMTP delivery outcome unknown")
 
 // InternetProvider imports Inbox messages over IMAPS and submits mail over SMTP with TLS.
 type InternetProvider struct {
+	useGmailAPI                           bool
 	accessToken                           string
 	refreshGmailToken                     func(context.Context, string) (string, error)
 	tlsRoots                              *x509.CertPool

@@ -223,7 +223,7 @@ func (p *InternetProvider) syncFolders(ctx context.Context, account Account, pro
 	if err != nil {
 		return result, err
 	}
-	folders, err := listIMAPFolders(client, manual, p.accessToken != "" && (stagedImport || account.RecentImportReady))
+	folders, err := listIMAPFolders(client, manual, p.useGmailAPI && (stagedImport || account.RecentImportReady))
 	if err != nil {
 		return result, err
 	}

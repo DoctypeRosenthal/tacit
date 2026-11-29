@@ -179,20 +179,23 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 		respond(w, v, err)
 	})
 	if len(accounts) > 0 && accounts[0] != nil {
-		mux.HandleFunc("POST /v1/oauth/google", func(w http.ResponseWriter, r *http.Request) {
-			login, err := accounts[0].StartGoogle(r.Context())
-			if err != nil {
+		mux.HandleFunc("POST /v1/oauth/{provider}", func(w http.ResponseWriter, r *http.Request) {
+			login, err := accounts[0].StartOAuth(r.Context(), r.PathValue("provider"))
+			if errors.Is(err, backend.ErrNotFound) {
+				respond(w, nil, err)
+			} else if err != nil {
 				respond(w, map[string]string{"error": err.Error()}, nil)
-				return
+			} else {
+				respond(w, login, nil)
 			}
-			respond(w, login, nil)
 		})
-		mux.HandleFunc("GET /v1/oauth/google/{id}", func(w http.ResponseWriter, r *http.Request) {
-			respond(w, accounts[0].GoogleStatus(r.PathValue("id")), nil)
+		mux.HandleFunc("GET /v1/oauth/{provider}/{id}", func(w http.ResponseWriter, r *http.Request) {
+			login, err := accounts[0].OAuthStatus(r.PathValue("provider"), r.PathValue("id"))
+			respond(w, login, err)
 		})
-		mux.HandleFunc("DELETE /v1/oauth/google/{id}", func(w http.ResponseWriter, r *http.Request) {
-			accounts[0].CancelGoogle(r.PathValue("id"))
-			respond(w, map[string]bool{"ok": true}, nil)
+		mux.HandleFunc("DELETE /v1/oauth/{provider}/{id}", func(w http.ResponseWriter, r *http.Request) {
+			err := accounts[0].CancelOAuth(r.PathValue("provider"), r.PathValue("id"))
+			respond(w, map[string]bool{"ok": err == nil}, err)
 		})
 		mux.HandleFunc("POST /v1/accounts/{id}/reconnect", func(w http.ResponseWriter, r *http.Request) {
 			var in struct {
@@ -504,6 +507,10 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 			return
 		}
 		v, e := s.Sync(r.Context(), in.AccountID)
+		if errors.Is(e, backend.ErrFastmailSignInAgain) {
+			respond(w, map[string]bool{"fastmail_sign_in_again": true}, nil)
+			return
+		}
 		if errors.Is(e, backend.ErrGoogleSignInAgain) {
 			respond(w, map[string]bool{"google_sign_in_again": true}, nil)
 			return
@@ -537,6 +544,10 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 		v, err := s.SyncWithProgress(ctx, in.AccountID, func(done, total int) {
 			write(map[string]int{"downloaded": done, "total": total})
 		})
+		if errors.Is(err, backend.ErrFastmailSignInAgain) {
+			write(map[string]any{"done": true, "ok": false, "result": map[string]bool{"fastmail_sign_in_again": true}})
+			return
+		}
 		if errors.Is(err, backend.ErrGoogleSignInAgain) {
 			write(map[string]any{"done": true, "ok": false, "result": map[string]bool{"google_sign_in_again": true}})
 			return

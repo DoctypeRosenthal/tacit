@@ -270,7 +270,8 @@ QtObject {
             const status = ok ? {
                 failed: false, lastSynced: result.last_synced || Date.now(), folders: result.synced_folders || {},
                 sentCopyPending: !!result.sent_copy_pending
-            } : Object.assign({}, previous, {failed: true, googleSignInAgain: !!result.google_sign_in_again});
+            } : Object.assign({}, previous, {failed: true, googleSignInAgain: !!result.google_sign_in_again,
+                fastmailSignInAgain: !!result.fastmail_sign_in_again});
             state.syncStatusByAccount = Object.assign({}, state.syncStatusByAccount, {[account]: status});
         }
         function onMessageImagesAllowed(messageId, ok) {
@@ -335,7 +336,7 @@ QtObject {
                 state.waitingForRemovalAccounts = false;
                 state.removingLocalMailAccount = "";
             }
-            const remoteAccounts = mapped.filter(account => ["imap-smtp", "managed-imap"].includes(account.provider));
+            const remoteAccounts = mapped.filter(account => ["imap-smtp", "managed-imap", "managed-jmap"].includes(account.provider));
             if (state.firstImportAccount && !remoteAccounts.some(account => account.id === state.firstImportAccount))
                 state.finishFirstImport();
             const older = {};

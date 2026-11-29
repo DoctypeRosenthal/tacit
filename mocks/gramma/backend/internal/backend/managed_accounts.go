@@ -41,13 +41,17 @@ type CredentialStore interface {
 }
 
 type ManagedAccounts struct {
-	store        *Store
-	secrets      CredentialStore
-	tlsRoots     *x509.CertPool
-	mu           sync.Mutex
-	googleMu     sync.Mutex
-	googleLogin  *googleLogin
-	googleTokens map[string]cachedGoogleToken
+	store          *Store
+	secrets        CredentialStore
+	tlsRoots       *x509.CertPool
+	mu             sync.Mutex
+	googleMu       sync.Mutex
+	googleLogin    *googleLogin
+	fastmailLogin  *googleLogin
+	fastmailMu     sync.Mutex
+	fastmailTokens map[string]cachedGoogleToken
+	jmapEndpoint   string
+	googleTokens   map[string]cachedGoogleToken
 }
 
 func NewManagedAccounts(store *Store, secrets CredentialStore) *ManagedAccounts {
@@ -70,7 +74,7 @@ func validMailEndpoint(value string) bool {
 }
 
 func (m *ManagedAccounts) provider(settings InternetAccountSettings) *InternetProvider {
-	return &InternetProvider{Store: m.store, tlsRoots: m.tlsRoots, Email: settings.Email, Username: settings.Username,
+	return &InternetProvider{Store: m.store, tlsRoots: m.tlsRoots, useGmailAPI: settings.GoogleRefreshToken != "", Email: settings.Email, Username: settings.Username,
 		IMAP: settings.IMAP, SMTP: settings.SMTP, Password: settings.Password}
 }
 
@@ -226,6 +230,13 @@ func (m *ManagedAccounts) Reconnect(ctx context.Context, id, password string) er
 }
 
 func (m *ManagedAccounts) Receive(ctx context.Context, a Account, cursor string) (Batch, error) {
+	if a.Provider == ManagedJMAP {
+		box, err := m.fastmailMailbox(ctx, a)
+		if err != nil {
+			return Batch{}, err
+		}
+		return box.receive(ctx, cursor)
+	}
 	p, err := m.transport(ctx, a)
 	if err != nil {
 		return Batch{}, err
@@ -234,6 +245,13 @@ func (m *ManagedAccounts) Receive(ctx context.Context, a Account, cursor string)
 }
 
 func (m *ManagedAccounts) Send(ctx context.Context, a Account, message Message, key string) (Receipt, error) {
+	if a.Provider == ManagedJMAP {
+		box, err := m.fastmailMailbox(ctx, a)
+		if err != nil {
+			return Receipt{}, err
+		}
+		return box.send(ctx, m.store, a, message)
+	}
 	p, err := m.transport(ctx, a)
 	if err != nil {
 		return Receipt{}, err
@@ -242,7 +260,7 @@ func (m *ManagedAccounts) Send(ctx context.Context, a Account, message Message, 
 }
 
 func (p *InternetProvider) checkSetup(ctx context.Context) error {
-	if p.accessToken != "" {
+	if p.useGmailAPI {
 		if _, err := p.gmail().profile(ctx); err != nil {
 			return err
 		}

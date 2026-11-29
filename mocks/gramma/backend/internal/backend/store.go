@@ -23,6 +23,7 @@ type Store struct {
 	remoteImagesStop  chan struct{}
 	remoteImagesDone  chan struct{}
 	remoteImagesClose sync.Once
+	jmapSyncMu        sync.Mutex
 	db                *sql.DB
 	path              string
 	remoteTransports  AccountProviders
@@ -359,6 +360,8 @@ func (s *Store) SaveDraft(ctx context.Context, m Message) (Message, error) {
 }
 
 func (s *Store) Patch(ctx context.Context, id string, p MessagePatch) (Message, error) {
+	s.jmapSyncMu.Lock()
+	defer s.jmapSyncMu.Unlock()
 	tx, e := s.db.BeginTx(ctx, nil)
 	if e != nil {
 		return Message{}, e
@@ -384,33 +387,15 @@ func (s *Store) Patch(ctx context.Context, id string, p MessagePatch) (Message, 
 			return m, ErrConflict
 		}
 	}
-	if remoteMail(m.RemoteID) {
-		transport, err := s.internetForMutation(ctx, tx, m.AccountID)
-		if err != nil {
-			return m, err
-		}
-		if transport != nil {
-			if p.Mailbox != "" && m.Mailbox != p.Mailbox {
-				messages := []Message{m}
-				if err := transport.moveTrash(ctx, messages, p.Mailbox); err != nil {
-					return m, err
-				}
-				m = messages[0]
-			}
-			if p.Unread != nil || p.Flagged != nil {
-				if strings.HasPrefix(m.RemoteID, gmailRemotePrefix) {
-					prior := m.Mailbox
-					if err := transport.gmail().patchFlags(ctx, &m, p); err != nil {
-						return m, err
-					}
-					// Keep the prior mailbox long enough to retain the trash origin below.
-					m.Mailbox = prior
-				} else if err := transport.patchFlags(ctx, m.RemoteID, p); err != nil {
-					return m, err
-				}
-			}
-		}
+	remotePatch := p
+	if remotePatch.Mailbox == m.Mailbox {
+		remotePatch.Mailbox = ""
 	}
+	messages := []Message{m}
+	if err := s.mutateRemote(ctx, tx, messages, remotePatch); err != nil {
+		return m, err
+	}
+	m = messages[0]
 	if p.Mailbox != "" {
 		if p.Mailbox == "Trash" && m.Mailbox != "Trash" {
 			m.TrashOrigin = m.Mailbox
@@ -561,8 +546,33 @@ func (s *Store) CacheBatch(ctx context.Context, account string, b Batch) (SyncRe
 		return r, e
 	}
 	defer tx.Rollback()
+	for _, remote := range b.Removed {
+		var local string
+		err := tx.QueryRowContext(ctx, "SELECT id FROM messages WHERE account_id=? AND remote_id=?", account, remote).Scan(&local)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return r, err
+		}
+		if err := deleteMessage(ctx, tx, local); err != nil {
+			return r, err
+		}
+		r.Received++
+	}
 	for _, m := range b.Messages {
 		m.AccountID = account
+		jmap := strings.HasPrefix(m.RemoteID, jmapRemotePrefix)
+		if jmap {
+			var ignored bool
+			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM metadata WHERE key=?)",
+				ignoredIMAPPrefix+account+":"+m.RemoteID).Scan(&ignored); err != nil {
+				return r, err
+			}
+			if ignored {
+				continue
+			}
+		}
 		var existing string
 		e = tx.QueryRowContext(ctx, `SELECT id FROM messages WHERE account_id=? AND remote_id=?`, account, m.RemoteID).Scan(&existing)
 		if e == nil {
@@ -571,10 +581,23 @@ func (s *Store) CacheBatch(ctx context.Context, account string, b Batch) (SyncRe
 				return r, e
 			}
 			m.ID = old.ID
-			m.Unread = old.Unread
-			m.Flagged = old.Flagged
-			m.Mailbox = old.Mailbox
-			m.TrashOrigin = old.TrashOrigin
+			if !jmap {
+				m.Unread = old.Unread
+				m.Flagged = old.Flagged
+				m.Mailbox = old.Mailbox
+				m.TrashOrigin = old.TrashOrigin
+			} else {
+				m.ReplySourceID = old.ReplySourceID
+				if len(m.Bcc) == 0 {
+					m.Bcc = old.Bcc
+				}
+				if m.Mailbox == "Trash" {
+					m.TrashOrigin = old.TrashOrigin
+					if old.Mailbox != "Trash" {
+						m.TrashOrigin = old.Mailbox
+					}
+				}
+			}
 			if m.ConversationID == "" {
 				m.ConversationID = old.ConversationID
 			}
@@ -598,6 +621,16 @@ func (s *Store) CacheBatch(ctx context.Context, account string, b Batch) (SyncRe
 			return r, e
 		}
 		r.Received++
+	}
+	if b.recentImportReady {
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO metadata VALUES(?,?)", recentImportKey+account, "1"); err != nil {
+			return r, err
+		}
+	}
+	if b.importComplete {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM metadata WHERE key=?", pendingImportKey+account); err != nil {
+			return r, err
+		}
 	}
 	_, e = tx.ExecContext(ctx, `INSERT INTO cursors VALUES(?,?) ON CONFLICT(account_id) DO UPDATE SET cursor=excluded.cursor`, account, b.Cursor)
 	if e != nil {

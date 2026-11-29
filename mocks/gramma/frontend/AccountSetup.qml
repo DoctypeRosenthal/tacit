@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Tacit.Kit as K
+import "mail-providers.js" as Providers
 
 Item {
     id: setup
@@ -11,16 +12,18 @@ Item {
         Math.max(t.width.panel, Math.round(width / 3))))
     readonly property bool canReturnToMail: controller.accounts.some(account =>
         !["offline-imap", "stopping-imap", "removing-imap"].includes(account.provider))
-    property bool addingInternetAccount: false
-    property bool signingInWithGoogle: false
+    property string internetProvider: ""
+    readonly property bool addingInternetAccount: internetProvider !== ""
+    property string oauthProvider: ""
     property string googleFailure: ""
     Connections {
         target: setup.controller.mailboxClient
         ignoreUnknownSignals: true
         function onInternetAccountConnected(ok, error) {
-            if (!setup.signingInWithGoogle)
+            if (!setup.oauthProvider)
                 return;
-            setup.signingInWithGoogle = false;
+            const provider = setup.oauthProvider;
+            setup.oauthProvider = "";
             if (ok) {
                 if (setup.controller.ui.view === "setup")
                     setup.controller.act("back");
@@ -34,31 +37,41 @@ Item {
                 smtp_setup_failed: qsTr("Google signed in, but Tacit could not connect to Gmail for sending."),
                 credential_store_failed: qsTr("Could not save the Google connection in your system keychain.")
             };
-            setup.googleFailure = failures[error] || qsTr("Could not connect to Google. Try again.");
+            setup.googleFailure = provider === "Google"
+                ? failures[error] || qsTr("Could not connect to Google. Try again.")
+                : qsTr("Could not connect to Fastmail. Select Fastmail to try again.");
         }
     }
-    function cancelGoogleSignIn() {
-        if (!signingInWithGoogle)
-            return;
-        signingInWithGoogle = false;
-        controller.mailboxClient.cancelGoogleAccount();
+    function cancelSignIn() {
+        const provider = oauthProvider;
+        oauthProvider = "";
+        if (provider === "Google")
+            controller.mailboxClient.cancelGoogleAccount();
+        else if (provider === "Fastmail")
+            controller.mailboxClient.cancelFastmailAccount();
     }
     onVisibleChanged: if (!visible) {
-        addingInternetAccount = false;
+        internetProvider = "";
         if (controller.ui.view !== "setup") {
-            cancelGoogleSignIn();
+            cancelSignIn();
             googleFailure = "";
         }
+    }
+    function beginOAuth(provider) {
+        oauthProvider = provider;
+        googleFailure = "";
+        if (provider === "Google")
+            controller.mailboxClient.connectGoogleAccount();
+        else
+            controller.mailboxClient.connectFastmailAccount();
     }
     function selectProvider(provider) {
         if (provider === "Google" && controller.mailboxClient) {
-            signingInWithGoogle = true;
-            googleFailure = "";
-            controller.mailboxClient.connectGoogleAccount();
+            beginOAuth(provider);
             return;
         }
-        if (controller.mailboxClient && provider === "Another provider") {
-            addingInternetAccount = true;
+        if (controller.mailboxClient) {
+            internetProvider = provider;
             return;
         }
         controller.act("provider", {name: provider});
@@ -69,7 +82,12 @@ Item {
         sourceComponent: InternetAccountForm {
             client: setup.controller.mailboxClient
             columnWidth: setup.columnWidth
-            onCanceled: setup.addingInternetAccount = false
+            providerName: setup.internetProvider === "Another provider" ? "" : setup.internetProvider
+            onCanceled: setup.internetProvider = ""
+            onFastmailSignIn: {
+                setup.internetProvider = "";
+                setup.beginOAuth("Fastmail");
+            }
             onConnected: setup.controller.act("back")
         }
     }
@@ -105,26 +123,27 @@ Item {
                 wrapMode: Text.Wrap
                 ink: "sec"
                 text: setup.controller.mailboxClient
-                    ? qsTr("Sign in with Google or connect another provider with an app password.")
+                    ? qsTr("Sign in with Google or connect a provider using IMAP and SMTP.")
                     : qsTr("Choose your provider to continue in the system sign-in window.")
             }
             K.TacitText {
                 Layout.fillWidth: true
-                visible: setup.signingInWithGoogle || setup.googleFailure !== ""
+                visible: setup.oauthProvider !== "" || setup.googleFailure !== ""
                 wrapMode: Text.Wrap
-                text: setup.signingInWithGoogle ? qsTr("Finish signing in to Google in your browser.") : setup.googleFailure
+                text: setup.oauthProvider !== "" ? qsTr("Finish signing in to %1 in your browser.").arg(setup.oauthProvider) : setup.googleFailure
             }
             GrammaAction {
-                visible: setup.signingInWithGoogle
+                visible: setup.oauthProvider !== ""
                 objectName: "cancelGoogleSignIn"
-                text: qsTr("Cancel Google sign-in")
-                onActivated: setup.cancelGoogleSignIn()
+                text: qsTr("Cancel sign-in")
+                onActivated: setup.cancelSignIn()
             }
             Column {
                 Layout.fillWidth: true
                 Layout.topMargin: setup.t.space.m
                 Repeater {
-                    model: ["Google", "Microsoft", "iCloud", "Fastmail", "Another provider"]
+                    model: setup.controller.mailboxClient ? Providers.accountChoices()
+                        : ["Google", "iCloud", "Fastmail", "Another provider"]
                     delegate: AbstractButton {
                         id: providerRow
                         required property string modelData
@@ -137,7 +156,7 @@ Item {
                         Accessible.name: detail ? qsTr("%1, %2").arg(text).arg(detail) : text
                         hoverEnabled: true
                         focusPolicy: Qt.StrongFocus
-                        enabled: !setup.signingInWithGoogle && (!setup.controller.mailboxClient || modelData === "Another provider" || modelData === "Google")
+                        enabled: setup.oauthProvider === ""
                         onClicked: setup.selectProvider(modelData)
                         Keys.onReturnPressed: if (enabled) setup.selectProvider(modelData)
 

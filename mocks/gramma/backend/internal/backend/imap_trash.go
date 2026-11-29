@@ -2,7 +2,6 @@ package backend
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"slices"
 	"strconv"
@@ -16,76 +15,6 @@ type imapLocation struct {
 	mailbox  string
 	validity uint32
 	uid      imap.UID
-}
-
-func (s *Store) internetForMutation(ctx context.Context, tx *sql.Tx, accountID string) (*InternetProvider, error) {
-	var account Account
-	err := tx.QueryRowContext(ctx, "SELECT id,email,provider FROM accounts WHERE id=?", accountID).
-		Scan(&account.ID, &account.Email, &account.Provider)
-	if err != nil {
-		return nil, mapped(err)
-	}
-	if account.Provider == OfflineIMAP || account.Provider == stoppingIMAP || account.Provider == removingIMAP {
-		return nil, ErrConflict
-	}
-	var result *InternetProvider
-	switch transport := s.remoteTransports[account.Provider].(type) {
-	case *ManagedAccounts:
-		result, err = transport.transport(ctx, account)
-		if err != nil {
-			return nil, err
-		}
-	case *InternetProvider:
-		if transport.Email == account.Email {
-			result = transport
-		}
-	}
-	if result != nil {
-		copy := *result
-		copy.folderOverrides, err = loadIMAPFolderSettings(ctx, tx, accountID)
-		return &copy, err
-	}
-	if account.Provider == ManagedIMAP || account.Provider == "imap-smtp" {
-		return nil, ErrCredentialStore
-	}
-	return nil, nil
-}
-
-func (s *Store) moveRemote(ctx context.Context, tx *sql.Tx, messages []Message, destination string) error {
-	for _, message := range messages {
-		if !remoteMail(message.RemoteID) {
-			continue
-		}
-		transport, err := s.internetForMutation(ctx, tx, message.AccountID)
-		if err != nil {
-			return err
-		}
-		if transport != nil {
-			return transport.moveTrash(ctx, messages, destination)
-		}
-		break
-	}
-	return nil
-}
-
-func (s *Store) restoreRemote(ctx context.Context, tx *sql.Tx, messages []Message, destination func(Message) string) error {
-	for _, target := range []string{"Inbox", "Archive", "Sent", "Spam"} {
-		var batch []Message
-		var indexes []int
-		for i, message := range messages {
-			if destination(message) == target {
-				batch = append(batch, message)
-				indexes = append(indexes, i)
-			}
-		}
-		if err := s.moveRemote(ctx, tx, batch, target); err != nil {
-			return err
-		}
-		for i, index := range indexes {
-			messages[index] = batch[i]
-		}
-	}
-	return nil
 }
 
 func (p *InternetProvider) patchFlags(ctx context.Context, remoteID string, patch MessagePatch) error {

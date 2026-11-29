@@ -13,9 +13,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"syscall"
+	"time"
+
 	"gramma.local/backend/internal/api"
 	"gramma.local/backend/internal/backend"
-	"time"
 )
 
 func defaults() (string, string, error) {
@@ -76,7 +77,7 @@ func run() error {
 	}
 	provider := &backend.MockProvider{Store: store}
 	managed := backend.NewManagedAccounts(store, backend.SystemCredentials{})
-	transports := backend.AccountProviders{"mock": provider, backend.ManagedIMAP: managed}
+	transports := backend.AccountProviders{"mock": provider, backend.ManagedIMAP: managed, backend.ManagedJMAP: managed}
 	email := os.Getenv("GRAMMA_EMAIL")
 	imapAddress := os.Getenv("GRAMMA_IMAP")
 	smtpAddress := os.Getenv("GRAMMA_SMTP")

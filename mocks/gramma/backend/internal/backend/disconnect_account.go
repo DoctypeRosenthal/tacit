@@ -28,7 +28,7 @@ func (m *ManagedAccounts) DisconnectSummary(ctx context.Context, id string) (Dis
 		return DisconnectSummary{}, err
 	}
 	switch a.Provider {
-	case ManagedIMAP, OfflineIMAP, stoppingIMAP, removingIMAP:
+	case ManagedIMAP, ManagedJMAP, OfflineIMAP, stoppingIMAP, removingIMAP:
 	default:
 		return DisconnectSummary{}, ErrInvalid
 	}
@@ -78,7 +78,7 @@ func (s *Service) DisconnectInternetAccountWithProgress(ctx context.Context, m *
 		return err
 	}
 	switch a.Provider {
-	case ManagedIMAP, stoppingIMAP, OfflineIMAP:
+	case ManagedIMAP, ManagedJMAP, stoppingIMAP, OfflineIMAP:
 	case removingIMAP:
 		if !remove {
 			return ErrConflict
@@ -86,7 +86,7 @@ func (s *Service) DisconnectInternetAccountWithProgress(ctx context.Context, m *
 	default:
 		return ErrInvalid
 	}
-	if a.Provider == ManagedIMAP {
+	if a.Provider == ManagedIMAP || a.Provider == ManagedJMAP {
 		next := stoppingIMAP
 		if remove {
 			next = removingIMAP
@@ -95,8 +95,8 @@ func (s *Service) DisconnectInternetAccountWithProgress(ctx context.Context, m *
 			return err
 		}
 	}
-	if a.Provider == ManagedIMAP || a.Provider == stoppingIMAP || a.Provider == removingIMAP {
-		if err := m.disconnectCredential(ctx, id); err != nil {
+	if a.Provider == ManagedIMAP || a.Provider == ManagedJMAP || a.Provider == stoppingIMAP || a.Provider == removingIMAP {
+		if err := m.disconnectAccountCredential(ctx, id); err != nil {
 			return ErrCredentialStore
 		}
 	}

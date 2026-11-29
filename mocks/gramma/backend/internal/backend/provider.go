@@ -3,9 +3,7 @@ package backend
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"log"
 	"strconv"
 	"sync"
 	"time"
@@ -191,56 +189,29 @@ func (s *Service) SyncWithProgress(ctx context.Context, account string, progress
 	if e != nil {
 		return SyncResult{}, e
 	}
-	if a.Provider == ManagedIMAP {
-		providers, _ := s.provider.(AccountProviders)
-		managed, _ := providers[ManagedIMAP].(*ManagedAccounts)
-		if managed == nil {
-			return SyncResult{}, ErrCredentialStore
-		}
-		if progress != nil && a.ImportPending && !a.RecentImportReady {
-			progress(importPreparing, importAuthorizing)
-		}
-		internet, err := managed.transport(ctx, a)
-		if err != nil {
-			return SyncResult{}, err
-		}
-		if internet.accessToken != "" {
-			result, err := internet.syncGmail(ctx, a, progress)
-			if err != nil && ctx.Err() == nil {
-				var status gmailHTTPError
-				if errors.As(err, &status) {
-					log.Printf("Gmail sync interrupted: HTTP %d", status)
-				} else {
-					log.Printf("Gmail sync interrupted: %T", err)
-				}
-			}
-			return result, err
-		}
-		result, err := internet.syncFolders(ctx, a, progress)
-		if err == nil && !result.HasMore && a.ImportPending {
-			_, err = s.Store.db.ExecContext(ctx, "DELETE FROM metadata WHERE key=?", pendingImportKey+a.ID)
-		}
-		return result, err
+	if transport, ok := accountTransport(s.provider, a).(mailSyncAdapter); ok {
+		return transport.SyncAccount(ctx, a, progress)
 	}
-	if internet := s.internetTransport(a); internet != nil {
-		return internet.syncFolders(ctx, a, progress)
+	cursor, err := s.Store.Cursor(ctx, account)
+	if err != nil {
+		return SyncResult{}, err
 	}
-	c, e := s.Store.Cursor(ctx, account)
-	if e != nil {
-		return SyncResult{}, e
+	batch, err := s.provider.Receive(ctx, a, cursor)
+	if err != nil {
+		return SyncResult{}, err
 	}
-	b, e := s.provider.Receive(ctx, a, c)
-	if e != nil {
-		return SyncResult{}, e
-	}
-	return s.Store.CacheBatch(ctx, account, b)
+	return s.Store.CacheBatch(ctx, account, batch)
 }
-func (s *Service) internetTransport(a Account) *InternetProvider {
-	provider := s.provider
+
+func accountTransport(provider Provider, account Account) Provider {
 	if providers, ok := provider.(AccountProviders); ok {
-		provider = providers[a.Provider]
+		return providers[account.Provider]
 	}
-	internet, _ := provider.(*InternetProvider)
+	return provider
+}
+
+func (s *Service) internetTransport(a Account) *InternetProvider {
+	internet, _ := accountTransport(s.provider, a).(*InternetProvider)
 	if internet != nil && internet.Email == a.Email {
 		return internet
 	}
@@ -252,33 +223,11 @@ func (s *Service) WaitInbox(ctx context.Context, account string) error {
 	if err != nil {
 		return err
 	}
-	if a.Provider == ManagedIMAP {
-		providers, _ := s.provider.(AccountProviders)
-		managed, _ := providers[ManagedIMAP].(*ManagedAccounts)
-		if managed == nil {
-			return ErrCredentialStore
-		}
-		internet, err := managed.transport(ctx, a)
-		if err != nil {
-			return err
-		}
-		if internet.accessToken != "" {
-			timer := time.NewTimer(18 * time.Second)
-			defer timer.Stop()
-			select {
-			case <-timer.C:
-				return nil
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		}
-		return internet.waitInbox(ctx)
-	}
-	internet := s.internetTransport(a)
-	if internet == nil {
+	transport, ok := accountTransport(s.provider, a).(mailSyncAdapter)
+	if !ok {
 		return ErrInvalid
 	}
-	return internet.waitInbox(ctx)
+	return transport.WaitForMail(ctx, a)
 }
 
 func (s *Service) SendDraft(ctx context.Context, draft, key string) (Job, error) {

@@ -11,6 +11,10 @@ Item {
         property int attempts: 0
         property int googleAttempts: 0
         property int googleCancels: 0
+        property int fastmailAttempts: 0
+        property int fastmailCancels: 0
+        function connectFastmailAccount() { ++fastmailAttempts; }
+        function cancelFastmailAccount() { ++fastmailCancels; }
         function connectGoogleAccount() { ++googleAttempts; }
         function cancelGoogleAccount() { ++googleCancels; }
         signal internetAccountConnected(bool ok, string error)
@@ -69,6 +73,21 @@ Item {
             verify(!cancel.visible);
         }
 
+        function test_fastmailOAuthUsesTheBrowserFlow() {
+            const setup = createTemporaryObject(setupComponent, form.parent);
+            verify(setup !== null);
+            findChild(setup, "provider-Fastmail").clicked();
+            const signIn = findChild(setup, "fastmailOAuthSignIn");
+            verify(signIn.visible);
+            signIn.activated();
+            compare(mockClient.fastmailAttempts, 1);
+            const cancel = findChild(setup, "cancelGoogleSignIn");
+            verify(cancel.visible);
+            cancel.activated();
+            compare(mockClient.fastmailCancels, 1);
+            verify(!cancel.visible);
+        }
+
         function test_formSitsAtBottomAndScrollsInShortWindow() {
             const viewport = form.parent;
             const originalHeight = viewport.height;
@@ -120,6 +139,46 @@ Item {
             compare(password.text, "");
             imap.manuallyEdited = false;
             email.text = "";
+        }
+
+        function test_providerChoicePrefillsServers_data() {
+            return [
+                {tag: "Yahoo", imap: "imap.mail.yahoo.com:993", smtp: "smtp.mail.yahoo.com:465"},
+                {tag: "AOL", imap: "imap.aol.com:993", smtp: "smtp.aol.com:465"},
+                {tag: "iCloud", imap: "imap.mail.me.com:993", smtp: "smtp.mail.me.com:587"},
+                {tag: "GMX", imap: "imap.gmx.net:993", smtp: "mail.gmx.net:465"},
+                {tag: "WEB.DE", imap: "imap.web.de:993", smtp: "smtp.web.de:465"},
+                {tag: "Fastmail", imap: "imap.fastmail.com:993", smtp: "smtp.fastmail.com:465"},
+                {tag: "Posteo", imap: "posteo.de:993", smtp: "posteo.de:465"},
+                {tag: "mailbox.org", imap: "imap.mailbox.org:993", smtp: "smtp.mailbox.org:465"},
+                {tag: "Proton Mail Bridge", imap: "127.0.0.1:1143", smtp: "127.0.0.1:1025", bridge: true}
+            ];
+        }
+
+        function test_providerChoicePrefillsServers(row) {
+            const setup = createTemporaryObject(setupComponent, form.parent);
+            verify(setup !== null);
+            compare(findChild(setup, "provider-Microsoft"), null);
+            const provider = findChild(setup, "provider-" + row.tag);
+            verify(provider !== null && provider.enabled);
+            provider.clicked();
+
+            const imap = findChild(setup, "accountIncomingServer");
+            const smtp = findChild(setup, "accountOutgoingServer");
+            const username = findChild(setup, "accountUsername");
+            const password = findChild(setup, "accountAppPassword");
+            const submit = findChild(setup, "connectInternetAccount");
+            findChild(setup, "accountEmail").text = "user@custom.example";
+            compare(imap.text, row.imap);
+            compare(smtp.text, row.smtp);
+            compare(username.text, row.bridge ? "" : "user@custom.example");
+            compare(password.text, "");
+            if (row.bridge) {
+                password.text = "bridge-test-password";
+                verify(!submit.enabled);
+                username.text = "bridge-user";
+                verify(submit.enabled);
+            }
         }
 
         function test_passwordClearedOnSubmit_data() {

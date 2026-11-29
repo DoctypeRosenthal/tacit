@@ -143,6 +143,20 @@ func (s *Store) finish(ctx context.Context, j Job, r Receipt, sendErr error) err
 		if e != nil {
 			return e
 		}
+		// A sync may have observed the JMAP Sent copy before the send
+		// worker committed its receipt. Keep the original local row.
+		if strings.HasPrefix(r.RemoteID, jmapRemotePrefix) {
+			var duplicate string
+			err := tx.QueryRowContext(ctx, "SELECT id FROM messages WHERE account_id=? AND remote_id=? AND id<>?",
+				m.AccountID, r.RemoteID, m.ID).Scan(&duplicate)
+			if err == nil {
+				if err := deleteMessage(ctx, tx, duplicate); err != nil {
+					return err
+				}
+			} else if !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+		}
 		m = formatForward(m)
 		m.Mailbox = "Sent"
 		m.RemoteID = r.RemoteID

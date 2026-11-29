@@ -1,0 +1,108 @@
+package backend
+
+import (
+	"context"
+	"errors"
+	"log"
+	"time"
+)
+
+type mailSyncAdapter interface {
+	SyncAccount(context.Context, Account, func(int, int)) (SyncResult, error)
+	WaitForMail(context.Context, Account) error
+}
+
+func (m *ManagedAccounts) SyncAccount(ctx context.Context, account Account, progress func(int, int)) (SyncResult, error) {
+	if account.Provider == ManagedJMAP {
+		return m.syncJMAP(ctx, account, progress)
+	}
+	if progress != nil && account.ImportPending && !account.RecentImportReady {
+		progress(importPreparing, importAuthorizing)
+	}
+	transport, err := m.transport(ctx, account)
+	if err != nil {
+		return SyncResult{}, err
+	}
+	result, err := transport.SyncAccount(ctx, account, progress)
+	if !transport.useGmailAPI && err == nil && !result.HasMore && account.ImportPending {
+		_, err = m.store.db.ExecContext(ctx, "DELETE FROM metadata WHERE key=?", pendingImportKey+account.ID)
+	}
+	return result, err
+}
+
+func (m *ManagedAccounts) syncJMAP(ctx context.Context, account Account, progress func(int, int)) (SyncResult, error) {
+	m.store.jmapSyncMu.Lock()
+	defer m.store.jmapSyncMu.Unlock()
+	cursor, err := m.store.Cursor(ctx, account.ID)
+	if err != nil {
+		return SyncResult{}, err
+	}
+	box, err := m.fastmailMailbox(ctx, account)
+	if err != nil {
+		return SyncResult{}, err
+	}
+	batch, err := box.receivePage(ctx, cursor, account.ImportPending, progress)
+	if err != nil {
+		return SyncResult{}, err
+	}
+	result, err := m.store.CacheBatch(ctx, account.ID, batch)
+	if err == nil && progress != nil {
+		if batch.recentImportReady {
+			progress(-2, 0)
+		} else if batch.hasImportProgress {
+			progress(batch.progressSaved, batch.progressTotal)
+		}
+	}
+	return result, err
+}
+
+func (p *InternetProvider) SyncAccount(ctx context.Context, account Account, progress func(int, int)) (SyncResult, error) {
+	if p.Email != account.Email {
+		return SyncResult{}, ErrInvalid
+	}
+	if !p.useGmailAPI {
+		return p.syncFolders(ctx, account, progress)
+	}
+	result, err := p.syncGmail(ctx, account, progress)
+	if err != nil && ctx.Err() == nil {
+		var status gmailHTTPError
+		if errors.As(err, &status) {
+			log.Printf("Gmail sync interrupted: HTTP %d", status)
+		} else {
+			log.Printf("Gmail sync interrupted: %T", err)
+		}
+	}
+	return result, err
+}
+
+func (m *ManagedAccounts) WaitForMail(ctx context.Context, account Account) error {
+	if account.Provider == ManagedJMAP {
+		return waitForMailPoll(ctx)
+	}
+	transport, err := m.transport(ctx, account)
+	if err != nil {
+		return err
+	}
+	return transport.WaitForMail(ctx, account)
+}
+
+func (p *InternetProvider) WaitForMail(ctx context.Context, account Account) error {
+	if p.Email != account.Email {
+		return ErrInvalid
+	}
+	if p.useGmailAPI {
+		return waitForMailPoll(ctx)
+	}
+	return p.waitInbox(ctx)
+}
+
+func waitForMailPoll(ctx context.Context) error {
+	timer := time.NewTimer(18 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}

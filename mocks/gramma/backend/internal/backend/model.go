@@ -93,9 +93,14 @@ type Page struct {
 	Offset   int       `json:"offset"`
 }
 type Batch struct {
-	Messages []Message
-	Cursor   string
-	HasMore  bool
+	recentImportReady            bool
+	importComplete               bool
+	hasImportProgress            bool
+	progressSaved, progressTotal int
+	Removed                      []string
+	Messages                     []Message
+	Cursor                       string
+	HasMore                      bool
 }
 type SyncResult struct {
 	LastSynced        int64             `json:"last_synced,omitempty"`

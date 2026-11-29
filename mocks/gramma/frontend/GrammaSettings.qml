@@ -71,11 +71,12 @@ Item {
                     delegate: Setting {
                         required property var modelData
                         readonly property string provider: modelData.provider
-                        readonly property bool canDisconnect: ["managed-imap", "offline-imap", "stopping-imap", "removing-imap"].includes(provider)
+                        readonly property bool canDisconnect: ["managed-imap", "managed-jmap", "offline-imap", "stopping-imap", "removing-imap"].includes(provider)
                         label: modelData.name === modelData.email ? modelData.email : modelData.name + ", " + modelData.email
                         value: provider === "offline-imap" ? qsTr("On this computer") :
                             provider === "stopping-imap" || provider === "removing-imap" ? qsTr("Cleanup incomplete") :
-                            settings.controller.syncStatusByAccount?.[modelData.id]?.googleSignInAgain
+                            (settings.controller.syncStatusByAccount?.[modelData.id]?.googleSignInAgain
+                                || settings.controller.syncStatusByAccount?.[modelData.id]?.fastmailSignInAgain)
                             ? qsTr("Sign in again") : qsTr("Signed in")
                         quiet: true
                         note: canDisconnect ? (provider === "offline-imap" || provider === "removing-imap"
@@ -87,6 +88,12 @@ Item {
                     visible: settings.controller.accounts.some(account =>
                         settings.controller.syncStatusByAccount?.[account.id]?.googleSignInAgain)
                     text: qsTr("Sign in to Google again")
+                    onActivated: settings.controller.act("setup")
+                }
+                GrammaAction {
+                    visible: settings.controller.accounts.some(account =>
+                        settings.controller.syncStatusByAccount?.[account.id]?.fastmailSignInAgain)
+                    text: qsTr("Sign in to Fastmail again")
                     onActivated: settings.controller.act("setup")
                 }
                 Loader {

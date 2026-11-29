@@ -57,7 +57,27 @@ func googleOAuthConfig() (GoogleOAuth, error) {
 	return config, nil
 }
 
-func (m *ManagedAccounts) StartGoogle(ctx context.Context) (googleLogin, error) {
+func (m *ManagedAccounts) oauthProvider(provider string) (**googleLogin, func(context.Context, func(string) error) (Account, error)) {
+	switch provider {
+	case "google":
+		return &m.googleLogin, m.completeGoogle
+	case "fastmail":
+		return &m.fastmailLogin, m.completeFastmail
+	default:
+		return nil, nil
+	}
+}
+
+func (m *ManagedAccounts) StartOAuth(ctx context.Context, provider string) (googleLogin, error) {
+	slot, complete := m.oauthProvider(provider)
+	if slot == nil {
+		return googleLogin{}, ErrNotFound
+	}
+	return m.startOAuth(ctx, slot, complete)
+}
+
+func (m *ManagedAccounts) startOAuth(ctx context.Context, slot **googleLogin,
+	complete func(context.Context, func(string) error) (Account, error)) (googleLogin, error) {
 	id, err := randomOAuthValue()
 	if err != nil {
 		return googleLogin{}, ErrGoogleOAuthFailed
@@ -65,18 +85,20 @@ func (m *ManagedAccounts) StartGoogle(ctx context.Context) (googleLogin, error) 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), googleSignInTimeout)
 	login := &googleLogin{ID: id, Status: "pending", cancel: cancel}
 	m.googleMu.Lock()
-	if m.googleLogin != nil && m.googleLogin.Status == "pending" {
+	if *slot != nil && (*slot).Status == "pending" {
 		m.googleMu.Unlock()
 		cancel()
 		return googleLogin{}, ErrConflict
 	}
-	m.googleLogin = login
+	*slot = login
 	m.googleMu.Unlock()
 
 	ready := make(chan string, 1)
+	done := make(chan struct{})
 	go func() {
 		defer cancel()
-		account, err := m.completeGoogle(ctx, func(address string) error {
+		defer close(done)
+		account, err := complete(ctx, func(address string) error {
 			ready <- address
 			return nil
 		})
@@ -101,26 +123,37 @@ func (m *ManagedAccounts) StartGoogle(ctx context.Context) (googleLogin, error) 
 	select {
 	case address := <-ready:
 		return googleLogin{ID: id, URL: address, Status: "pending"}, nil
+	case <-done:
+		return googleLogin{}, ErrGoogleOAuthFailed
 	case <-ctx.Done():
 		return googleLogin{}, ErrGoogleOAuthFailed
 	}
 }
 
-func (m *ManagedAccounts) GoogleStatus(id string) googleLogin {
+func (m *ManagedAccounts) OAuthStatus(provider, id string) (googleLogin, error) {
+	slot, _ := m.oauthProvider(provider)
+	if slot == nil {
+		return googleLogin{}, ErrNotFound
+	}
 	m.googleMu.Lock()
 	defer m.googleMu.Unlock()
-	if m.googleLogin == nil || m.googleLogin.ID != id {
-		return googleLogin{Status: "failed", Error: ErrGoogleOAuthFailed.Error()}
+	if login := *slot; login != nil && login.ID == id {
+		return *login, nil
 	}
-	return *m.googleLogin
+	return googleLogin{Status: "failed", Error: ErrGoogleOAuthFailed.Error()}, nil
 }
 
-func (m *ManagedAccounts) CancelGoogle(id string) {
+func (m *ManagedAccounts) CancelOAuth(provider, id string) error {
+	slot, _ := m.oauthProvider(provider)
+	if slot == nil {
+		return ErrNotFound
+	}
 	m.googleMu.Lock()
 	defer m.googleMu.Unlock()
-	if m.googleLogin != nil && m.googleLogin.ID == id && m.googleLogin.Status == "pending" {
-		m.googleLogin.cancel()
+	if login := *slot; login != nil && login.ID == id && login.Status == "pending" {
+		login.cancel()
 	}
+	return nil
 }
 
 func (m *ManagedAccounts) completeGoogle(ctx context.Context, open func(string) error) (Account, error) {
