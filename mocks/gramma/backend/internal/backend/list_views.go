@@ -92,6 +92,10 @@ func (s *Store) initListViews() error {
         CREATE TABLE IF NOT EXISTS message_list_generation (id INTEGER PRIMARY KEY CHECK(id=1), value INTEGER NOT NULL);
         INSERT OR IGNORE INTO message_list_generation VALUES(1,0);
         INSERT OR IGNORE INTO message_list ` + projection + ` WHERE id NOT IN (SELECT id FROM message_list);
+        CREATE TRIGGER IF NOT EXISTS message_list_account_update AFTER UPDATE OF provider ON accounts
+        WHEN OLD.provider != NEW.provider BEGIN
+            UPDATE message_list_generation SET value=value+1 WHERE id=1;
+        END;
         CREATE TRIGGER IF NOT EXISTS message_list_insert AFTER INSERT ON messages BEGIN
             DELETE FROM message_list WHERE id=NEW.id;
             INSERT INTO message_list ` + projection + ` WHERE id=NEW.id;
@@ -140,7 +144,7 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 	default:
 		return p, ErrInvalid
 	}
-	where := ` WHERE mailbox NOT IN ('Drafts','Outbox')`
+	where := ` WHERE mailbox NOT IN ('Drafts','Outbox') AND ` + visibleMailAccount
 	args := []any{}
 	searching := q.SearchMode || strings.TrimSpace(q.Search) != ""
 	if !searching {
@@ -223,7 +227,7 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 	}
 	if q.SelectedID != "" {
 		var exists bool
-		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM messages WHERE id=?)`, q.SelectedID).Scan(&exists); err != nil {
+		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM messages WHERE id=? AND `+visibleMailAccount+`)`, q.SelectedID).Scan(&exists); err != nil {
 			return p, err
 		}
 		if !exists {

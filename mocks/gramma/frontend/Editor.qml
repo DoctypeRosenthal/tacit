@@ -5,6 +5,7 @@ import Tacit.Kit as K
 Item {
     id:editor
     required property var controller
+    readonly property var senderAccounts: controller.connectedAccounts ?? controller.accounts
     readonly property var draft:controller.draft
     readonly property var t:K.Kit.tokens
     property alias animationsPaused: body.animationsPaused
@@ -79,18 +80,18 @@ Item {
                     objectName: "draftFrom"
                     Layout.leftMargin: -editor.t.space.m
                     text: {
-                        const account = editor.controller.accounts.find(entry => (entry.id || entry.name) === (editor.draft?.backendAccount || editor.draft?.account));
+                        const account = editor.senderAccounts.find(entry => (entry.id || entry.name) === (editor.draft?.backendAccount || editor.draft?.account));
                         if (!account)
                             return "";
                         return editor.width < editor.t.width.panel + editor.t.space.page
                             ? account.name : qsTr("%1, %2").arg(account.name).arg(account.email);
                     }
-                    items: editor.controller.accounts.map(account => ({
+                    items: editor.senderAccounts.map(account => ({
                         label: qsTr("%1, %2").arg(account.name).arg(account.email),
                         checked: (account.id || account.name) === (editor.draft?.backendAccount || editor.draft?.account)
                     }))
                     onPicked: index => {
-                        const account = editor.controller.accounts[index];
+                        const account = editor.senderAccounts[index];
                         editor.controller.act("draft", {account: account.name, backendAccount: account.id});
                     }
                 }
@@ -136,7 +137,7 @@ Item {
                 objectName: "recipientSuggestions"
                 readonly property var client: editor.controller.mailboxClient
                 readonly property string account: editor.draft?.backendAccount
-                    || editor.controller.accounts.find(row => row.name === editor.draft?.account)?.id || ""
+                    || editor.senderAccounts.find(row => row.name === editor.draft?.account)?.id || ""
                 readonly property int start: recipients.input.cursorPosition > 0
                     ? recipients.text.lastIndexOf(",", recipients.input.cursorPosition - 1) + 1 : 0
                 readonly property int end: {

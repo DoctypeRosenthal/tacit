@@ -67,34 +67,6 @@ public:
     }
     bool enabled() const { return !socket.isEmpty(); }
 
-    void receiveDemoMail()
-    {
-        requestDocument("GET", "/v1/accounts", {}, [this](const QJsonDocument &accounts, bool ok) {
-            if (!ok || accounts.array().isEmpty()) {
-                emit demoMailReceived(false);
-                return;
-            }
-            const auto account = accounts.array().first().toObject().value("id").toString();
-            const auto id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-            const QVariantMap message{{"remote_id", id}, {"conversation_id", id},
-                {"from", QVariantMap{{"name", "Moss Studio"}, {"email", "moss.studio@example.com"}}},
-                {"subject", "A new message from grammad"}, {"body_text", "This message arrived through the local demo provider."},
-                {"unread", true}};
-            requestJson("POST", "/v1/mock/incoming", {{"account_id", account}, {"message", message}},
-                [this, account](const QJsonObject &, bool queued) {
-                    if (!queued) {
-                        emit demoMailReceived(false);
-                        return;
-                    }
-                    requestJson("POST", "/v1/sync", {{"account_id", account}}, [this](const QJsonObject &, bool synced) {
-                        if (synced)
-                            emit mailboxInvalidated();
-                        emit demoMailReceived(synced);
-                    });
-                });
-        });
-    }
-
     Q_INVOKABLE bool syncInbox(const QString &account)
     {
         if (syncingAccounts.contains(account))
@@ -121,7 +93,7 @@ private:
         requestDocument("POST", "/v1/sync", {{"account_id", account}},
             [this, account, initial](const QJsonDocument &document, bool ok) {
                 const auto snapshot = document.object();
-                ok = ok && !snapshot.value("google_sign_in_again").toBool();
+                ok = ok && !snapshot.value("google_sign_in_again").toBool() && !snapshot.value("fastmail_sign_in_again").toBool();
                 if (!ok || !snapshot.value("has_more").toBool())
                     emit accountSyncStatus(account, snapshot.toVariantMap(), ok);
                 if (ok && document.isObject()) {
@@ -155,7 +127,8 @@ private:
                     emit mailboxInvalidated();
                 emit accountSyncStatus(account, snapshot.toVariantMap(), imported);
                 emit inboxSyncFinished(account, imported);
-                if (!imported && !snapshot.value("google_sign_in_again").toBool()) {
+                if (!imported && !snapshot.value("google_sign_in_again").toBool()
+                    && !snapshot.value("fastmail_sign_in_again").toBool()) {
                     QTimer::singleShot(5000, this, [this, account] {
                         if (syncingAccounts.contains(account))
                             importInbox(account);
@@ -225,7 +198,7 @@ public:
                 for (const auto &entry : document.array()) {
                     const auto account = entry.toObject();
                     const auto provider = account.value("provider").toString();
-                    if (provider == "managed-imap" || provider == "imap-smtp")
+                    if (provider == "managed-imap" || provider == "imap-smtp" || provider == "managed-jmap")
                         active.insert(account.value("id").toString());
                 }
                 syncingAccounts.intersect(active);
@@ -234,47 +207,17 @@ public:
         });
     }
 
-    Q_INVOKABLE void connectGoogleAccount()
-    {
-        const int revision = ++googleLoginRevision;
-        requestJson("POST", "/v1/oauth/google", {}, [this, revision](const QJsonObject &result, bool ok) {
-            const auto id = result.value("id").toString();
-            if (revision != googleLoginRevision) {
-                cancelGoogleRequest(id);
-                return;
-            }
-            const QUrl url(result.value("url").toString());
-            if (!ok || id.isEmpty() || url.scheme() != "https" || url.host() != "accounts.google.com"
-                || !QDesktopServices::openUrl(url)) {
-                cancelGoogleRequest(id);
-                emit internetAccountConnected(false, result.value("error").toString(), {});
-                return;
-            }
-            googleLoginID = id;
-            pollGoogleAccount(revision, id);
-        });
-    }
-
-    Q_INVOKABLE void cancelGoogleAccount()
-    {
-        ++googleLoginRevision;
-        cancelGoogleRequest(googleLoginID);
-        googleLoginID.clear();
-    }
+    Q_INVOKABLE void connectGoogleAccount() { connectOAuthAccount("google", "accounts.google.com"); }
+    Q_INVOKABLE void connectFastmailAccount() { connectOAuthAccount("fastmail", "api.fastmail.com"); }
+    Q_INVOKABLE void cancelGoogleAccount() { cancelOAuthAccount(); }
+    Q_INVOKABLE void cancelFastmailAccount() { cancelOAuthAccount(); }
 
     Q_INVOKABLE void connectInternetAccount(const QVariantMap &settings)
     {
         requestDocument("POST", "/v1/accounts/imap", settings,
             [this](const QJsonDocument &document, bool ok) {
                 const auto result = document.object();
-                const bool connected = ok && result.value("account").isObject();
-                const auto account = result.value("account").toObject();
-                emit internetAccountConnected(connected, result.value("error").toString(),
-                    account.value("import_pending").toBool() ? account.value("id").toString() : QString{});
-                if (connected) {
-                    loadAccounts();
-                    emit mailboxInvalidated();
-                }
+                completeAccountConnection(result, ok && result.value("account").isObject());
             }, "28");
     }
 
@@ -298,8 +241,7 @@ public:
         requestDocument("POST", "/v1/accounts/" + encode(account) + "/disconnect" + (remove ? "?progress=1" : ""),
             {{"remove_local_copy", remove}}, [this, account, remove](const QJsonDocument &document, bool ok) {
                 emit internetAccountDisconnected(account, remove, ok && document.object().value("ok").toBool());
-                loadAccounts();
-                emit mailboxInvalidated();
+                refreshAccountsAndMailbox();
             }, remove ? "910" : "28", progress);
     }
 
@@ -455,24 +397,12 @@ public:
 
     Q_INVOKABLE void undoSend(const QString &jobId)
     {
-        requestJson("POST", "/v1/outbox/" + encode(jobId) + "/undo", {},
-            [this, jobId](const QJsonObject &, bool ok) {
-                if (ok)
-                    pollJob(jobId);
-                else
-                    emit failed();
-            });
+        changeOutboxJob(jobId, QStringLiteral("/undo"));
     }
 
     Q_INVOKABLE void retrySend(const QString &jobId)
     {
-        requestJson("POST", "/v1/outbox/" + encode(jobId) + "/retry", {},
-            [this, jobId](const QJsonObject &, bool ok) {
-                if (ok)
-                    pollJob(jobId);
-                else
-                    emit failed();
-            });
+        changeOutboxJob(jobId, QStringLiteral("/retry"));
     }
 
     Q_INVOKABLE void loadOutbox()
@@ -561,6 +491,32 @@ public:
 
 private:
     static QString encode(const QString &value) { return QString::fromLatin1(QUrl::toPercentEncoding(value)); }
+
+    void refreshAccountsAndMailbox()
+    {
+        loadAccounts();
+        emit mailboxInvalidated();
+    }
+
+    void completeAccountConnection(const QJsonObject &result, bool connected)
+    {
+        const auto account = result.value("account").toObject();
+        emit internetAccountConnected(connected, result.value("error").toString(),
+            account.value("import_pending").toBool() ? account.value("id").toString() : QString{});
+        if (connected)
+            refreshAccountsAndMailbox();
+    }
+
+    void changeOutboxJob(const QString &jobId, const QString &action)
+    {
+        requestJson("POST", "/v1/outbox/" + encode(jobId) + action, {},
+            [this, jobId](const QJsonObject &, bool ok) {
+                if (ok)
+                    pollJob(jobId);
+                else
+                    emit failed();
+            });
+    }
 
     void requestJson(const QString &method, const QString &route, const QVariantMap &changes,
                      const std::function<void(const QJsonObject &, bool)> &complete)
@@ -883,7 +839,6 @@ signals:
     void threadPrefetched(int ticket, const QVariantList &messages, bool ok);
     void threadPrefetchImagesLoaded(int ticket, const QVariantList &messages);
     void threadMessageLoaded(int revision, const QVariantMap &message);
-    void demoMailReceived(bool ok);
     void searchFirstPage(int revision, const QVariantList &messages);
     void addressSuggestionsLoaded(int revision, const QVariantList &addresses);
     void searched(int revision, const QVariantList &messages, bool ok);
@@ -904,36 +859,60 @@ signals:
     void draftSaved(const QString &localId, const QString &remoteId);
 
 private:
-    int googleLoginRevision = 0;
-    QString googleLoginID;
+    int oauthLoginRevision = 0;
+    QString oauthLoginID;
+    QString oauthRoute;
 
-    void cancelGoogleRequest(const QString &id)
+    void connectOAuthAccount(const QString &provider, const QString &host)
     {
-        if (!id.isEmpty())
-            requestJson("DELETE", "/v1/oauth/google/" + encode(id), {}, [](const QJsonObject &, bool) {});
+        const int revision = ++oauthLoginRevision;
+        const QString route = "/v1/oauth/" + provider;
+        oauthRoute = route;
+        requestJson("POST", route, {}, [this, revision, route, host](const QJsonObject &result, bool ok) {
+            const auto id = result.value("id").toString();
+            if (revision != oauthLoginRevision) {
+                cancelOAuthRequest(route, id);
+                return;
+            }
+            const QUrl url(result.value("url").toString());
+            if (!ok || id.isEmpty() || url.scheme() != "https" || url.host() != host
+                || !QDesktopServices::openUrl(url)) {
+                cancelOAuthRequest(route, id);
+                emit internetAccountConnected(false, result.value("error").toString(), {});
+                return;
+            }
+            oauthLoginID = id;
+            pollOAuthAccount(revision, route, id);
+        });
     }
 
-    void pollGoogleAccount(int revision, const QString &id)
+    void cancelOAuthAccount()
     {
-        if (revision != googleLoginRevision)
+        ++oauthLoginRevision;
+        cancelOAuthRequest(oauthRoute, oauthLoginID);
+        oauthLoginID.clear();
+    }
+
+    void cancelOAuthRequest(const QString &route, const QString &id)
+    {
+        if (!id.isEmpty())
+            requestJson("DELETE", route + "/" + encode(id), {}, [](const QJsonObject &, bool) {});
+    }
+
+    void pollOAuthAccount(int revision, const QString &route, const QString &id)
+    {
+        if (revision != oauthLoginRevision)
             return;
-        requestJson("GET", "/v1/oauth/google/" + encode(id), {},
-            [this, revision, id](const QJsonObject &result, bool ok) {
-                if (revision != googleLoginRevision)
+        requestJson("GET", route + "/" + encode(id), {},
+            [this, revision, route, id](const QJsonObject &result, bool ok) {
+                if (revision != oauthLoginRevision)
                     return;
                 if (ok && result.value("status").toString() == "pending") {
-                    QTimer::singleShot(750, this, [this, revision, id] { pollGoogleAccount(revision, id); });
+                    QTimer::singleShot(750, this, [this, revision, route, id] { pollOAuthAccount(revision, route, id); });
                     return;
                 }
-                googleLoginID.clear();
-                const auto account = result.value("account").toObject();
-                const bool connected = ok && !account.isEmpty();
-                emit internetAccountConnected(connected, result.value("error").toString(),
-                    account.value("import_pending").toBool() ? account.value("id").toString() : QString{});
-                if (connected) {
-                    loadAccounts();
-                    emit mailboxInvalidated();
-                }
+                oauthLoginID.clear();
+                completeAccountConnection(result, ok && !result.value("account").toObject().isEmpty());
             });
     }
 

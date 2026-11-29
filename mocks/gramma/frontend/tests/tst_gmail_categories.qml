@@ -29,6 +29,7 @@ Item {
             K.Kit.reducedMotion = true;
             const data = Store.emptyMailbox();
             data.accounts = [{id: "gmail", name: "Gmail", email: "user@gmail.test", categoryProvider: "gmail"}, {id: "plain", name: "Plain", email: "user@plain.test"}];
+            data.ui.account = "gmail";
             session.data = data;
             client.enabled = false; client.calls = [];
             wait(0);
@@ -54,6 +55,28 @@ Item {
             session.act("search", {text: "term"});
             verify(!bar.visible);
         }
+        function test_fastmailInboxIsNeverFilteredByGmail() {
+            const gmail = Object.assign({}, session.accounts[0], {provider: "managed-imap"});
+            const fastmail = {id: "fastmail", name: "Fastmail", provider: "managed-jmap"};
+            const data = Object.assign({}, session.data, {accounts: [gmail, fastmail],
+                ui: Object.assign({}, session.ui, {account: "All accounts", gmailCategory: "CATEGORY_PROMOTIONS"})});
+            const plain = Store.mailboxRows(data.accounts, [{id: "fastmail-message", account_id: "fastmail",
+                mailbox: "Inbox", from: {email: "sender@example.test"}, subject: "Fastmail message",
+                date: "2026-01-01T00:00:00Z"}])[0];
+            session.data = Store.replaceBackendView(data, [plain],
+                Store.backendViewKey("Inbox", "All accounts", "All mail", "Newest first"));
+            const bar = control("gmailCategoryBar");
+            verify(!bar.visible);
+            compare(session.folderQuery.gmailCategory, "");
+            compare(session.rows.map(row => row.id), [plain.id]);
+
+            session.data = Object.assign({}, session.data, {accounts: [
+                Object.assign({}, gmail, {provider: "offline-imap"}), fastmail]});
+            verify(!bar.visible);
+            compare(session.folderQuery.gmailCategory, "");
+            compare(session.rows.map(row => row.id), [plain.id]);
+        }
+
         function test_keyboardChoosesFourCategories() {
             const tabs = control("gmailCategoryTabs");
             compare(tabs.labels.join(","), "Primary,Promotions,Social,Updates");

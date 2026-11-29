@@ -1,3 +1,4 @@
+// Seed data for store tests and the real-daemon integration tests run with --seed.
 package backend
 
 import (

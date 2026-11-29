@@ -83,5 +83,5 @@ func (g gmailClient) move(ctx context.Context, message *Message, destination str
 }
 
 func remoteMail(remoteID string) bool {
-	return strings.HasPrefix(remoteID, "imap:") || strings.HasPrefix(remoteID, gmailRemotePrefix)
+	return ownsInternetMessage(remoteID) || strings.HasPrefix(remoteID, jmapRemotePrefix)
 }

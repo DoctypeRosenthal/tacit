@@ -202,7 +202,6 @@ int main(int argc, char *argv[])
             QMetaObject::invokeMethod(scene.get(), "simulate", Q_ARG(QVariant, QVariant(action)));
         });
     };
-    preview->addAction(QObject::tr("Receive demo mail"), &mailbox, &PreviewMailbox::receiveDemoMail);
     simulate(QObject::tr("Settings"), "settings");
 
     auto *palettes = preview->addMenu(QObject::tr("Palette"));

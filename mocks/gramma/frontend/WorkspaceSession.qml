@@ -270,7 +270,8 @@ QtObject {
             const status = ok ? {
                 failed: false, lastSynced: result.last_synced || Date.now(), folders: result.synced_folders || {},
                 sentCopyPending: !!result.sent_copy_pending
-            } : Object.assign({}, previous, {failed: true, googleSignInAgain: !!result.google_sign_in_again});
+            } : Object.assign({}, previous, {failed: true, googleSignInAgain: !!result.google_sign_in_again,
+                fastmailSignInAgain: !!result.fastmail_sign_in_again});
             state.syncStatusByAccount = Object.assign({}, state.syncStatusByAccount, {[account]: status});
         }
         function onMessageImagesAllowed(messageId, ok) {
@@ -322,20 +323,29 @@ QtObject {
                         folders: snapshot.synced_folders || {}, sentCopyPending: !!snapshot.sent_copy_pending};
             }
             state.syncStatusByAccount = statuses;
+            const hidden = new Set(mapped.filter(account => !Store.isConnectedAccount(account)).map(account => account.id));
+            const visible = row => !hidden.has(row.backendAccount);
             const labelRow = row => row.backendAccount
                 ? Object.assign({}, row, {account: Store.accountLabel(mapped, row.backendAccount)}) : row;
-            state.data = Object.assign({}, Store.upsertMessages(state.data, Object.values(state.data.records).map(labelRow)), {
+            const records = Object.values(state.data.records);
+            const hiddenIds = records.filter(row => !visible(row)).map(row => row.id);
+            const updated = hiddenIds.length ? Store.removeMessages(state.data, hiddenIds, true) : state.data;
+            state.data = Object.assign({}, Store.upsertMessages(updated, records.filter(visible).map(labelRow)), {
                 accounts: mapped,
-                drafts: state.data.drafts.map(labelRow)
+                drafts: state.data.drafts.filter(visible).map(labelRow)
             });
-            // Without a stored account, grammad has no mailbox to show.
-            if (!mapped.length && state.ui.view !== "setup")
-                state.act("setup");
+            if (hidden.has(state.ui.account) || hiddenIds.includes(state.ui.selected)
+                    || (state.ui.draftId && !visible(Store.draft(updated) || {}))) {
+                reader.invalidate();
+                state.act("folder", {folder: "Inbox", account: "All accounts"});
+            }
             if (state.waitingForRemovalAccounts && !mapped.some(account => account.id === state.removingLocalMailAccount)) {
                 state.waitingForRemovalAccounts = false;
                 state.removingLocalMailAccount = "";
             }
-            const remoteAccounts = mapped.filter(account => ["imap-smtp", "managed-imap"].includes(account.provider));
+            if (state.signedInAccountCount === 0 && state.ui.view !== "setup" && !state.waitingForRemovalAccounts)
+                state.act("setup");
+            const remoteAccounts = mapped.filter(account => ["imap-smtp", "managed-imap", "managed-jmap"].includes(account.provider));
             if (state.firstImportAccount && !remoteAccounts.some(account => account.id === state.firstImportAccount))
                 state.finishFirstImport();
             const older = {};
@@ -371,11 +381,14 @@ QtObject {
             }
             if (!ok)
                 return;
-            if (removed) {
+            if (removed)
                 reader.invalidate();
+            const remainingOutbox = Object.assign({}, state.outbox);
+            for (const key of Object.keys(remainingOutbox)) {
+                if (remainingOutbox[key].message?.account_id === id)
+                    delete remainingOutbox[key];
             }
-            state.outbox = Object.fromEntries(Object.entries(state.outbox).filter(
-                entry => entry[1].message?.account_id !== id));
+            state.outbox = remainingOutbox;
             if (removed && state.ui.account === id)
                 state.act("folder", {folder: "Inbox", account: "All accounts"});
         }
@@ -641,19 +654,30 @@ QtObject {
             state.applySearchResults(messages, true);
         }
     }
-    readonly property bool hasGmailCategories: data.accounts.some(account =>
-        (ui.account === "All accounts" || account.id === ui.account) && account.categoryProvider === "gmail")
+    readonly property var categoriesByProvider: ({
+        gmail: [
+            {id: "CATEGORY_PERSONAL", label: qsTr("Primary")},
+            {id: "CATEGORY_PROMOTIONS", label: qsTr("Promotions")},
+            {id: "CATEGORY_SOCIAL", label: qsTr("Social")},
+            {id: "CATEGORY_UPDATES", label: qsTr("Updates")}
+        ]
+    })
+    readonly property var inboxCategories: categoriesFor(data)
+    function categoriesFor(snapshot) {
+        return snapshot.ui.folder === "Inbox"
+            ? categoriesByProvider[Store.inboxCategoryProvider(snapshot)] ?? [] : [];
+    }
     function categoryFor(snapshot) {
-        return snapshot.ui.folder === "Inbox" && snapshot.accounts.some(account =>
-            (snapshot.ui.account === "All accounts" || account.id === snapshot.ui.account) && account.categoryProvider === "gmail")
-            ? snapshot.ui.gmailCategory || "CATEGORY_PERSONAL" : "";
+        const categories = categoriesFor(snapshot);
+        const selected = snapshot.ui.gmailCategory;
+        return categories.some(category => category.id === selected) ? selected : categories[0]?.id ?? "";
     }
     function projectedRows(snapshot) {
         const category = categoryFor(snapshot);
         const key = Store.backendViewKey(snapshot.ui.folder, snapshot.ui.account, snapshot.ui.filter, snapshot.ui.sort, category);
         // A selected search result is not a complete mailbox or thread representative.
         if (!snapshot.ui.searching && Store.current(snapshot)?.backendAccount && snapshot.ui.folder === "Inbox"
-                && snapshot.accounts.some(account => account.categoryProvider === "gmail")
+                && category
                 && !snapshot.backendViews?.[key]) return [];
         return queryRows(category === (snapshot.ui.gmailCategory || "") ? snapshot
             : Object.assign({}, snapshot, {ui: Object.assign({}, snapshot.ui, {gmailCategory: category})}));
@@ -722,8 +746,8 @@ QtObject {
         htmlBackground: reader.htmlBackground
     })
     readonly property var accounts: data.accounts
-    readonly property int signedInAccountCount: accounts.filter(account =>
-        !["offline-imap", "stopping-imap", "removing-imap"].includes(account.provider)).length
+    readonly property var connectedAccounts: accounts.filter(Store.isConnectedAccount)
+    readonly property int signedInAccountCount: connectedAccounts.length
     readonly property bool canSend: !draftSync.sendingId && Store.canSend(draft)
     readonly property bool hasPending: mailboxClient
         ? !!draftSync.sendingId || Object.keys(outbox).length > 0 : data.jobs.length > 0

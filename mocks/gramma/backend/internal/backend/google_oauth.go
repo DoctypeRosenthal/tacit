@@ -35,12 +35,18 @@ type GoogleOAuth struct {
 	ClientID     string
 	ClientSecret string
 	tokenURL     string
+	authorizeURL string
+	issuer       string
+	scope        string
+	resource     string
+	register     func(context.Context, string) (string, error)
 }
 
 type GoogleTokens struct {
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
 	ExpiresIn    int    `json:"expires_in"`
+	clientID     string
 }
 
 func randomOAuthValue() (string, error) {
@@ -53,7 +59,7 @@ func randomOAuthValue() (string, error) {
 
 // Authorize passes only the browser URL to open. The callback and tokens stay in grammad.
 func (g GoogleOAuth) Authorize(ctx context.Context, open func(string) error) (GoogleTokens, error) {
-	if g.ClientID == "" {
+	if g.ClientID == "" && g.register == nil {
 		return GoogleTokens{}, ErrGoogleOAuthFailed
 	}
 	ctx, cancel := context.WithTimeout(ctx, googleSignInTimeout)
@@ -70,7 +76,14 @@ func (g GoogleOAuth) Authorize(ctx context.Context, open func(string) error) (Go
 	if err != nil {
 		return GoogleTokens{}, err
 	}
+	defer listener.Close()
 	redirect := "http://" + listener.Addr().String() + "/"
+	if g.register != nil {
+		g.ClientID, err = g.register(ctx, redirect)
+		if err != nil {
+			return GoogleTokens{}, err
+		}
+	}
 	type callback struct {
 		code string
 		err  error
@@ -95,7 +108,7 @@ func (g GoogleOAuth) Authorize(ctx context.Context, open func(string) error) (Go
 			switch {
 			case q.Get("error") == "access_denied":
 				reply.err = ErrGoogleOAuthDenied
-			case q.Get("error") != "" || reply.code == "":
+			case q.Get("error") != "" || reply.code == "" || (g.issuer != "" && q.Get("iss") != g.issuer):
 				reply.err = ErrGoogleOAuthFailed
 			}
 			accepted.Do(func() {
@@ -122,7 +135,15 @@ func (g GoogleOAuth) Authorize(ctx context.Context, open func(string) error) (Go
 		"state": {state}, "code_challenge_method": {"S256"},
 		"code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])},
 	}
-	if err := open(googleAuthorizeURL + "?" + query.Encode()); err != nil {
+	endpoint := googleAuthorizeURL
+	if g.authorizeURL != "" {
+		endpoint = g.authorizeURL
+		query.Set("scope", g.scope)
+		query.Del("access_type")
+		query.Set("prompt", "consent")
+		query.Set("resource", g.resource)
+	}
+	if err := open(endpoint + "?" + query.Encode()); err != nil {
 		return GoogleTokens{}, err
 	}
 	select {
@@ -142,6 +163,7 @@ func (g GoogleOAuth) Authorize(ctx context.Context, open func(string) error) (Go
 		if err == nil && tokens.RefreshToken == "" {
 			return GoogleTokens{}, ErrGoogleOAuthFailed
 		}
+		tokens.clientID = g.ClientID
 		return tokens, err
 	}
 }
@@ -165,6 +187,9 @@ func (g GoogleOAuth) exchange(ctx context.Context, form url.Values) (GoogleToken
 		endpoint = googleTokenURL
 	}
 	form.Set("client_id", g.ClientID)
+	if g.resource != "" {
+		form.Set("resource", g.resource)
+	}
 	if g.ClientSecret != "" {
 		form.Set("client_secret", g.ClientSecret)
 	}

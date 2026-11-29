@@ -14,7 +14,12 @@ Item {
     property string disconnectAccountId: ""
     property string folderSettingsId: ""
     property string reconnectAccountId: ""
-    readonly property var reconnectAccount: controller.accounts.find(account => account.id === reconnectAccountId) ?? null
+    readonly property var passwordReconnectAccounts: controller.accounts.filter(account => {
+        const sync = controller.syncStatusByAccount?.[account.id];
+        return account.provider === "managed-imap" && account.categoryProvider !== "gmail"
+            && !!sync?.failed && !sync.googleSignInAgain;
+    })
+    readonly property var reconnectAccount: passwordReconnectAccounts.find(account => account.id === reconnectAccountId) ?? null
     readonly property var disconnectAccount: controller.accounts.find(a => a.id === disconnectAccountId) ?? null
     component Rule:Rectangle {height:1;color:Qt.alpha(settings.t.inkMain,settings.t.wash.hover+0.02)}
     component Heading:Item {
@@ -56,7 +61,10 @@ Item {
             id:settingsContent
             x:(parent.width-width)/2;y:settings.t.space.page
             width:Math.max(0,Math.min(parent.width-settings.pageInset*2,settings.twoColumns?settings.t.width.rail*4+settings.t.space.page:settings.t.width.rail*2));spacing:settings.t.space.l
-            GrammaAction {text:"Back to Mail";onActivated:settings.controller.act("back")}
+            GrammaAction {
+                text: settings.controller.signedInAccountCount ? qsTr("Back to Mail") : qsTr("Back to provider selection")
+                onActivated: settings.controller.act(settings.controller.signedInAccountCount ? "back" : "setup")
+            }
             Rule {Layout.fillWidth:true}
             Headline {text:qsTr("Settings")}
             GridLayout {
@@ -71,11 +79,12 @@ Item {
                     delegate: Setting {
                         required property var modelData
                         readonly property string provider: modelData.provider
-                        readonly property bool canDisconnect: ["managed-imap", "offline-imap", "stopping-imap", "removing-imap"].includes(provider)
+                        readonly property bool canDisconnect: ["managed-imap", "managed-jmap", "offline-imap", "stopping-imap", "removing-imap"].includes(provider)
                         label: modelData.name === modelData.email ? modelData.email : modelData.name + ", " + modelData.email
-                        value: provider === "offline-imap" ? qsTr("On this computer") :
+                        value: provider === "offline-imap" ? qsTr("Disconnected · local copy kept") :
                             provider === "stopping-imap" || provider === "removing-imap" ? qsTr("Cleanup incomplete") :
-                            settings.controller.syncStatusByAccount?.[modelData.id]?.googleSignInAgain
+                            (settings.controller.syncStatusByAccount?.[modelData.id]?.googleSignInAgain
+                                || settings.controller.syncStatusByAccount?.[modelData.id]?.fastmailSignInAgain)
                             ? qsTr("Sign in again") : qsTr("Signed in")
                         quiet: true
                         note: canDisconnect ? (provider === "offline-imap" || provider === "removing-imap"
@@ -84,9 +93,17 @@ Item {
                     }
                 }
                 GrammaAction {
+                    objectName: "googleSignInAgain"
                     visible: settings.controller.accounts.some(account =>
-                        settings.controller.syncStatusByAccount?.[account.id]?.googleSignInAgain)
+                        account.provider === "managed-imap"
+                        && settings.controller.syncStatusByAccount?.[account.id]?.googleSignInAgain)
                     text: qsTr("Sign in to Google again")
+                    onActivated: settings.controller.act("setup")
+                }
+                GrammaAction {
+                    visible: settings.controller.accounts.some(account =>
+                        settings.controller.syncStatusByAccount?.[account.id]?.fastmailSignInAgain)
+                    text: qsTr("Sign in to Fastmail again")
                     onActivated: settings.controller.act("setup")
                 }
                 Loader {
@@ -126,9 +143,10 @@ Item {
                 }
                 Item {width:1;height:settings.t.space.m}
                 Repeater {
-                    model: settings.controller.accounts.filter(account => account.provider === "managed-imap")
+                    model: settings.passwordReconnectAccounts
                     delegate: GrammaAction {
                         required property var modelData
+                        objectName: "passwordReconnect-" + modelData.id
                         text: qsTr("Reconnect %1").arg(modelData.email)
                         onActivated: settings.reconnectAccountId = modelData.id
                     }

@@ -1,4 +1,4 @@
-// grammad runs a local-only mock mail service. It never contacts a mail provider.
+// grammad serves the local mail cache and synchronizes connected accounts.
 // grammad serves the local mail cache and optionally connects to an IMAP/SMTP account.
 package main
 
@@ -13,9 +13,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"syscall"
+	"time"
+
 	"gramma.local/backend/internal/api"
 	"gramma.local/backend/internal/backend"
-	"time"
 )
 
 func defaults() (string, string, error) {
@@ -47,7 +48,7 @@ func run() error {
 	}
 	flag.StringVar(&data, "data-dir", data, "private directory for the SQLite cache")
 	flag.StringVar(&socket, "socket", socket, "absolute Unix socket path (private parent directory required)")
-	seed := flag.Bool("seed", false, "seed realistic mock mail once")
+	seed := flag.Bool("seed", false, "load mail fixtures for integration testing")
 	localModel := flag.String("local-agent-model", os.Getenv("GRAMMA_LOCAL_MODEL"), "path to a local GGUF model for draft suggestions")
 	interval := flag.Duration("worker-interval", 250*time.Millisecond, "outbox polling interval; 0 disables automatic delivery")
 	flag.Parse()
@@ -76,7 +77,7 @@ func run() error {
 	}
 	provider := &backend.MockProvider{Store: store}
 	managed := backend.NewManagedAccounts(store, backend.SystemCredentials{})
-	transports := backend.AccountProviders{"mock": provider, backend.ManagedIMAP: managed}
+	transports := backend.AccountProviders{"mock": provider, backend.ManagedIMAP: managed, backend.ManagedJMAP: managed}
 	email := os.Getenv("GRAMMA_EMAIL")
 	imapAddress := os.Getenv("GRAMMA_IMAP")
 	smtpAddress := os.Getenv("GRAMMA_SMTP")

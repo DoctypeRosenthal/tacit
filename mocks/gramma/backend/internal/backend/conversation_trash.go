@@ -7,6 +7,8 @@ import (
 )
 
 func (s *Store) TrashConversation(ctx context.Context, account, conversation string) (string, error) {
+	s.jmapSyncMu.Lock()
+	defer s.jmapSyncMu.Unlock()
 	if account == "" || conversation == "" {
 		return "", ErrInvalid
 	}
@@ -65,6 +67,8 @@ func (s *Store) TrashConversation(ctx context.Context, account, conversation str
 }
 
 func (s *Store) UndoConversationTrash(ctx context.Context, token string) error {
+	s.jmapSyncMu.Lock()
+	defer s.jmapSyncMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -110,6 +114,8 @@ func (s *Store) UndoConversationTrash(ctx context.Context, token string) error {
 }
 
 func (s *Store) DeleteTrashedMessage(ctx context.Context, id string) error {
+	s.jmapSyncMu.Lock()
+	defer s.jmapSyncMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -158,6 +164,8 @@ func deleteMessage(ctx context.Context, tx *sql.Tx, id string) error {
 }
 
 func (s *Store) DeleteFolderThread(ctx context.Context, anchor string, ids []string, folder string) error {
+	s.jmapSyncMu.Lock()
+	defer s.jmapSyncMu.Unlock()
 	if folder != "Trash" && folder != "Spam" {
 		return ErrConflict
 	}
@@ -201,6 +209,8 @@ func (s *Store) DeleteFolderThread(ctx context.Context, anchor string, ids []str
 }
 
 func (s *Store) RestoreTrashedThread(ctx context.Context, anchor string) error {
+	s.jmapSyncMu.Lock()
+	defer s.jmapSyncMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

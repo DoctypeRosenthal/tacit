@@ -63,7 +63,7 @@ ColumnLayout {
         wrapMode: Text.Wrap
         text: prompt.account.provider === "offline-imap" || prompt.account.provider === "removing-imap"
             ? qsTr("This removes the local copy. Mail at your provider will stay as it is.")
-            : qsTr("Mail will stop syncing. Do you want to keep downloaded messages on this computer? Mail at your provider will stay as it is.")
+            : qsTr("Mail will stop syncing. If you keep the local copy, it will be available when you reconnect this account. Mail at your provider will stay as it is.")
     }
     K.TacitText {
         Layout.fillWidth: true
@@ -101,7 +101,7 @@ ColumnLayout {
     Button {
         visible: !prompt.failure && prompt.account.provider !== "offline-imap" && prompt.account.provider !== "removing-imap"
         objectName: "keepLocalMail"
-        text: qsTr("Keep mail on this computer")
+        text: qsTr("Keep local mail for reconnecting")
         enabled: !!prompt.summary && !prompt.busy
         onClicked: prompt.submit(false)
     }
