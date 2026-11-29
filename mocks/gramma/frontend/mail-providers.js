@@ -14,7 +14,7 @@ const providers = {
 };
 
 function accountChoices() {
-    return ["Google", "Another provider", ...Object.keys(providers).filter(name => name !== "Gmail")];
+    return ["Google", ...Object.keys(providers).filter(name => name !== "Gmail"), "Another provider"];
 }
 
 function settings(name, address) {

@@ -56,7 +56,10 @@ Item {
             id:settingsContent
             x:(parent.width-width)/2;y:settings.t.space.page
             width:Math.max(0,Math.min(parent.width-settings.pageInset*2,settings.twoColumns?settings.t.width.rail*4+settings.t.space.page:settings.t.width.rail*2));spacing:settings.t.space.l
-            GrammaAction {text:"Back to Mail";onActivated:settings.controller.act("back")}
+            GrammaAction {
+                text: settings.controller.signedInAccountCount ? qsTr("Back to Mail") : qsTr("Back to provider selection")
+                onActivated: settings.controller.act(settings.controller.signedInAccountCount ? "back" : "setup")
+            }
             Rule {Layout.fillWidth:true}
             Headline {text:qsTr("Settings")}
             GridLayout {
@@ -73,7 +76,7 @@ Item {
                         readonly property string provider: modelData.provider
                         readonly property bool canDisconnect: ["managed-imap", "managed-jmap", "offline-imap", "stopping-imap", "removing-imap"].includes(provider)
                         label: modelData.name === modelData.email ? modelData.email : modelData.name + ", " + modelData.email
-                        value: provider === "offline-imap" ? qsTr("On this computer") :
+                        value: provider === "offline-imap" ? qsTr("Disconnected · local copy kept") :
                             provider === "stopping-imap" || provider === "removing-imap" ? qsTr("Cleanup incomplete") :
                             (settings.controller.syncStatusByAccount?.[modelData.id]?.googleSignInAgain
                                 || settings.controller.syncStatusByAccount?.[modelData.id]?.fastmailSignInAgain)

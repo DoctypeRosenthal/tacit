@@ -217,8 +217,9 @@ function mailboxDrafts(accounts, messages, sourceRows) {
 }
 function makeDraft(s,conversation,mode,agent,sourceId){
     var thread=find(s,conversation),m=replySource(s,thread,sourceId),account=thread?thread.account:(s.ui.account==="All accounts"?"Personal":s.ui.account);
-    const sender = s.accounts.find(item => (item.id || item.name) === (thread ? accountKey(thread) : s.ui.account))
-        || (!thread && s.ui.account === "All accounts" ? s.accounts.find(item => item.id === "personal") || s.accounts[0] : null);
+    const connected = s.accounts.filter(isConnectedAccount);
+    const sender = connected.find(item => (item.id || item.name) === (thread ? accountKey(thread) : s.ui.account))
+        || (!thread && s.ui.account === "All accounts" ? connected.find(item => item.id === "personal") || connected[0] : null);
     if (sender) account = sender.name;
     var signature=account==="Work"?s.settings.workSignature:s.settings.personalSignature;
     return {id:"draft-"+(++s.sequence),conversation:conversation,sourceId:sourceId||"",mode:mode,account:account,backendAccount:sender?.id || thread?.backendAccount,to:m&&mode!=="Forward"?(m.replyAddress ?? m.address):"",cc:m&&mode==="Reply all"?(m.cc||""):"",bcc:"",showCc:mode==="Reply all",showBcc:false,subject:m?(mode==="Forward"?"Fwd: ":"Re: ")+thread.subject:"",body:agent&&m?(m.id==="mara"?"Hi Mara,\n\nThanks, this reads well. Two notes on the header: the sender and the date could share one line, and the attachment should sit right under the text it belongs to.\n\nI will send the rest by Wednesday, a day before your Thursday deadline.\n\n"+signature:"Hi "+m.from.split(" ")[0]+",\n\nThank you for your message. I will get back to you shortly.\n\n"+signature):mode==="Forward"&&m?"\n\n---------- Forwarded message ----------\nFrom: "+m.from+" <"+m.address+">\nSubject: "+thread.subject+"\n\n"+m.body:"",files:mode==="Forward"&&m?copy(m.files||[]):[],agent:!!agent,edited:false};
@@ -458,4 +459,8 @@ function quotedBodyText(parts, fallback, expanded) {
 
 function visibleBodyParagraphs(text) {
     return text.trim() ? text.replace(/^(?:[ \t]*\r?\n)+|(?:\r?\n[ \t]*)+$/g, "").split(/\r?\n\r?\n/) : [];
+}
+
+function isConnectedAccount(account) {
+    return !["offline-imap", "stopping-imap", "removing-imap"].includes(account.provider);
 }

@@ -16,6 +16,9 @@ const (
 	removingIMAP = "removing-imap"
 )
 
+// Retained mail is visible again when the account is reconnected.
+const visibleMailAccount = "account_id NOT IN (SELECT id FROM accounts WHERE provider IN ('offline-imap','stopping-imap','removing-imap'))"
+
 type DisconnectSummary struct {
 	Drafts    int `json:"drafts"`
 	Waiting   int `json:"waiting"`

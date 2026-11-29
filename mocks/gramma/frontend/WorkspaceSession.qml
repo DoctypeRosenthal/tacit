@@ -323,19 +323,28 @@ QtObject {
                         folders: snapshot.synced_folders || {}, sentCopyPending: !!snapshot.sent_copy_pending};
             }
             state.syncStatusByAccount = statuses;
+            const hidden = new Set(mapped.filter(account => !Store.isConnectedAccount(account)).map(account => account.id));
+            const visible = row => !hidden.has(row.backendAccount);
             const labelRow = row => row.backendAccount
                 ? Object.assign({}, row, {account: Store.accountLabel(mapped, row.backendAccount)}) : row;
-            state.data = Object.assign({}, Store.upsertMessages(state.data, Object.values(state.data.records).map(labelRow)), {
+            const records = Object.values(state.data.records);
+            const hiddenIds = records.filter(row => !visible(row)).map(row => row.id);
+            const updated = hiddenIds.length ? Store.removeMessages(state.data, hiddenIds, true) : state.data;
+            state.data = Object.assign({}, Store.upsertMessages(updated, records.filter(visible).map(labelRow)), {
                 accounts: mapped,
-                drafts: state.data.drafts.map(labelRow)
+                drafts: state.data.drafts.filter(visible).map(labelRow)
             });
-            // Without a stored account, grammad has no mailbox to show.
-            if (!mapped.length && state.ui.view !== "setup")
-                state.act("setup");
+            if (hidden.has(state.ui.account) || hiddenIds.includes(state.ui.selected)
+                    || (state.ui.draftId && !visible(Store.draft(updated) || {}))) {
+                reader.invalidate();
+                state.act("folder", {folder: "Inbox", account: "All accounts"});
+            }
             if (state.waitingForRemovalAccounts && !mapped.some(account => account.id === state.removingLocalMailAccount)) {
                 state.waitingForRemovalAccounts = false;
                 state.removingLocalMailAccount = "";
             }
+            if (state.signedInAccountCount === 0 && state.ui.view !== "setup" && !state.waitingForRemovalAccounts)
+                state.act("setup");
             const remoteAccounts = mapped.filter(account => ["imap-smtp", "managed-imap", "managed-jmap"].includes(account.provider));
             if (state.firstImportAccount && !remoteAccounts.some(account => account.id === state.firstImportAccount))
                 state.finishFirstImport();
@@ -372,11 +381,14 @@ QtObject {
             }
             if (!ok)
                 return;
-            if (removed) {
+            if (removed)
                 reader.invalidate();
+            const remainingOutbox = Object.assign({}, state.outbox);
+            for (const key of Object.keys(remainingOutbox)) {
+                if (remainingOutbox[key].message?.account_id === id)
+                    delete remainingOutbox[key];
             }
-            state.outbox = Object.fromEntries(Object.entries(state.outbox).filter(
-                entry => entry[1].message?.account_id !== id));
+            state.outbox = remainingOutbox;
             if (removed && state.ui.account === id)
                 state.act("folder", {folder: "Inbox", account: "All accounts"});
         }
@@ -723,8 +735,8 @@ QtObject {
         htmlBackground: reader.htmlBackground
     })
     readonly property var accounts: data.accounts
-    readonly property int signedInAccountCount: accounts.filter(account =>
-        !["offline-imap", "stopping-imap", "removing-imap"].includes(account.provider)).length
+    readonly property var connectedAccounts: accounts.filter(Store.isConnectedAccount)
+    readonly property int signedInAccountCount: connectedAccounts.length
     readonly property bool canSend: !draftSync.sendingId && Store.canSend(draft)
     readonly property bool hasPending: mailboxClient
         ? !!draftSync.sendingId || Object.keys(outbox).length > 0 : data.jobs.length > 0

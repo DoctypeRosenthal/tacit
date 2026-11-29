@@ -151,6 +151,36 @@ Item {
             compare(session.ui.view, "setup");
         }
 
+        function test_disconnectKeepingMail_data() {
+            return [{tag: "last connected account", another: false},
+                {tag: "another connected account", another: true}];
+        }
+
+        function test_disconnectKeepingMail(row) {
+            const workspace = createTemporaryObject(workspaceComponent, fixture);
+            verify(workspace);
+            const google = findChild(workspace, "provider-Google");
+            verify(google);
+            const account = {id: "first", email: "first@example.test", provider: "managed-imap"};
+            const other = {id: "other", email: "other@example.test", provider: "managed-jmap"};
+            client.accountsLoaded(row.another ? [account, other] : [account], true);
+            session.act("settings");
+            client.internetAccountDisconnected(account.id, false, true);
+            compare(google.visible, false);
+
+            const retained = Object.assign({}, account, {provider: "offline-imap"});
+            client.accountsLoaded(row.another ? [retained, other] : [retained], true);
+            compare(google.visible, !row.another);
+            compare(session.ui.view, row.another ? "settings" : "setup");
+            compare(session.accounts[0].id, account.id);
+            compare(session.accounts[0].provider, "offline-imap");
+            if (row.another) {
+                session.act("back");
+                session.act("new");
+                compare(session.draft.backendAccount, other.id);
+            }
+        }
+
         function test_confirmedEmptyOpensSetupWithoutMailbox() {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
@@ -178,15 +208,31 @@ Item {
             compare(inbox.visible, false);
         }
 
-        function test_retainedAccountOpensMailbox() {
+        function test_retainedAccountOpensProviderSelection() {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
             const inbox = findChild(workspace, "inboxPane");
-            verify(inbox);
-            compare(inbox.visible, false);
+            const google = findChild(workspace, "provider-Google");
+            verify(inbox && google);
+            verify(!inbox.visible && !google.visible);
             client.accountsLoaded([{id: "offline", email: "offline@example.test", provider: "offline-imap"}], true);
-            compare(inbox.visible, true);
+            verify(!inbox.visible);
+            verify(google.visible);
+            compare(session.connectedAccounts.length, 0);
         }
+
+        function test_googleSignInRequiredKeepsAccountVisible() {
+            const workspace = createTemporaryObject(workspaceComponent, fixture);
+            verify(workspace);
+            const account = {id: "google", email: "google@example.test", provider: "managed-imap"};
+            client.accountsLoaded([account], true);
+            client.accountSyncStatus(account.id, {google_sign_in_again: true}, false);
+            verify(findChild(workspace, "inboxPane").visible);
+            verify(!findChild(workspace, "provider-Google").visible);
+            verify(session.syncStatusByAccount[account.id].googleSignInAgain);
+            compare(session.connectedAccounts.length, 1);
+        }
+
         function test_unfinishedImportKeepsMailboxHiddenAfterRestart() {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);

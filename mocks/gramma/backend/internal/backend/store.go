@@ -425,7 +425,7 @@ func (s *Store) MailboxCounts(ctx context.Context) ([]MailboxCount, error) {
 				mailbox='Inbox' AND EXISTS (
 					SELECT 1 FROM json_each(payload, '$.gmail_labels') WHERE value='SENT'
 				) AS sent_from_inbox
-			FROM messages WHERE mailbox != 'Drafts' AND mailbox != 'Outbox'
+			FROM messages WHERE mailbox != 'Drafts' AND mailbox != 'Outbox' AND `+visibleMailAccount+`
 		), folders AS (
 			SELECT account_id, CASE WHEN sent_from_inbox THEN 'Sent' ELSE mailbox END AS folder, unread FROM cached
 			UNION ALL
@@ -456,7 +456,7 @@ func (s *Store) List(ctx context.Context, q Query) (Page, error) {
 	if p.Limit < 1 || p.Limit > 100 || p.Offset < 0 {
 		return p, ErrInvalid
 	}
-	where := " WHERE 1=1"
+	where := " WHERE " + visibleMailAccount
 	args := []any{}
 	if q.AccountID != "" {
 		where += " AND account_id=?"
@@ -504,7 +504,7 @@ func (s *Store) Conversation(ctx context.Context, account, conversation string) 
 	if account == "" {
 		return nil, ErrInvalid
 	}
-	rows, e := s.db.QueryContext(ctx, `SELECT payload FROM messages WHERE account_id=? AND conversation_id=? ORDER BY date,id`, account, conversation)
+	rows, e := s.db.QueryContext(ctx, `SELECT payload FROM messages WHERE account_id=? AND conversation_id=? AND `+visibleMailAccount+` ORDER BY date,id`, account, conversation)
 	if e != nil {
 		return nil, e
 	}

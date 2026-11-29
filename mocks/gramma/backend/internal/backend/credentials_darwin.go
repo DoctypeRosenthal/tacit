@@ -5,31 +5,61 @@ package backend
 #include <Security/Security.h>
 #include <stdlib.h>
 
-static const char service[] = "org.tacit.grammad";
-
-static OSStatus readCredential(const char *id, UInt32 len, UInt32 *size, void **value) {
-	return SecKeychainFindGenericPassword(NULL, sizeof(service)-1, service, len, id, size, value, NULL);
+// SecItem defaults to the file-based keychain on macOS, where existing
+// grammad credentials were written.
+static CFMutableDictionaryRef credentialQuery(const char *id, CFIndex len) {
+	CFStringRef account = CFStringCreateWithBytes(NULL, (const UInt8 *)id, len, kCFStringEncodingUTF8, false);
+	if (!account) return NULL;
+	CFMutableDictionaryRef query = CFDictionaryCreateMutable(NULL, 0,
+		&kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+	if (query) {
+		CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
+		CFDictionarySetValue(query, kSecAttrService, CFSTR("org.tacit.grammad"));
+		CFDictionarySetValue(query, kSecAttrAccount, account);
+	}
+	CFRelease(account);
+	return query;
 }
 
-static OSStatus addCredential(const char *id, UInt32 len, const void *value, UInt32 size) {
-	OSStatus result = SecKeychainAddGenericPassword(NULL, sizeof(service)-1, service, len, id, size, value, NULL);
-	if (result != errSecDuplicateItem) return result;
-	SecKeychainItemRef item = NULL;
-	result = SecKeychainFindGenericPassword(NULL, sizeof(service)-1, service, len, id, NULL, NULL, &item);
-	if (result != errSecSuccess) return result;
-	result = SecKeychainItemModifyAttributesAndData(item, NULL, size, value);
-	CFRelease(item);
+static OSStatus readCredential(const char *id, CFIndex len, CFTypeRef *value) {
+	CFMutableDictionaryRef query = credentialQuery(id, len);
+	if (!query) return errSecParam;
+	CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue);
+	OSStatus result = SecItemCopyMatching(query, value);
+	CFRelease(query);
 	return result;
 }
 
-static OSStatus deleteCredential(const char *id, UInt32 len) {
-	SecKeychainItemRef item = NULL;
-	OSStatus result = SecKeychainFindGenericPassword(NULL, sizeof(service)-1, service, len, id, NULL, NULL, &item);
-	if (result == errSecItemNotFound) return errSecSuccess;
-	if (result != errSecSuccess) return result;
-	result = SecKeychainItemDelete(item);
-	CFRelease(item);
+static OSStatus addCredential(const char *id, CFIndex len, const UInt8 *value, CFIndex size) {
+	CFMutableDictionaryRef query = credentialQuery(id, len);
+	if (!query) return errSecParam;
+	CFDataRef data = CFDataCreate(NULL, value, size);
+	if (!data) {
+		CFRelease(query);
+		return errSecAllocate;
+	}
+	CFDictionarySetValue(query, kSecValueData, data);
+	OSStatus result = SecItemAdd(query, NULL);
+	if (result == errSecDuplicateItem) {
+		CFDictionaryRemoveValue(query, kSecValueData);
+		const void *keys[] = { kSecValueData };
+		const void *values[] = { data };
+		CFDictionaryRef changes = CFDictionaryCreate(NULL, keys, values, 1,
+			&kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+		result = changes ? SecItemUpdate(query, changes) : errSecAllocate;
+		if (changes) CFRelease(changes);
+	}
+	CFRelease(data);
+	CFRelease(query);
 	return result;
+}
+
+static OSStatus deleteCredential(const char *id, CFIndex len) {
+	CFMutableDictionaryRef query = credentialQuery(id, len);
+	if (!query) return errSecParam;
+	OSStatus result = SecItemDelete(query);
+	CFRelease(query);
+	return result == errSecItemNotFound ? errSecSuccess : result;
 }
 */
 import "C"
@@ -47,13 +77,20 @@ func (SystemCredentials) Get(ctx context.Context, id string) ([]byte, error) {
 	}
 	key := C.CString(id)
 	defer C.free(unsafe.Pointer(key))
-	var size C.UInt32
-	var value unsafe.Pointer
-	if C.readCredential(key, C.UInt32(len(id)), &size, &value) != C.errSecSuccess {
+	var value C.CFTypeRef
+	if C.readCredential(key, C.CFIndex(len(id)), &value) != C.errSecSuccess {
 		return nil, ErrCredentialStore
 	}
-	defer C.SecKeychainItemFreeContent(nil, value)
-	return C.GoBytes(value, C.int(size)), nil
+	defer C.CFRelease(value)
+	if C.CFGetTypeID(value) != C.CFDataGetTypeID() {
+		return nil, ErrCredentialStore
+	}
+	data := C.CFDataRef(value)
+	size := C.CFDataGetLength(data)
+	if size > 1<<31-1 {
+		return nil, ErrCredentialStore
+	}
+	return C.GoBytes(unsafe.Pointer(C.CFDataGetBytePtr(data)), C.int(size)), nil
 }
 
 func (SystemCredentials) Put(ctx context.Context, id string, value []byte) error {
@@ -62,7 +99,7 @@ func (SystemCredentials) Put(ctx context.Context, id string, value []byte) error
 	}
 	key := C.CString(id)
 	defer C.free(unsafe.Pointer(key))
-	if len(value) == 0 || C.addCredential(key, C.UInt32(len(id)), unsafe.Pointer(&value[0]), C.UInt32(len(value))) != C.errSecSuccess {
+	if len(value) == 0 || C.addCredential(key, C.CFIndex(len(id)), (*C.UInt8)(&value[0]), C.CFIndex(len(value))) != C.errSecSuccess {
 		return ErrCredentialStore
 	}
 	return nil
@@ -74,7 +111,7 @@ func (SystemCredentials) Delete(ctx context.Context, id string) error {
 	}
 	key := C.CString(id)
 	defer C.free(unsafe.Pointer(key))
-	if C.deleteCredential(key, C.UInt32(len(id))) != C.errSecSuccess {
+	if C.deleteCredential(key, C.CFIndex(len(id))) != C.errSecSuccess {
 		return ErrCredentialStore
 	}
 	return nil

@@ -151,7 +151,7 @@ Item {
             }
 
             Repeater {
-                model: rail.controller.accounts
+                model: rail.controller.connectedAccounts ?? rail.controller.accounts
                 delegate: Column {
                     id: accountSection
                     required property var modelData

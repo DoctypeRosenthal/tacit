@@ -26,7 +26,10 @@ FocusScope {
         && ["settings", "setup"].includes(controller.ui.view)
     readonly property bool removingLocalMail: !!controller.removingLocalMailAccount
     readonly property bool waitingForStartupAccounts: !!controller.mailboxClient && !controller.hasLoadedAccounts
-    readonly property bool fullPage: waitingForStartupAccounts || firstImport || removingLocalMail || ["setup", "settings"].includes(controller.ui.view)
+    readonly property bool selectingProvider: controller.ui.view === "setup"
+        || (!!controller.mailboxClient && controller.signedInAccountCount === 0 && controller.ui.view !== "settings")
+    readonly property bool fullPage: waitingForStartupAccounts || firstImport || removingLocalMail
+        || selectingProvider || controller.ui.view === "settings"
     property bool compactReading: true
     property string selection: controller.ui.selected
     property string activeView: controller.ui.view
@@ -168,7 +171,7 @@ FocusScope {
     }
     Shortcut {
         sequences: [StandardKey.New]
-        enabled: workspace.controller.ui.folder !== "Trash"
+        enabled: workspace.controller.signedInAccountCount > 0 && workspace.controller.ui.folder !== "Trash"
         onActivated: workspace.controller.act("new")
     }
     Shortcut {
@@ -925,7 +928,7 @@ FocusScope {
     }
     AccountSetup {
         anchors.fill: parent
-        visible: !workspace.waitingForStartupAccounts && workspace.controller.ui.view === "setup"
+        visible: !workspace.waitingForStartupAccounts && workspace.selectingProvider
             && (!workspace.firstImport || workspace.managingImport) && !workspace.removingLocalMail
         controller: workspace.controller
     }
@@ -1042,7 +1045,7 @@ FocusScope {
             {
                 rule: true
             }
-        ], workspace.controller.accounts.map(a => ({
+        ], workspace.controller.connectedAccounts.map(a => ({
                     label: a.name + " · " + a.email,
                     folder: "Inbox",
                     account: a.name

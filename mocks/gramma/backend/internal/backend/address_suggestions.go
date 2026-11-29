@@ -61,7 +61,7 @@ func (s *Store) SuggestAddresses(ctx context.Context, account, query string) ([]
 		WITH matches AS (
 			SELECT address_key AS key, email, name, MAX(date) AS date
 			FROM message_addresses
-			WHERE account_id=?1
+			WHERE account_id=?1 AND `+visibleMailAccount+`
 			  AND (instr(address_key,?2)>0 OR instr(lower(name),?2)>0)
 			  AND address_key NOT IN (SELECT lower(email) FROM accounts)
 			GROUP BY address_key,email,name
