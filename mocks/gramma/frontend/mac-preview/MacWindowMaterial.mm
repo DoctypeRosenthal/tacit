@@ -52,3 +52,9 @@ void setMacPointingCursor(bool pointing)
     NSCursor *cursor = pointing ? NSCursor.pointingHandCursor : NSCursor.arrowCursor;
     [cursor set];
 }
+
+
+void showMacCharacterPalette()
+{
+    [NSApp orderFrontCharacterPalette:nil];
+}

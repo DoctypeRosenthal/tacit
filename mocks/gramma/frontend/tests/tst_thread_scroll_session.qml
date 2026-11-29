@@ -40,7 +40,7 @@ Item {
             setupLongThread(row.html);
             const scroll = findChild(workspace,"readingScroll");
             const header = findChild(workspace,"messageHeader-mara");
-            if (row.html) tryVerify(()=>findChild(workspace,"mailHtmlBrowser")?.loaded === true);
+            if (row.html) tryVerify(()=>findChild(workspace,"liteHtmlDocument")?.layoutRevision > 0);
             tryVerify(()=>scroll.contentHeight>scroll.height*2);
             waitForRendering(scroll);
             tryVerify(()=>Math.abs(header.mapToItem(scroll,0,0).y-K.Kit.tokens.space.l)<1);
@@ -51,7 +51,7 @@ Item {
         function test_returnRestoresUserPosition(row) {
             setupLongThread(row.html);
             const scroll = findChild(workspace,"readingScroll");
-            if (row.html) tryVerify(()=>findChild(workspace,"mailHtmlBrowser")?.loaded === true);
+            if (row.html) tryVerify(()=>findChild(workspace,"liteHtmlDocument")?.layoutRevision > 0);
             tryVerify(()=>scroll.contentHeight>scroll.height*2);
             waitForRendering(scroll);
             scroll.movementStarted();
@@ -95,7 +95,7 @@ Item {
             setupLongThread(true);
             const scroll = findChild(workspace,"readingScroll");
             scroll.movementStarted();scroll.contentY=100;
-            tryVerify(()=>findChild(workspace,"mailHtmlBrowser")?.loaded === true);
+            tryVerify(()=>findChild(workspace,"liteHtmlDocument")?.layoutRevision > 0);
             compare(scroll.contentY,100);
         }
 

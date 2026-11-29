@@ -363,15 +363,15 @@ Item {
                 date: "2026-11-16T12:00:00Z"};
             session.data = Queries.fromMailbox(session.data, [cached]);
             client.threadLoaded(session.threadQuery.revision, [cached], true);
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
-            const browser = findChild(workspace, "mailHtmlBrowser");
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
+            const browser = findChild(workspace, "liteHtmlDocument");
             const scroll = findChild(workspace, "readingScroll");
             tryVerify(() => scroll.contentHeight > scroll.height + 300);
             scroll.movementStarted();
             scroll.contentY = 240;
             wait(0);
             const position = scroll.contentY;
-            const documentRevision = browser.documentRevision;
+            const documentRevision = browser.layoutRevision;
             const messages = session.threadQuery.messages;
 
             for (let pulse = 0; pulse < 3; ++pulse) {
@@ -381,21 +381,21 @@ Item {
                 client.threadLoaded(session.threadQuery.revision, [cached], true);
                 wait(0);
                 verify(session.threadQuery.messages === messages);
-                compare(findChild(workspace, "mailHtmlBrowser"), browser);
-                compare(browser.documentRevision, documentRevision);
+                compare(findChild(workspace, "liteHtmlDocument"), browser);
+                compare(browser.layoutRevision, documentRevision);
                 compare(scroll.contentY, position);
             }
             const changed = Object.assign({}, cached, {unread: true});
             session.threadQuery.refresh();
             client.threadLoaded(session.threadQuery.revision, [changed], true);
             verify(session.selected.unread === false);
-            compare(browser.documentRevision, documentRevision);
+            compare(browser.layoutRevision, documentRevision);
             compare(scroll.contentY, position);
 
             session.threadQuery.refresh();
             client.threadLoaded(session.threadQuery.revision, [], false);
             verify(session.selected !== null);
-            compare(browser.documentRevision, documentRevision);
+            compare(browser.layoutRevision, documentRevision);
             compare(scroll.contentY, position);
         }
 
@@ -441,7 +441,7 @@ Item {
             client.threadLoaded(session.threadQuery.revision, [older, cached], true);
             verify(!session.threadQuery.loading);
             compare(session.selected.history[0].id, "older");
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
         }
 
         function test_prefetchedThreadIsAvailableOnSelection_data() {

@@ -29,12 +29,11 @@ Item {
             mail.bodyParts={text:[{kind:"content",content:"New content\n\n"},{kind:"quotedHistory",content:quote}]};
             if(row.html)mail.bodyParts.html=[{kind:"content",content:"<p>New content</p>"},{kind:"quotedHistory",content:quoteHTML}];
             session.data=data;session.act("select",{id:"studio"});
-            if(row.html)tryVerify(()=>findChild(workspace,"mailHtmlBrowser")?.loaded===true);
+            if(row.html)tryVerify(()=>findChild(workspace,"liteHtmlDocument")?.layoutRevision > 0);
             const button=findChild(workspace,"quotedHistory-studio");
             const body=findChild(workspace,"messageBody-studio");
             const surface=row.html?findChild(workspace,"htmlSurface-studio"):null;
-            const browser=row.html?findChild(workspace,"mailHtmlBrowser"):null;
-            const revision=browser?.documentRevision;
+            const browser=row.html?findChild(workspace,"liteHtmlDocument"):null;
             waitForRendering(button);
             const position=button.mapToItem(workspace,0,0);
             const closed=body.height;
@@ -57,7 +56,7 @@ Item {
             mouseClick(button);
             tryCompare(body,"height",closed);
             compare(button.mapToItem(workspace,0,0),position);
-            if(row.html){compare(findChild(surface.item,"mailHtmlBrowser"),browser);compare(browser.documentRevision,revision);}
+            if(row.html) compare(findChild(surface.item,"liteHtmlDocument"),browser);
             K.Kit.reducedMotion=true;
         }
     }

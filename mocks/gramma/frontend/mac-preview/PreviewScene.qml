@@ -29,7 +29,6 @@ FocusScope {
     Mail.Workspace {
         id: workspace
         objectName: "mailScene"
-        prewarmHtml: true
         anchors.fill: parent
         mailboxClient: previewMailbox
     }

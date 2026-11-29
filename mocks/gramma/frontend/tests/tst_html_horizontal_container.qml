@@ -4,7 +4,7 @@ import ".." as Mail
 
 Item {
     width: 600; height: 500
-    Mail.HtmlView {
+    Mail.LiteHtmlView {
         id: html
         width: parent.width
         height: implicitHeight
@@ -16,19 +16,19 @@ Item {
         function test_browserUsesContentWidthAndQmlClipsIt() {
             tryVerify(() => html.ready);
             const viewport = findChild(html, "htmlHorizontalViewport");
-            const browser = findChild(html, "mailHtmlBrowser");
+            const browser = findChild(html, "liteHtmlDocument");
             tryVerify(() => viewport.contentWidth >= 1600);
             compare(viewport.width, 600);
             compare(browser.width, viewport.contentWidth);
             verify(viewport.clip);
-            const revision = browser.documentRevision;
+            const revision = browser.layoutRevision;
             html.scrollHorizontally(120);
             compare(viewport.contentX, 120);
             html.scrollHorizontally(100000);
             compare(viewport.contentX, viewport.contentWidth - viewport.width);
             html.scrollHorizontally(-100000);
             compare(viewport.contentX, 0);
-            compare(browser.documentRevision, revision);
+            compare(browser.layoutRevision, revision);
         }
     }
 }

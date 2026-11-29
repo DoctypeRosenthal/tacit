@@ -15,7 +15,7 @@ Item {
                 const slot = cache.acquire("mail-" + i, {html: "<p>Document " + i + "</p>"}, owner);
                 tryCompare(slot, "status", Loader.Ready);
                 tryCompare(slot.item, "ready", true);
-                retained.push({slot, item: slot.item, revision: findChild(slot.item, "mailHtmlBrowser").documentRevision});
+                retained.push({slot, item: slot.item, revision: findChild(slot.item, "liteHtmlDocument").layoutRevision});
                 cache.release(slot, owner);
             }
             compare(cache.count, 3);
@@ -26,7 +26,7 @@ Item {
                 compare(slot, retained[i].slot);
                 compare(slot.item, retained[i].item);
                 tryCompare(slot.item, "searchMatchCount", 1);
-                compare(findChild(slot.item, "mailHtmlBrowser").documentRevision, retained[i].revision);
+                compare(findChild(slot.item, "liteHtmlDocument").layoutRevision, retained[i].revision);
                 cache.release(slot, owner);
             }
             const fourth = cache.acquire("mail-3", {html: "<p>Fourth document</p>"}, owner);

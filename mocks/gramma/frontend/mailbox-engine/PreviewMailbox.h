@@ -209,16 +209,6 @@ public:
             });
     }
 
-    Q_INVOKABLE int inspectImages(const QString &messageId)
-    {
-        const int ticket = ++nextImageStateTicket;
-        requestJson("GET", "/v1/messages/" + encode(messageId) + "/image-state", {},
-            [this, messageId, ticket](const QJsonObject &result, bool ok) {
-                emit imageStateLoaded(messageId, ticket, result.toVariantMap(), ok);
-            });
-        return ticket;
-    }
-
     Q_INVOKABLE void allowMessageImages(const QString &messageId)
     {
         requestJson("POST", "/v1/messages/" + encode(messageId) + "/image-consent", {},
@@ -386,6 +376,14 @@ public:
         const auto workers = qMin<qsizetype>(4, pending->size());
         for (qsizetype worker = 0; worker < workers; ++worker)
             loadNextThreadImageMessage(pending, revision);
+    }
+
+    Q_INVOKABLE void suggestAddresses(const QString &account, const QString &query, int revision)
+    {
+        const auto route = "/v1/accounts/" + encode(account) + "/address-suggestions?q=" + encode(query);
+        requestDocument("GET", route, {}, [this, revision](const QJsonDocument &document, bool ok) {
+            emit addressSuggestionsLoaded(revision, ok ? document.array().toVariantList() : QVariantList{});
+        });
     }
 
     Q_INVOKABLE void search(const QString &query, int revision, const QString &filter = QStringLiteral("All mail"))
@@ -653,7 +651,6 @@ private:
         }));
     }
 
-    int nextImageStateTicket = 0;
     int latestSearchRevision = 0;
     int latestMailboxRevision = 0;
 
@@ -888,6 +885,7 @@ signals:
     void threadMessageLoaded(int revision, const QVariantMap &message);
     void demoMailReceived(bool ok);
     void searchFirstPage(int revision, const QVariantList &messages);
+    void addressSuggestionsLoaded(int revision, const QVariantList &addresses);
     void searched(int revision, const QVariantList &messages, bool ok);
     void failed();
     void outboxChanged(const QVariantMap &job);
@@ -895,7 +893,6 @@ signals:
     void messageImagesAllowed(const QString &messageId, bool ok);
     void imagePolicyLoaded(const QString &messageId, int revision, const QVariantMap &result, bool ok);
     void imagePoliciesChanged();
-    void imageStateLoaded(const QString &messageId, int ticket, const QVariantMap &result, bool ok);
     void mailboxInvalidated();
     void inboxSyncFinished(const QString &account, bool ok);
     void inboxImportProgress(const QString &account, int downloaded, int total);

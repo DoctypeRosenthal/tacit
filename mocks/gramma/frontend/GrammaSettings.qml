@@ -166,9 +166,9 @@ Item {
                 Heading {text:"Reading"}
                 Setting {
                     objectName: "textMailColourSetting"
-                    readonly property var inks: ["main", "sec", "meta", "faint"]
-                    label: qsTr("Text mail colour")
-                    options: ["inkMain", "inkSec", "inkMeta", "inkFaint"]
+                    readonly property var inks: ["main", "sec", "meta", "faint", "smart"]
+                    label: qsTr("Font colour")
+                    options: ["inkMain", "inkSec", "inkMeta", "inkFaint", qsTr("Smart")]
                     value: options[inks.indexOf(settings.controller.settings.bodyInk)]
                     onPicked: index => settings.controller.act("setting", {key: "bodyInk", value: inks[index]})
                 }

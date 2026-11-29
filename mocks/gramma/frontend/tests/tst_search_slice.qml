@@ -141,9 +141,9 @@ Item {
             compare(session.data.mailboxIds, normal);
             session.act("select", {id: hit.id});
             client.threadLoaded(session.threadQuery.revision, [hit], true);
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
-            const browser = findChild(workspace, "mailHtmlBrowser");
-            const revision = browser.documentRevision;
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
+            const browser = findChild(workspace, "liteHtmlDocument");
+            const revision = browser.layoutRevision;
             const results = session.data.search;
             const requests = client.mailboxRequests;
             session.act("closeSearch");
@@ -160,8 +160,8 @@ Item {
                 return y >= 0 && y + row.height <= list.view.height + 1;
             });
             compare(session.ui.selected, hit.id);
-            compare(findChild(workspace, "mailHtmlBrowser"), browser);
-            compare(browser.documentRevision, revision);
+            compare(findChild(workspace, "liteHtmlDocument"), browser);
+            compare(browser.layoutRevision, revision);
             compare(countChanges, 0);
             model.countChanged.disconnect(countChanged);
             const searches = client.searchRequests;
@@ -176,15 +176,15 @@ Item {
             search([hit]);
             session.act("select", {id: hit.id});
             client.threadLoaded(session.threadQuery.revision, [hit], true);
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
-            const browser = findChild(workspace, "mailHtmlBrowser");
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
+            const browser = findChild(workspace, "liteHtmlDocument");
             session.act("search", {text: "different"});
             client.replySearch(session.searchQuery.revision, [], true);
             compare(session.selected.id, hit.id);
             session.act("closeSearch");
             compare(session.selected.id, hit.id);
             wait(50);
-            compare(findChild(workspace, "mailHtmlBrowser"), browser);
+            compare(findChild(workspace, "liteHtmlDocument"), browser);
         }
 
         function test_closeMovesToSelectedSearchResultFolderWithoutReplacingSelection() {
@@ -193,15 +193,15 @@ Item {
             search([archive]);
             session.act("select", {id: archive.id});
             client.threadLoaded(session.threadQuery.revision, [archive], true);
-            tryVerify(() => findChild(workspace, "mailHtmlBrowser")?.loaded === true);
-            const browser = findChild(workspace, "mailHtmlBrowser");
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
+            const browser = findChild(workspace, "liteHtmlDocument");
             session.act("closeSearch");
             compare(session.ui.folder, "Archive");
             compare(session.ui.selected, archive.id);
             tryVerify(() => session.rows.some(row => row.id === archive.id));
             wait(50);
             compare(session.ui.selected, archive.id);
-            compare(findChild(workspace, "mailHtmlBrowser"), browser);
+            compare(findChild(workspace, "liteHtmlDocument"), browser);
             const loaded = [archive];
             for (let i = 0; i < 200; ++i) loaded.push(Object.assign({}, message("archive-" + i, "Archive"),
                 {date: "2026-11-17T12:00:00Z"}));
@@ -215,7 +215,7 @@ Item {
                 return y >= 0 && y + item.height <= list.view.height + 1;
             });
             compare(session.ui.selected, archive.id);
-            compare(findChild(workspace, "mailHtmlBrowser"), browser);
+            compare(findChild(workspace, "liteHtmlDocument"), browser);
         }
     }
 }
