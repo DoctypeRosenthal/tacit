@@ -7,6 +7,58 @@ import (
 	"time"
 )
 
+// Progress events with a negative count describe a phase instead of a message count.
+const importPreparing = -3
+
+const (
+	importAuthorizing = iota
+	importConnecting
+	importListingFolders
+	importReadingCache
+	importCheckingInbox
+	importCheckingArchive
+	importCheckingSent
+	importCheckingSpam
+	importCheckingTrash
+	importCheckingFolder
+	importCheckingChanges
+	importWaitingForBatch
+)
+
+func reportRecentImportReady(progress func(int, int)) {
+	if progress != nil {
+		progress(-2, 0)
+	}
+}
+
+func (s *Store) markRecentImportReady(ctx context.Context, account string, cutoff time.Time) error {
+	_, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO metadata(key,value) VALUES(?,?)",
+		recentImportKey+account, cutoff.Format(time.DateOnly))
+	return err
+}
+
+// syncPage persists the cursor and import state with the messages before reporting progress.
+func (s *Store) syncPage(ctx context.Context, account Account, progress func(int, int),
+	receive func(context.Context, Account, string) (Batch, error)) (SyncResult, error) {
+	cursor, err := s.Cursor(ctx, account.ID)
+	if err != nil {
+		return SyncResult{}, err
+	}
+	batch, err := receive(ctx, account, cursor)
+	if err != nil {
+		return SyncResult{}, err
+	}
+	result, err := s.CacheBatch(ctx, account.ID, batch)
+	if err == nil {
+		if batch.recentImportReady {
+			reportRecentImportReady(progress)
+		} else if progress != nil && batch.hasImportProgress {
+			progress(batch.progressSaved, batch.progressTotal)
+		}
+	}
+	return result, err
+}
+
 type mailSyncAdapter interface {
 	SyncAccount(context.Context, Account, func(int, int)) (SyncResult, error)
 	WaitForMail(context.Context, Account) error
@@ -33,27 +85,13 @@ func (m *ManagedAccounts) SyncAccount(ctx context.Context, account Account, prog
 func (m *ManagedAccounts) syncJMAP(ctx context.Context, account Account, progress func(int, int)) (SyncResult, error) {
 	m.store.jmapSyncMu.Lock()
 	defer m.store.jmapSyncMu.Unlock()
-	cursor, err := m.store.Cursor(ctx, account.ID)
-	if err != nil {
-		return SyncResult{}, err
-	}
-	box, err := m.fastmailMailbox(ctx, account)
-	if err != nil {
-		return SyncResult{}, err
-	}
-	batch, err := box.receivePage(ctx, cursor, account.ImportPending, progress)
-	if err != nil {
-		return SyncResult{}, err
-	}
-	result, err := m.store.CacheBatch(ctx, account.ID, batch)
-	if err == nil && progress != nil {
-		if batch.recentImportReady {
-			progress(-2, 0)
-		} else if batch.hasImportProgress {
-			progress(batch.progressSaved, batch.progressTotal)
+	return m.store.syncPage(ctx, account, progress, func(ctx context.Context, account Account, cursor string) (Batch, error) {
+		box, err := m.fastmailMailbox(ctx, account)
+		if err != nil {
+			return Batch{}, err
 		}
-	}
-	return result, err
+		return box.receivePage(ctx, cursor, account.ImportPending, progress)
+	})
 }
 
 func (p *InternetProvider) SyncAccount(ctx context.Context, account Account, progress func(int, int)) (SyncResult, error) {

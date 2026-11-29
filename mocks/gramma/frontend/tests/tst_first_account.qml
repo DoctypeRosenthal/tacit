@@ -233,6 +233,31 @@ Item {
             compare(session.connectedAccounts.length, 1);
         }
 
+        function test_googleReconnectActionFollowsSignInStatus() {
+            const workspace = createTemporaryObject(workspaceComponent, fixture);
+            verify(workspace);
+            const account = {id: "google", email: "google@example.test", provider: "managed-imap",
+                category_provider: "gmail"};
+            client.accountsLoaded([account], true);
+            session.act("settings");
+            const signIn = findChild(workspace, "googleSignInAgain");
+            verify(signIn);
+            verify(!signIn.visible);
+            verify(!findChild(workspace, "passwordReconnect-google"));
+
+            client.accountSyncStatus(account.id, {}, false);
+            verify(!signIn.visible);
+            verify(!findChild(workspace, "passwordReconnect-google"));
+
+            client.accountSyncStatus(account.id, {google_sign_in_again: true}, false);
+            verify(signIn.visible);
+            verify(!findChild(workspace, "passwordReconnect-google"));
+
+            client.accountSyncStatus(account.id, {}, true);
+            verify(!signIn.visible);
+            verify(!findChild(workspace, "passwordReconnect-google"));
+        }
+
         function test_unfinishedImportKeepsMailboxHiddenAfterRestart() {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);

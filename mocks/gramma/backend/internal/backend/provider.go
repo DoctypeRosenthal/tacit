@@ -14,6 +14,8 @@ type Provider interface {
 	Receive(context.Context, Account, string) (Batch, error)
 	Send(context.Context, Account, Message, string) (Receipt, error)
 }
+
+// MockProvider simulates delivery for unit tests and seeded integration runs.
 type MockProvider struct{ Store *Store }
 
 func (p *MockProvider) Inject(ctx context.Context, account string, m Message) error {
@@ -192,15 +194,7 @@ func (s *Service) SyncWithProgress(ctx context.Context, account string, progress
 	if transport, ok := accountTransport(s.provider, a).(mailSyncAdapter); ok {
 		return transport.SyncAccount(ctx, a, progress)
 	}
-	cursor, err := s.Store.Cursor(ctx, account)
-	if err != nil {
-		return SyncResult{}, err
-	}
-	batch, err := s.provider.Receive(ctx, a, cursor)
-	if err != nil {
-		return SyncResult{}, err
-	}
-	return s.Store.CacheBatch(ctx, account, batch)
+	return s.Store.syncPage(ctx, a, progress, s.provider.Receive)
 }
 
 func accountTransport(provider Provider, account Account) Provider {

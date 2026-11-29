@@ -44,13 +44,5 @@ FocusScope {
         });
     }
 
-    Connections {
-        target: previewMailbox
-        function onDemoMailReceived(ok) {
-            if (!ok)
-                scene.controller.act("notice", {text: qsTr("Could not receive demo mail.")});
-        }
-    }
-
     function simulate(action) { scene.controller.act(action); }
 }

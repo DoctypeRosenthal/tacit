@@ -654,19 +654,30 @@ QtObject {
             state.applySearchResults(messages, true);
         }
     }
-    readonly property bool hasGmailCategories: data.accounts.some(account =>
-        (ui.account === "All accounts" || account.id === ui.account) && account.categoryProvider === "gmail")
+    readonly property var categoriesByProvider: ({
+        gmail: [
+            {id: "CATEGORY_PERSONAL", label: qsTr("Primary")},
+            {id: "CATEGORY_PROMOTIONS", label: qsTr("Promotions")},
+            {id: "CATEGORY_SOCIAL", label: qsTr("Social")},
+            {id: "CATEGORY_UPDATES", label: qsTr("Updates")}
+        ]
+    })
+    readonly property var inboxCategories: categoriesFor(data)
+    function categoriesFor(snapshot) {
+        return snapshot.ui.folder === "Inbox"
+            ? categoriesByProvider[Store.inboxCategoryProvider(snapshot)] ?? [] : [];
+    }
     function categoryFor(snapshot) {
-        return snapshot.ui.folder === "Inbox" && snapshot.accounts.some(account =>
-            (snapshot.ui.account === "All accounts" || account.id === snapshot.ui.account) && account.categoryProvider === "gmail")
-            ? snapshot.ui.gmailCategory || "CATEGORY_PERSONAL" : "";
+        const categories = categoriesFor(snapshot);
+        const selected = snapshot.ui.gmailCategory;
+        return categories.some(category => category.id === selected) ? selected : categories[0]?.id ?? "";
     }
     function projectedRows(snapshot) {
         const category = categoryFor(snapshot);
         const key = Store.backendViewKey(snapshot.ui.folder, snapshot.ui.account, snapshot.ui.filter, snapshot.ui.sort, category);
         // A selected search result is not a complete mailbox or thread representative.
         if (!snapshot.ui.searching && Store.current(snapshot)?.backendAccount && snapshot.ui.folder === "Inbox"
-                && snapshot.accounts.some(account => account.categoryProvider === "gmail")
+                && category
                 && !snapshot.backendViews?.[key]) return [];
         return queryRows(category === (snapshot.ui.gmailCategory || "") ? snapshot
             : Object.assign({}, snapshot, {ui: Object.assign({}, snapshot.ui, {gmailCategory: category})}));

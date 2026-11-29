@@ -45,8 +45,8 @@ FocusScope {
     readonly property bool listImportInterrupted: !controller.ui.searching && !listLoading && controller.ui.folder === "Inbox"
         && !controller.rows.length && controller.accounts.some(account => account.importPending
             && controller.syncStatusByAccount[account.id]?.failed)
-    readonly property string listCategoryName: ({CATEGORY_PERSONAL: qsTr("Primary"), CATEGORY_PROMOTIONS: qsTr("Promotions"),
-        CATEGORY_SOCIAL: qsTr("Social"), CATEGORY_UPDATES: qsTr("Updates")})[controller.activeGmailCategory] || ""
+    readonly property string listCategoryName: controller.inboxCategories.find(
+        category => category.id === controller.activeGmailCategory)?.label ?? ""
 
     property int readerSwitchRevision: 0
     property string readerCaptureTarget: ""
@@ -435,13 +435,13 @@ FocusScope {
                     Layout.topMargin: workspace.t.space.l
                     objectName: "gmailCategoryBar"
                     Accessible.role: Accessible.ToolBar
-                    Accessible.name: qsTr("Gmail categories")
-                    visible: workspace.controller.hasGmailCategories && workspace.controller.ui.folder === "Inbox" && !workspace.controller.ui.searching
+                    Accessible.name: qsTr("Inbox categories")
+                    visible: workspace.controller.inboxCategories.length > 0 && !workspace.controller.ui.searching
                     Layout.fillWidth: true
                     Layout.leftMargin: workspace.t.space.l + workspace.t.space.xs
                     Layout.rightMargin: workspace.t.space.l
                     spacing: workspace.t.space.xs
-                    readonly property var categories: ["CATEGORY_PERSONAL", "CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES"]
+                    readonly property var categories: workspace.controller.inboxCategories
                     Flickable {
                         id: gmailCategoryViewport
                         objectName: "gmailCategoryViewport"
@@ -462,11 +462,11 @@ FocusScope {
                         K.Tabs {
                             id: gmailTabs
                             objectName: "gmailCategoryTabs"
-                            labels: [qsTr("Primary"), qsTr("Promotions"), qsTr("Social"), qsTr("Updates")]
-                            label: qsTr("Gmail categories")
-                            current: gmailCategoryBar.categories.indexOf(workspace.controller.activeGmailCategory)
+                            labels: gmailCategoryBar.categories.map(category => category.label)
+                            label: qsTr("Inbox categories")
+                            current: gmailCategoryBar.categories.findIndex(category => category.id === workspace.controller.activeGmailCategory)
                             onCurrentChanged: gmailCategoryViewport.revealCurrent()
-                            onPicked: index => workspace.controller.act("gmailCategory", {value: gmailCategoryBar.categories[index]})
+                            onPicked: index => workspace.controller.act("gmailCategory", {value: gmailCategoryBar.categories[index].id})
                         }
                     }
 

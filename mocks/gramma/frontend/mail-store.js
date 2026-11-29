@@ -359,7 +359,7 @@ function reduce(previous,action,p,queryRows = results){
                 if (!staysInFolder) ui.folder = selected.gmailSent ? "Sent" : selected.folder || ui.folder;
                 if ((ui.account !== "All accounts" && accountKey(selected) !== ui.account)
                     || (!selected.gmail && ui.account === "All accounts" && ui.folder === "Inbox"
-                        && next.accounts.some(account => account.categoryProvider === "gmail")))
+                        && inboxCategoryProvider(next) === "gmail"))
                     ui.account = accountKey(selected);
                 if ((ui.filter === "Unread" && !selected.unread) || (ui.filter === "Starred" && !selected.starred)
                     || (ui.filter === "With attachments" && !selected.files.length)) ui.filter = "All mail";
@@ -463,4 +463,12 @@ function visibleBodyParagraphs(text) {
 
 function isConnectedAccount(account) {
     return !["offline-imap", "stopping-imap", "removing-imap"].includes(account.provider);
+}
+
+
+function inboxCategoryProvider(state) {
+    const accounts = state.accounts.filter(account => isConnectedAccount(account)
+        && (state.ui.account === "All accounts" || account.id === state.ui.account));
+    const provider = accounts[0]?.categoryProvider;
+    return provider && accounts.every(account => account.categoryProvider === provider) ? provider : "";
 }

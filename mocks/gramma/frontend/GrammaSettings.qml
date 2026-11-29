@@ -14,7 +14,12 @@ Item {
     property string disconnectAccountId: ""
     property string folderSettingsId: ""
     property string reconnectAccountId: ""
-    readonly property var reconnectAccount: controller.accounts.find(account => account.id === reconnectAccountId) ?? null
+    readonly property var passwordReconnectAccounts: controller.accounts.filter(account => {
+        const sync = controller.syncStatusByAccount?.[account.id];
+        return account.provider === "managed-imap" && account.categoryProvider !== "gmail"
+            && !!sync?.failed && !sync.googleSignInAgain;
+    })
+    readonly property var reconnectAccount: passwordReconnectAccounts.find(account => account.id === reconnectAccountId) ?? null
     readonly property var disconnectAccount: controller.accounts.find(a => a.id === disconnectAccountId) ?? null
     component Rule:Rectangle {height:1;color:Qt.alpha(settings.t.inkMain,settings.t.wash.hover+0.02)}
     component Heading:Item {
@@ -88,8 +93,10 @@ Item {
                     }
                 }
                 GrammaAction {
+                    objectName: "googleSignInAgain"
                     visible: settings.controller.accounts.some(account =>
-                        settings.controller.syncStatusByAccount?.[account.id]?.googleSignInAgain)
+                        account.provider === "managed-imap"
+                        && settings.controller.syncStatusByAccount?.[account.id]?.googleSignInAgain)
                     text: qsTr("Sign in to Google again")
                     onActivated: settings.controller.act("setup")
                 }
@@ -136,9 +143,10 @@ Item {
                 }
                 Item {width:1;height:settings.t.space.m}
                 Repeater {
-                    model: settings.controller.accounts.filter(account => account.provider === "managed-imap")
+                    model: settings.passwordReconnectAccounts
                     delegate: GrammaAction {
                         required property var modelData
+                        objectName: "passwordReconnect-" + modelData.id
                         text: qsTr("Reconnect %1").arg(modelData.email)
                         onActivated: settings.reconnectAccountId = modelData.id
                     }

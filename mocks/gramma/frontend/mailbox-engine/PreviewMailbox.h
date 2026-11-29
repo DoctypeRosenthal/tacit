@@ -67,34 +67,6 @@ public:
     }
     bool enabled() const { return !socket.isEmpty(); }
 
-    void receiveDemoMail()
-    {
-        requestDocument("GET", "/v1/accounts", {}, [this](const QJsonDocument &accounts, bool ok) {
-            if (!ok || accounts.array().isEmpty()) {
-                emit demoMailReceived(false);
-                return;
-            }
-            const auto account = accounts.array().first().toObject().value("id").toString();
-            const auto id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-            const QVariantMap message{{"remote_id", id}, {"conversation_id", id},
-                {"from", QVariantMap{{"name", "Moss Studio"}, {"email", "moss.studio@example.com"}}},
-                {"subject", "A new message from grammad"}, {"body_text", "This message arrived through the local demo provider."},
-                {"unread", true}};
-            requestJson("POST", "/v1/mock/incoming", {{"account_id", account}, {"message", message}},
-                [this, account](const QJsonObject &, bool queued) {
-                    if (!queued) {
-                        emit demoMailReceived(false);
-                        return;
-                    }
-                    requestJson("POST", "/v1/sync", {{"account_id", account}}, [this](const QJsonObject &, bool synced) {
-                        if (synced)
-                            emit mailboxInvalidated();
-                        emit demoMailReceived(synced);
-                    });
-                });
-        });
-    }
-
     Q_INVOKABLE bool syncInbox(const QString &account)
     {
         if (syncingAccounts.contains(account))
@@ -245,14 +217,7 @@ public:
         requestDocument("POST", "/v1/accounts/imap", settings,
             [this](const QJsonDocument &document, bool ok) {
                 const auto result = document.object();
-                const bool connected = ok && result.value("account").isObject();
-                const auto account = result.value("account").toObject();
-                emit internetAccountConnected(connected, result.value("error").toString(),
-                    account.value("import_pending").toBool() ? account.value("id").toString() : QString{});
-                if (connected) {
-                    loadAccounts();
-                    emit mailboxInvalidated();
-                }
+                completeAccountConnection(result, ok && result.value("account").isObject());
             }, "28");
     }
 
@@ -276,8 +241,7 @@ public:
         requestDocument("POST", "/v1/accounts/" + encode(account) + "/disconnect" + (remove ? "?progress=1" : ""),
             {{"remove_local_copy", remove}}, [this, account, remove](const QJsonDocument &document, bool ok) {
                 emit internetAccountDisconnected(account, remove, ok && document.object().value("ok").toBool());
-                loadAccounts();
-                emit mailboxInvalidated();
+                refreshAccountsAndMailbox();
             }, remove ? "910" : "28", progress);
     }
 
@@ -433,24 +397,12 @@ public:
 
     Q_INVOKABLE void undoSend(const QString &jobId)
     {
-        requestJson("POST", "/v1/outbox/" + encode(jobId) + "/undo", {},
-            [this, jobId](const QJsonObject &, bool ok) {
-                if (ok)
-                    pollJob(jobId);
-                else
-                    emit failed();
-            });
+        changeOutboxJob(jobId, QStringLiteral("/undo"));
     }
 
     Q_INVOKABLE void retrySend(const QString &jobId)
     {
-        requestJson("POST", "/v1/outbox/" + encode(jobId) + "/retry", {},
-            [this, jobId](const QJsonObject &, bool ok) {
-                if (ok)
-                    pollJob(jobId);
-                else
-                    emit failed();
-            });
+        changeOutboxJob(jobId, QStringLiteral("/retry"));
     }
 
     Q_INVOKABLE void loadOutbox()
@@ -539,6 +491,32 @@ public:
 
 private:
     static QString encode(const QString &value) { return QString::fromLatin1(QUrl::toPercentEncoding(value)); }
+
+    void refreshAccountsAndMailbox()
+    {
+        loadAccounts();
+        emit mailboxInvalidated();
+    }
+
+    void completeAccountConnection(const QJsonObject &result, bool connected)
+    {
+        const auto account = result.value("account").toObject();
+        emit internetAccountConnected(connected, result.value("error").toString(),
+            account.value("import_pending").toBool() ? account.value("id").toString() : QString{});
+        if (connected)
+            refreshAccountsAndMailbox();
+    }
+
+    void changeOutboxJob(const QString &jobId, const QString &action)
+    {
+        requestJson("POST", "/v1/outbox/" + encode(jobId) + action, {},
+            [this, jobId](const QJsonObject &, bool ok) {
+                if (ok)
+                    pollJob(jobId);
+                else
+                    emit failed();
+            });
+    }
 
     void requestJson(const QString &method, const QString &route, const QVariantMap &changes,
                      const std::function<void(const QJsonObject &, bool)> &complete)
@@ -861,7 +839,6 @@ signals:
     void threadPrefetched(int ticket, const QVariantList &messages, bool ok);
     void threadPrefetchImagesLoaded(int ticket, const QVariantList &messages);
     void threadMessageLoaded(int revision, const QVariantMap &message);
-    void demoMailReceived(bool ok);
     void searchFirstPage(int revision, const QVariantList &messages);
     void addressSuggestionsLoaded(int revision, const QVariantList &addresses);
     void searched(int revision, const QVariantList &messages, bool ok);
@@ -935,14 +912,7 @@ private:
                     return;
                 }
                 oauthLoginID.clear();
-                const auto account = result.value("account").toObject();
-                const bool connected = ok && !account.isEmpty();
-                emit internetAccountConnected(connected, result.value("error").toString(),
-                    account.value("import_pending").toBool() ? account.value("id").toString() : QString{});
-                if (connected) {
-                    loadAccounts();
-                    emit mailboxInvalidated();
-                }
+                completeAccountConnection(result, ok && !result.value("account").toObject().isEmpty());
             });
     }
 

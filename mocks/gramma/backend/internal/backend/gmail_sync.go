@@ -134,14 +134,11 @@ func (s *Store) syncGmail(ctx context.Context, account Account, client gmailClie
 		if err := s.runGmailPhase(ctx, client, account.ID, recent, known, state.Refresh, progress, &result); err != nil {
 			return result, err
 		}
-		if _, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO metadata VALUES(?,?)",
-			recentImportKey+account.ID, state.Cutoff.Format(time.DateOnly)); err != nil {
+		if err := s.markRecentImportReady(ctx, account.ID, state.Cutoff); err != nil {
 			return result, err
 		}
 	}
-	if progress != nil {
-		progress(-2, 0)
-	}
+	reportRecentImportReady(progress)
 	older, err := client.list(ctx, fmt.Sprintf("before:%d", state.Cutoff.Unix()))
 	if err != nil {
 		return result, err

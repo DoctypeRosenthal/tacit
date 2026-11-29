@@ -19,24 +19,6 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 )
 
-// Progress events with a negative count describe a phase instead of a message count.
-const importPreparing = -3
-
-const (
-	importAuthorizing = iota
-	importConnecting
-	importListingFolders
-	importReadingCache
-	importCheckingInbox
-	importCheckingArchive
-	importCheckingSent
-	importCheckingSpam
-	importCheckingTrash
-	importCheckingFolder
-	importCheckingChanges
-	importWaitingForBatch
-)
-
 type imapFlags struct{ unread, flagged, important bool }
 
 func imapImportant(flags []imap.Flag) bool {
@@ -300,8 +282,8 @@ func (p *InternetProvider) syncFolders(ctx context.Context, account Account, pro
 			progress(downloaded, total)
 		}
 	}
-	if stagedImport && backfill && progress != nil {
-		progress(-2, 0)
+	if stagedImport && backfill {
+		reportRecentImportReady(progress)
 	}
 	report()
 	lastCountCheck := time.Now()
@@ -314,14 +296,11 @@ func (p *InternetProvider) syncFolders(ctx context.Context, account Account, pro
 				break
 			}
 			// All recent batches are durable before the mailbox becomes available.
-			if _, err := p.Store.db.ExecContext(ctx, "INSERT OR REPLACE INTO metadata(key,value) VALUES(?,?)",
-				recentImportKey+account.ID, since.Format(time.DateOnly)); err != nil {
+			if err := p.Store.markRecentImportReady(ctx, account.ID, since); err != nil {
 				return result, err
 			}
 			backfill = true
-			if progress != nil {
-				progress(-2, 0)
-			}
+			reportRecentImportReady(progress)
 			if err := ctx.Err(); err != nil {
 				return result, err
 			}
