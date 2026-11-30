@@ -32,22 +32,50 @@ Item {
             session.data = data; session.act("select", {id: "studio"});
             if (row.html) tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
             const action = findChild(workspace, "quotedHistory-studio");
-            verify(!findChild(action, "quotedHistoryChevron-studio"));
+            const chevron = findChild(action, "quotedHistoryChevron-studio");
+            verify(chevron);
             verify(action && action.visible);
             compare(action.tip, "Show clipped content");
-            compare(action.symbol, "expand_more");
+            compare(chevron.text, "expand_more");
             compare(action.label, action.tip);
-            compare(action.x + action.width / 2, Math.round(action.parent.width / 2));
+            const timeline = findChild(workspace, "quotedHistoryTimeline-studio");
+            const start = findChild(timeline, "timelineStartTick");
+            const end = findChild(timeline, "timelineEndTick");
+            const tokens = K.Kit.tokens;
+            const reader = findChild(workspace, "messageHeader-studio").parent;
+            compare(chevron.mapToItem(action.parent, 0, 0).x, reader.textInset - tokens.space.l);
+            compare(chevron.color.toString(), tokens.past.toString());
+            verify(start.visible);
+            verify(!end.visible);
+            compare(start.width, tokens.space.s);
+            compare(start.color.toString(), tokens.past.toString());
+            compare(end.color.toString(), tokens.past.toString());
+            verify(start.x < 0 && start.x + start.width > timeline.width);
+            compare(start.mapToItem(action, 0, 0).y, Math.round(action.height / 2));
             waitForRendering(action);
+            tryVerify(() => {
+                const image = grabImage(workspace);
+                const point = start.mapToItem(workspace, 1, 0);
+                const scale = workspace.Screen.devicePixelRatio;
+                const x = Math.round(point.x * scale);
+                const y = Math.round(point.y * scale);
+                return image.red(x, y) !== image.red(x, y - Math.round(3 * scale))
+                    || image.green(x, y) !== image.green(x, y - Math.round(3 * scale))
+                    || image.blue(x, y) !== image.blue(x, y - Math.round(3 * scale));
+            });
             const before = action.mapToItem(workspace, 0, 0);
             const body = findChild(workspace, "messageBody-studio");
             const collapsedHeight = body.height;
             mouseClick(action);
             compare(action.tip, "Hide expanded content");
-            compare(action.symbol, "expand_less");
+            compare(chevron.text, "expand_less");
             compare(action.label, action.tip);
             tryVerify(() => body.height > collapsedHeight + 100);
             compare(action.mapToItem(workspace, 0, 0), before);
+            verify(end.visible);
+            compare(end.x, start.x);
+            compare(end.y + end.height, timeline.lineLength);
+            verify(end.mapToItem(body, 0, end.height).y <= body.height);
             if (row.html) {
                 const document = findChild(workspace, "liteHtmlDocument");
                 const historyY = document.quoteToggleY + K.Kit.tokens.height.action + K.Kit.tokens.space.m;
@@ -58,6 +86,7 @@ Item {
             }
             mouseClick(action);
             tryCompare(body, "height", collapsedHeight);
+            verify(!end.visible);
             compare(action.mapToItem(workspace, 0, 0), before);
         }
     }

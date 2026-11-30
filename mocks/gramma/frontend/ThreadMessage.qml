@@ -19,7 +19,40 @@ Column {
     property Component replyEditorComponent
 
     readonly property var t: K.Kit.tokens
+    component TimelineMark: Item {
+        id: mark
+        property real lineLength: 0
+        property bool showEnd: false
+        property real tickWidth: message.t.space.s
+        property color tickColor: message.t.inkMeta
+        readonly property color lineColor: Qt.alpha(message.t.inkMain, message.t.wash.current + 0.04)
+        width: 1
+        height: Math.max(1, lineLength)
+        Accessible.ignored: true
+        Rectangle {
+            width: 1
+            height: mark.lineLength
+            color: mark.lineColor
+        }
+        Rectangle {
+            objectName: "timelineStartTick"
+            x: Math.round(-(width - 1) / 2)
+            width: mark.tickWidth
+            height: 1
+            color: mark.tickColor
+        }
+        Rectangle {
+            objectName: "timelineEndTick"
+            visible: mark.showEnd
+            x: Math.round(-(width - 1) / 2)
+            y: mark.lineLength - height
+            width: mark.tickWidth
+            height: 1
+            color: mark.tickColor
+        }
+    }
     readonly property real textWidth: Math.max(0, width - textInset)
+    readonly property real timelineTextGap: textInset - t.space.l
     property real followingTickOffset: -1
     property real senderRowHeight: t.space.page + (expanded ? t.space.m : 0)
 
@@ -90,23 +123,13 @@ Column {
             }
         }
 
-        Rectangle {
-            visible: message.followingTickOffset >= 0
+        TimelineMark {
             x: message.t.space.l - header.x
             y: message.tickY
-            width: 1
-            height: Math.max(0, message.height + message.followingTickOffset - message.tickY)
-            color: Qt.alpha(message.t.inkMain, message.t.wash.current + 0.04)
-            Accessible.ignored: true
-        }
-
-        Rectangle {
-            x: Math.round(message.t.space.l - (width - 1) / 2) - header.x
-            y: message.tickY
-            width: message.hasNext ? message.t.space.s : message.t.space.l
-            height: 1
-            color: message.hasNext ? message.t.inkMeta : message.t.inkMain
-            Accessible.ignored: true
+            lineLength: message.followingTickOffset < 0 ? 0
+                : Math.max(0, message.height + message.followingTickOffset - message.tickY)
+            tickWidth: message.hasNext ? message.t.space.s : message.t.space.l
+            tickColor: message.hasNext ? message.t.inkMeta : message.t.inkMain
         }
 
         RowLayout {
@@ -236,6 +259,7 @@ Column {
     }
 
     MessageBody {
+        id: messageBody
         objectName: (message.entry.historical ? "historyBody-" : "messageBody-") + message.entry.id
         expanded: message.expanded
         animateExpansion: message.animateExpansion
@@ -393,7 +417,7 @@ Column {
                         smartInk: message.controller.settings.bodyInk === "smart",
                         attachments: message.renderedBody.files ?? [], client: message.controller.mailboxClient,
                         sources: message.renderedBody.remoteImages ?? [], allowed: htmlPresentation.imagesAllowed,
-                        historyExpanded: message.quotedHistoryExpanded})
+                        historyExpanded: message.quotedHistoryExpanded, quoteInset: message.timelineTextGap})
                     property var cache: message.controller.htmlCache
                     property bool initialized: false
                     implicitHeight: item?.implicitHeight ?? 0
@@ -489,16 +513,39 @@ Column {
                 id: quotedHistoryAction
                 objectName: "quotedHistory-" + message.entry.id
                 parent: htmlBody.active && !htmlBody.failed ? htmlBody : bodyContents
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: message.timelineTextGap - (width - size) / 2
                 anchors.top: htmlBody.active && !htmlBody.failed ? parent.top : undefined
                 anchors.topMargin: htmlBody.item?.quotedHistoryToggleY ?? 0
                 z: 1
                 visible: message.hasQuotedHistory
-                symbol: message.quotedHistoryExpanded ? "expand_less" : "expand_more"
                 label: message.quotedHistoryExpanded ? qsTr("Hide expanded content") : qsTr("Show clipped content")
                 tip: label
                 onActivated: message.controller.setQuotedHistoryExpanded(message.renderId, !message.quotedHistoryExpanded)
 
+                K.Symbol {
+                    objectName: "quotedHistoryChevron-" + message.entry.id
+                    anchors.centerIn: parent
+                    size: quotedHistoryAction.size
+                    text: message.quotedHistoryExpanded ? "expand_less" : "expand_more"
+                    color: message.t.past
+                }
+            }
+
+            TimelineMark {
+                objectName: "quotedHistoryTimeline-" + message.entry.id
+                parent: header
+                readonly property bool inHtml: quotedHistoryAction.parent === htmlBody
+                visible: message.expanded && quotedHistoryAction.visible && (!inHtml || !!htmlBody.item?.displayReady)
+                z: 1
+                tickColor: message.t.past
+                x: 0
+                y: messageBody.y + (inHtml ? htmlPresentation.y : 0) + quotedHistoryAction.y
+                    + Math.round(quotedHistoryAction.height / 2)
+                lineLength: message.quotedHistoryExpanded ? Math.max(0, (inHtml
+                    ? htmlPresentation.y + htmlPresentation.height
+                    : quotedTextBody.y + quotedTextBody.height) + messageBody.y - y) : 0
+                showEnd: message.quotedHistoryExpanded && lineLength > 0
             }
 
             MessageBody {
@@ -506,24 +553,16 @@ Column {
                 objectName: "quotedHistoryBlock-" + message.entry.id
                 width: parent.width
                 expanded: message.quotedHistoryExpanded && quotedTextBody.expandedHeight > 0
-            visible: message.quotedHistoryExpanded || height > 0
+                visible: message.quotedHistoryExpanded || height > 0
 
                 Item {
                     width: parent.width
                     height: plainQuoteContent.height
 
-                    Rectangle {
-                        objectName: "quotedHistoryHairline-" + message.entry.id
-                        width: 1
-                        height: parent.height
-                        color: Qt.alpha(message.t.inkMain, message.t.wash.hover + 0.02)
-                        Accessible.ignored: true
-                    }
-
                     SelectableMailText {
                         id: plainQuoteContent
                         objectName: visible ? "plainMailParagraph" : ""
-                        x: message.t.space.m
+                        x: message.timelineTextGap
                         width: parent.width - x
                         source: (!htmlBody.active || htmlBody.failed)
                             && (message.quotedHistoryExpanded || quotedTextBody.height > 0)
