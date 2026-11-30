@@ -107,7 +107,7 @@ Item {
                     + "img{max-width:100%}a{color:" + view.t.accent + "}"
                     + "[data-tacit-quoted-history]{display:" + (view.quotedHistoryExpanded ? "block" : "none")
                     + " !important;padding-left:" + view.t.space.m + "px;border-left:1px solid " + rgba
-                    + "}</style>";
+                    + "}[data-tacit-quoted-history]>blockquote{margin-left:0 !important}</style>";
                 const withQuoteToggle = view.html.replace(/<div data-tacit-quoted-history(?:="")? hidden>/,
                     '<div id="gramma-quote-toggle-slot" style="height:' + (view.t.height.action + view.t.space.m)
                     + 'px"></div><div data-tacit-quoted-history="">');
