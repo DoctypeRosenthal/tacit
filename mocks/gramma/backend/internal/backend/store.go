@@ -11,6 +11,7 @@ import (
 	_ "modernc.org/sqlite"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,6 +28,7 @@ type Store struct {
 	remoteImagesClose      sync.Once
 	jmapSyncMu             sync.Mutex
 	db                     *sql.DB
+	searchDB               *sql.DB
 	path                   string
 	remoteTransports       AccountProviders
 }
@@ -85,6 +87,24 @@ func OpenWithPDFWorker(path, worker string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	// A search can read the last committed WAL snapshot during a sync batch.
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	uri := url.URL{Scheme: "file", Path: absolute, RawQuery: "mode=ro&_pragma=busy_timeout(5000)"}
+	s.searchDB, err = sql.Open("sqlite", uri.String())
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	s.searchDB.SetMaxOpenConns(1)
+	if err := s.searchDB.Ping(); err != nil {
+		s.searchDB.Close()
+		db.Close()
+		return nil, err
+	}
 	searchContext, cancelSearch := context.WithCancel(context.Background())
 	s.attachmentSearchCancel = cancelSearch
 	s.attachmentSearchDone = make(chan struct{})
@@ -103,7 +123,7 @@ func (s *Store) Close() error {
 		<-s.remoteImagesDone
 		s.remoteImagesHTTP.CloseIdleConnections()
 	})
-	return s.db.Close()
+	return errors.Join(s.searchDB.Close(), s.db.Close())
 }
 func (s *Store) init() error {
 	if _, e := s.db.Exec(`PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;`); e != nil {

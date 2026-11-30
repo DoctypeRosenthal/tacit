@@ -242,7 +242,7 @@ function draftRows(state) {
             ...draft.files.map(file => file.name)].join(" ").toLowerCase().includes(query)
         : state.ui.account === "All accounts" || accountKey(draft) === state.ui.account)
         .map(draft => ({id: draft.id, draft: true, from: draft.agent ? "Your agent" : "You",
-            subject: draft.subject || "No subject", body: draft.body, account: draft.account,
+            subject: draft.subject, body: draft.body, account: draft.account,
             day: "Drafts", time: "Not sent", unread: false, files: draft.files}));
 }
 function matchesGmailCategory(row, category) {

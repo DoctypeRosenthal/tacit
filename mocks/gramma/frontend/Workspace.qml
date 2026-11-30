@@ -1,4 +1,5 @@
 import QtQuick
+import "mail-labels.js" as Labels
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import QtCore
@@ -6,6 +7,8 @@ import Tacit.Kit as K
 
 FocusScope {
     id: workspace
+    readonly property string noticeText: (controller.ui.notice || "").startsWith("Moved to ")
+        ? qsTr("Moved to %1").arg(Labels.display(controller.ui.notice.slice(9))) : Labels.display(controller.ui.notice || "")
     property var mailboxClient: null
     property var controller: localSession
     WorkspaceSession {
@@ -72,6 +75,7 @@ FocusScope {
                     return;
                 readerSnapshot.capture = result;
                 readerSnapshot.source = result.url;
+                reader.opacity = 0;
                 controller.act("select", {id: id});
                 readerSnapshot.reveal();
             }))
@@ -111,7 +115,7 @@ FocusScope {
     }
     FileDialog {
         id: files
-        title: "Attach files to this local draft"
+        title: qsTr("Attach files to this local draft")
         fileMode: FileDialog.OpenFiles
         onAccepted: {
             for (var url of selectedFiles) {
@@ -136,7 +140,7 @@ FocusScope {
             open();
         }
         onRejected: pending = []
-        title: "Save attachment"
+        title: qsTr("Save attachment")
         fileMode: FileDialog.SaveFile
         currentFolder: StandardPaths.writableLocation(StandardPaths.DownloadLocation)
         onAccepted: {
@@ -148,11 +152,11 @@ FocusScope {
             const source = attachment.url || Qt.resolvedUrl(attachment.path || "");
             if (typeof previewFiles !== "undefined" && previewFiles.copy(source, selectedFile))
                 workspace.controller.act("notice", {
-                    text: "Saved " + attachment.name
+                    text: qsTr("Saved %1").arg(attachment.name)
                 });
             else
                 workspace.controller.act("notice", {
-                    text: typeof previewFiles !== "undefined" ? previewFiles.error : "Open the attachment in its default app to save a copy."
+                    text: typeof previewFiles !== "undefined" ? previewFiles.error : qsTr("Open the attachment in its default app to save a copy.")
                 });
             Qt.callLater(openNext);
         }
@@ -166,7 +170,7 @@ FocusScope {
             if (saveFile.pending.length)
                 saveFile.openNext();
             else
-                workspace.controller.act("notice", {text: "No attachment is available to save."});
+                workspace.controller.act("notice", {text: qsTr("No attachment is available to save.")});
         }
     }
     Shortcut {
@@ -265,14 +269,18 @@ FocusScope {
                         K.SearchField {
                             id: search
                             objectName: "mailSearch"
-                            scope: qsTr("mails")
+                            scope: "mails"
+                            readonly property string searchLabel: qsTr("Search mails")
                             Component.onCompleted: {
                                 // This app replaces clear-text with close-search, including its tab stop.
                                 const clear = children.find(child => child.symbol === "close" && child.label === "Clear the search");
                                 if (clear) { clear.visible = false; clear.enabled = false; }
                                 // Reserve the existing trailing action zone even when the field is narrow.
                                 const placeholder = children.find(child => child.text === "Search " + scope);
+                                const input = children.find(child => child instanceof TextInput);
+                                if (input) input.Accessible.name = Qt.binding(() => search.searchLabel);
                                 if (placeholder) {
+                                    placeholder.text = Qt.binding(() => search.searchLabel);
                                     placeholder.width = Qt.binding(() => Math.max(0, search.width - placeholder.x
                                         - (closeSearchAction.visible ? closeSearchAction.width + 2 * workspace.t.space.xs : workspace.t.space.m)));
                                     placeholder.elide = Text.ElideRight;
@@ -323,7 +331,7 @@ FocusScope {
                             anchors.right: parent.right
                             anchors.rightMargin: workspace.t.space.m
                             anchors.verticalCenter: parent.verticalCenter
-                            text: workspace.controller.ui.searchFilter === "All mail" ? qsTr("Filter") : workspace.controller.ui.searchFilter
+                            text: workspace.controller.ui.searchFilter === "All mail" ? qsTr("Filter") : (items.find(item => item.checked)?.label ?? qsTr("Filter"))
                             items: [{label: qsTr("All"), checked: workspace.controller.ui.searchFilter === "All mail"},
                                 {label: qsTr("Unread"), checked: workspace.controller.ui.searchFilter === "Unread"},
                                 {label: qsTr("With attachments"), checked: workspace.controller.ui.searchFilter === "With attachments"},
@@ -357,7 +365,7 @@ FocusScope {
                                 visible: !workspace.controller.ui.searching
                                 anchors.fill: parent
                                 text: ""
-                                Accessible.name: workspace.controller.ui.folder + " mailboxes"
+                                Accessible.name: qsTr("%1 mailboxes").arg(Labels.display(workspace.controller.ui.folder))
                                 onActivated: workspace.showMailboxes()
                             }
                             Headline {
@@ -371,7 +379,7 @@ FocusScope {
                                 spacing: workspace.t.space.xs
                                 K.TacitText {
                                     id: folderTitleText
-                                    text: workspace.controller.ui.searching ? qsTr("Search results") : workspace.controller.ui.folder
+                                    text: workspace.controller.ui.searching ? qsTr("Search results") : Labels.display(workspace.controller.ui.folder)
                                     size: "section"
                                     weight: "strong"
                                     cut: "display"
@@ -412,9 +420,9 @@ FocusScope {
                                     return (controller.rows.length === 1 ? qsTr("%L1 result · All accounts, all folders")
                                         : qsTr("%L1 results · All accounts, all folders")).arg(controller.rows.length);
                                 const {folder, account} = controller.ui;
-                                const label = controller.accounts.find(entry => entry.id === account)?.name ?? account;
+                                const label = controller.accounts.find(entry => entry.id === account)?.name ?? Labels.display(account);
                                 if (!controller.rows.length && workspace.listLoading)
-                                    return qsTr("Opening %1… · %2").arg(folder).arg(label);
+                                    return qsTr("Opening %1… · %2").arg(Labels.display(folder)).arg(label);
                                 if (!controller.rows.length && (workspace.listError || workspace.listImportInterrupted))
                                     return label;
                                 if (!workspace.listCountsKnown && controller.count(folder, account, false) === 0)
@@ -543,7 +551,7 @@ FocusScope {
                             || workspace.controller.count("Inbox", workspace.controller.ui.account, false) > 0)
                             ? qsTr("No messages in %1.").arg(workspace.listCategoryName)
                         : workspace.controller.ui.folder === "Inbox" ? qsTr("Your Inbox is empty.")
-                        : qsTr("No messages in %1.").arg(workspace.controller.ui.folder))
+                        : qsTr("No messages in %1.").arg(Labels.display(workspace.controller.ui.folder)))
                     action: workspace.listError ? qsTr("Try again")
                         : workspace.controller.ui.searching && !workspace.listImportInterrupted ? qsTr("Clear search") : ""
                     onActivated: {
@@ -564,7 +572,7 @@ FocusScope {
                     view.anchors.topMargin: 0
                     view.anchors.bottomMargin: 0
                     view.bottomMargin: ringSpace + workspace.t.space.m
-                    label: "Messages in " + workspace.controller.ui.folder
+                    label: qsTr("Messages in %1").arg(Labels.display(workspace.controller.ui.folder))
                     property var departing: []
                     property bool resettingScope: false
                     property bool restoringSelection: false
@@ -809,7 +817,7 @@ FocusScope {
                                 NumberAnimation {
                                     duration: departure.interval
                                     easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: workspace.t.motion.fadeFast.curve
+                                    easing.bezierCurve: workspace.t.motion.fade.curve
                                 }
                             }
 
@@ -841,23 +849,28 @@ FocusScope {
             Layout.preferredWidth: workspace.t.width.list
             Reader {
                 id: reader
+                objectName: "threadReader"
                 visible: !workspace.showingMailLoading && (!!workspace.controller.selected || ["draft", "compose"].includes(workspace.controller.ui.view))
                 anchors.fill: parent
                 controller: workspace.controller
                 compact: workspace.compact
                 enabled: !readerSnapshot.visible
+                layer.enabled: readerSnapshot.visible
                 onBackRequested: workspace.compactReading = false
                 attachmentDialogOpen: files.visible
                 onAttachRequested: files.open()
             }
             Image {
                 id: readerSnapshot
+                objectName: "threadTransitionSnapshot"
                 anchors.fill: reader
                 visible: source.toString() !== ""
                 property var capture: null
                 function clear() {
+                    settle.stop();
                     crossfade.stop();
                     opacity = 1;
+                    reader.opacity = 1;
                     source = "";
                     capture = null;
                 }
@@ -868,19 +881,42 @@ FocusScope {
                         Qt.callLater(reveal);
                 }
                 function reveal() {
-                    if (status !== Image.Ready || crossfade.running)
+                    if (status !== Image.Ready || crossfade.running
+                            || reader.threadLayoutPending || reader.editorRevealPending)
                         return;
-                    crossfade.start();
+                    settle.restart();
+                }
+                Timer {
+                    id: settle
+                    interval: 32
+                    onTriggered: {
+                        if (readerSnapshot.status === Image.Ready && !reader.threadLayoutPending
+                                && !reader.editorRevealPending && !crossfade.running)
+                            crossfade.start();
+                    }
+                }
+                Connections {
+                    target: reader
+                    function onThreadLayoutPendingChanged() { Qt.callLater(readerSnapshot.reveal); }
+                    function onEditorRevealPendingChanged() { Qt.callLater(readerSnapshot.reveal); }
                 }
                 ParallelAnimation {
                     id: crossfade
                     NumberAnimation {
+                        target: reader
+                        property: "opacity"
+                        to: 1
+                        duration: K.Kit.ms(workspace.t.motion.fade.ms)
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: workspace.t.motion.fade.curve
+                    }
+                    NumberAnimation {
                         target: readerSnapshot
                         property: "opacity"
                         to: 0
-                        duration: K.Kit.ms(workspace.t.motion.fadeFast.ms)
+                        duration: K.Kit.ms(workspace.t.motion.fade.ms)
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: workspace.t.motion.fadeFast.curve
+                        easing.bezierCurve: workspace.t.motion.fade.curve
                     }
                     onFinished: readerSnapshot.clear()
                 }
@@ -916,7 +952,7 @@ FocusScope {
                 y: reading.statusTop
                 maxWidth: reader.textWidth
                 text: qsTr("Choose a message to read.")
-                action: workspace.compact ? qsTr("Back to %1").arg(workspace.controller.ui.folder) : ""
+                action: workspace.compact ? qsTr("Back to %1").arg(Labels.display(workspace.controller.ui.folder)) : ""
                 onActivated: workspace.compactReading = false
             }
         }
@@ -1045,7 +1081,7 @@ FocusScope {
     GrammaMenu {
         id: folderPicker
         items: ["Inbox", "Starred", "Drafts", "Sent", "Archive", "Spam", "Trash"].map(v => ({
-                    label: v,
+                    label: Labels.display(v),
                     folder: v
                 })).concat([
             {
@@ -1060,11 +1096,11 @@ FocusScope {
                 rule: true
             },
             {
-                label: "Add account",
+                label: qsTr("Add account"),
                 action: "setup"
             },
             {
-                label: "Settings",
+                label: qsTr("Settings"),
                 action: "settings"
             }
         ])
@@ -1087,29 +1123,29 @@ FocusScope {
             {label: qsTr("Restore thread")}
         ] : [
             {
-                label: "Reply"
+                label: qsTr("Reply")
             },
             {
-                label: "Reply all"
+                label: qsTr("Reply all")
             },
             {
-                label: "Forward"
+                label: qsTr("Forward")
             },
             {
-                label: "Mark unread"
+                label: qsTr("Mark unread")
             },
             {
-                label: "Star"
+                label: qsTr("Star")
             },
             {
-                label: "Archive"
+                label: qsTr("Archive")
             },
             {
                 label: qsTr("Move to Spam"),
                 available: workspace.controller.selected?.folder === "Inbox"
             },
             {
-                label: "Move to Trash",
+                label: qsTr("Move to Trash"),
                 risk: true
             }
         ].map((item, index) => Object.assign({originalIndex: index}, item)).filter(item => item.available !== false)
@@ -1138,15 +1174,15 @@ FocusScope {
         id: notice
         objectName: "mailNotice"
         onActivated: workspace.controller.act("undo")
-        onClosed: if (workspace.controller.ui.notice === text)
+        onClosed: if (workspace.noticeText === text)
             workspace.controller.act("clearNotice")
     }
     Connections {
         target: workspace.controller
 
         function onDataChanged() {
-            if (workspace.controller.ui.notice && workspace.controller.ui.notice !== notice.text)
-                notice.show(workspace.controller.ui.notice, (workspace.controller.ui.undo || workspace.controller.undoAvailable || workspace.controller.conversationUndoToken) ? "Undo" : "");
+            if (workspace.controller.ui.notice && workspace.noticeText !== notice.text)
+                notice.show(workspace.noticeText, (workspace.controller.ui.undo || workspace.controller.undoAvailable || workspace.controller.conversationUndoToken) ? qsTr("Undo") : "");
         }
     }
 }

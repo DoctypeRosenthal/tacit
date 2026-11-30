@@ -59,8 +59,18 @@ Item {
             const saved = scroll.contentY;
             session.act("select",{id:"studio"});
             waitForRendering(scroll);
+            K.Kit.reducedMotion = false;
             session.act("select",{id:"mara"});
+            if (row.html) {
+                const surface = findChild(workspace, "htmlSurface-mara");
+                tryVerify(() => surface.item?.displayReady === true);
+                waitForRendering(scroll);
+                const presentation = findChild(workspace, "htmlPresentation-mara");
+                compare(presentation.height, surface.implicitHeight);
+                compare(presentation.reveal, 1);
+            }
             tryCompare(scroll,"contentY",saved);
+            K.Kit.reducedMotion = true;
             // Metadata refreshes must not restart opening-position behavior.
             const updated = Object.assign({}, Store.find(session.data,"mara"),{unread:true});
             session.data = Store.upsertMessages(session.data,[updated]);

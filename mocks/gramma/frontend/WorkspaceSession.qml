@@ -154,12 +154,14 @@ QtObject {
         let changed = false;
         for (const [id, reply] of Object.entries(optimisticReplies)) {
             const savedId = savedDraftIds[id] || reply.draft.backendId;
-            if (!reply.sentAt || !threadMessages.some(message => message.id === savedId
+            const sent = threadMessages.find(message => message.id === savedId
                     && message.backendAccount === reply.draft.backendAccount
                     && message.backendConversation === reply.conversation
-                    && (message.folder === "Sent" || message.gmailSent)))
+                    && (message.folder === "Sent" || message.gmailSent));
+            if (!sent)
                 continue;
-            presentations[savedId] = {id, draft: reply.draft, startedAt: reply.startedAt, sentAt: reply.sentAt};
+            presentations[savedId] = {id, draft: reply.draft, startedAt: reply.startedAt,
+                sentAt: reply.sentAt || sent.timestamp};
             delete remaining[id];
             changed = true;
         }

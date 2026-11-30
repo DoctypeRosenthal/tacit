@@ -203,6 +203,11 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
             count(*) OVER (PARTITION BY ` + partition + `) AS thread_count,
             sum(starred) OVER (PARTITION BY ` + partition + `) AS thread_stars
         FROM message_list` + where + `), representatives AS (SELECT * FROM ranked WHERE rank=1) `
+	if searching {
+		// Each search hit represents one message. All thread aggregates are known.
+		cte = `WITH representatives AS (SELECT summary,date,id,1 AS thread_count,starred AS thread_stars
+			FROM message_list` + where + `) `
+	}
 	order := `date DESC,id DESC`
 	if !searching {
 		switch q.Sort {
@@ -214,7 +219,11 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 			order = `unread DESC,date DESC,id DESC`
 		}
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	db := s.db
+	if searching {
+		db = s.searchDB
+	}
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return p, err
 	}

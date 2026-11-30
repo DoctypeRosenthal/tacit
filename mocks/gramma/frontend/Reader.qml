@@ -50,12 +50,12 @@ Item {
         for (const entry of message.history ?? []) {
             const pending = pendingById.get(entry.id);
             const sent = entry.folder === "Sent" || entry.gmailSent;
-            if (pending && (!pending.sentAt || !sent))
+            if (pending && !sent)
                 continue;
             const presentation = sent ? pending ?? confirmed[entry.id] : null;
             history.push(presentation ? Object.assign({}, entry, {
                 presentation, renderId: presentation.id, sortTimestamp: presentation.startedAt,
-                timestamp: presentation.sentAt, status: "sent", from: qsTr("You"), outgoing: true,
+                timestamp: presentation.sentAt || entry.timestamp, status: "sent", from: qsTr("You"), outgoing: true,
                 to: presentation.draft.to, cc: presentation.draft.cc,
                 agent: presentation.draft.agent, edited: presentation.draft.edited
             }) : Object.assign({historical: true}, entry));
@@ -138,7 +138,9 @@ Item {
         if (changed)
             controller.messageExpansion = next;
     }
+    property string animatingMessageId: ""
     function toggleMessage(id) {
+        animatingMessageId = id;
         followOpeningPosition = false;
         controller.messageExpansion = Object.assign({}, expandedMessages, {[id]: !expandedMessages[id]});
     }
@@ -149,6 +151,7 @@ Item {
     function openSelectedMessage() {
         if (!initialized || activeThreadKey === threadKey) return;
         if (activeThreadKey) controller.threadScrollPositions.set(activeThreadKey, lastReadingY);
+        animatingMessageId = "";
         activeThreadKey = threadKey;
         restoringPosition = !!threadKey && controller.threadScrollPositions.has(threadKey);
         restoredPosition = restoringPosition ? controller.threadScrollPositions.get(threadKey) : 0;
@@ -328,9 +331,9 @@ Item {
             Layout.leftMargin: reader.textInset + reader.focusRoom
             Layout.rightMargin: reader.focusRoom
             spacing: reader.t.space.xxl
-            GrammaAction {objectName:visible ? "backToInbox" : "";visible:reader.compact;text:"Inbox";onActivated:reader.backRequested()}
-            GrammaAction {objectName:visible ? "keepDraft" : "";visible:reader.editing && !reader.showConversationHeader;text:"Close, keep the draft";onActivated:reader.controller.act("keepDraft")}
-            GrammaAction {visible:!!reader.controller.ui.attachment;text:"Back to message";onActivated:reader.controller.act("closePreview")}
+            GrammaAction {objectName:visible ? "backToInbox" : "";visible:reader.compact;text:qsTr("Inbox");onActivated:reader.backRequested()}
+            GrammaAction {objectName:visible ? "keepDraft" : "";visible:reader.editing && !reader.showConversationHeader;text:qsTr("Close, keep the draft");onActivated:reader.controller.act("keepDraft")}
+            GrammaAction {visible:!!reader.controller.ui.attachment;text:qsTr("Back to message");onActivated:reader.controller.act("closePreview")}
         }
         Rule {
             visible: reader.composing
@@ -357,8 +360,8 @@ Item {
                     onActivated: reader.backRequested()
                 }
                 Item { Layout.fillWidth: true }
-                GrammaAction {id:archiveAction;objectName:"archive";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:"Archive";onActivated:reader.controller.act("move",{folder:"Archive"})}
-                GrammaAction {objectName:"messageMore";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:"More";onActivated:more.openAt(this,width-more.implicitWidth,height)}
+                GrammaAction {id:archiveAction;objectName:"archive";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:qsTr("Archive");onActivated:reader.controller.act("move",{folder:"Archive"})}
+                GrammaAction {objectName:"messageMore";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:qsTr("More");onActivated:more.openAt(this,width-more.implicitWidth,height)}
                 GrammaAction {
                     visible: reader.inTrash
                     text: qsTr("Restore thread")
@@ -437,7 +440,7 @@ Item {
                     Headline {
                         objectName: "messageSubject"
                         Layout.fillWidth: true
-                        text:reader.controller.ui.attachment?reader.controller.ui.attachment.name:reader.composing?"New message":reader.message?.subject ?? "Choose a message"
+                        text:reader.controller.ui.attachment?reader.controller.ui.attachment.name:reader.composing?qsTr("New message"):reader.message?.subject ?? qsTr("Choose a message")
                     }
                     K.TacitText {
                         visible: reader.showConversationHeader
@@ -445,7 +448,7 @@ Item {
                         Layout.minimumWidth: 0
                         objectName: "conversationSummary"
                         readonly property int count: (reader.message?.history?.length ?? 0) + (reader.message?.outgoing ? 0 : 1) + (reader.message?.replies?.length ?? 0)
-                        text: count + " message" + (count === 1 ? "" : "s") + "  ·  " + (reader.message?.account ?? "")
+                        text: (count === 1 ? qsTr("1 message") : qsTr("%1 messages").arg(count)) + "  ·  " + (reader.message?.account ?? "")
                         size: "meta"
                         ink: "quiet"
                     }
@@ -518,7 +521,8 @@ Item {
                             }
                             textInset: reader.textInset
                             expanded: !!reader.expandedMessages[modelData.renderId ?? modelData.id]
-                            animateExpansion: !reader.preparingReply && !reader.followOpeningPosition
+                            animateExpansion: reader.animatingMessageId === (modelData.renderId ?? modelData.id)
+                                && !reader.preparingReply && !reader.followOpeningPosition
                             hasPrevious: index > 0
                             hasNext: index + 1 < reader.entries.length
                             followingTickOffset: {
@@ -691,7 +695,7 @@ Item {
                 Item {visible:parent.columns===3;Layout.fillWidth:true}
                 RowLayout {id: sendActions; Layout.alignment:Qt.AlignRight;spacing:editorFooter.actionSpacing
                 GrammaAction {objectName:"discardDraft";text:editorFooter.shortLabels ? qsTr("Move to trash") : qsTr("Move draft to Trash");onActivated:reader.discardDraft()}
-                K.Slab {tone:"default";objectName:"sendDraft";text:"Send";waiting:!reader.controller.canSend;opacity:waiting ? 0.62 : 1;onActivated: reader.editor?.sendDraft()}
+                K.Slab {tone:"default";objectName:"sendDraft";text:qsTr("Send");waiting:!reader.controller.canSend;opacity:waiting ? 0.62 : 1;onActivated: reader.editor?.sendDraft()}
                 }
             }
         }

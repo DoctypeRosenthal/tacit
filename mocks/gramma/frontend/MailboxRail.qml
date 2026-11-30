@@ -1,4 +1,5 @@
 import QtQuick
+import "mail-labels.js" as Labels
 import QtQuick.Layouts
 import Tacit.Kit as K
 
@@ -25,7 +26,7 @@ Item {
         height: rail.t.height.field + (showAgentDrafts ? agentNote.implicitHeight : 0)
         activeFocusOnTab: true
         Accessible.role: Accessible.ListItem
-        Accessible.name: count ? qsTr("%1, %2").arg(label).arg(count) : label
+        Accessible.name: count ? qsTr("%1, %2").arg(Labels.display(label)).arg(count) : Labels.display(label)
         Accessible.description: showAgentDrafts ? agentNote.label : ""
         Accessible.selected: current
         Accessible.onPressAction: pick()
@@ -65,7 +66,7 @@ Item {
 
             K.TacitText {
                 Layout.fillWidth: true
-                text: folder.label
+                text: Labels.display(folder.label)
                 elide: Text.ElideRight
                 ink: folder.lit ? "main" : "faint"
                 weight: folder.current ? "strong" : "regular"

@@ -1,4 +1,5 @@
 import QtQuick
+import "mail-labels.js" as Labels
 import QtQuick.Layouts
 import Tacit.Kit as K
 import "mail-providers.js" as Providers
@@ -44,7 +45,8 @@ Item {
         property var options:[]
         signal picked(int index)
         width:settings.columnWidth;height:rowContent.implicitHeight+settings.t.space.l*2
-        text:"";Accessible.name:label+", "+value
+        readonly property string displayValue: options.length ? Labels.display(value) : value
+        text:"";Accessible.name:label+", "+displayValue
         onActivated:if(options.length)menu.openAt(row,row.width-menu.implicitWidth,row.height)
         ColumnLayout {
             id:rowContent
@@ -52,13 +54,13 @@ Item {
             spacing:settings.t.space.s
             RowLayout {Layout.fillWidth:true;spacing:settings.t.space.l
                 K.TacitText {Layout.fillWidth:true;Layout.minimumWidth:0;wrapMode:Text.Wrap;text:row.label;ink:"sec"}
-                K.TacitText {Layout.maximumWidth:row.width*0.45;wrapMode:Text.Wrap;text:row.value;weight:"medium";ink:row.quiet?"meta":"main"}
+                K.TacitText {Layout.maximumWidth:row.width*0.45;wrapMode:Text.Wrap;text:row.displayValue;weight:"medium";ink:row.quiet?"meta":"main"}
                 K.Symbol {visible:row.options.length>0;text:"expand_more";size:settings.t.icon.rail;color:settings.t.inkMeta}
             }
             K.TacitText {visible:row.note!=="";Layout.fillWidth:true;wrapMode:Text.Wrap;text:row.note;size:"meta";ink:"meta"}
         }
         Rule {anchors.bottom:parent.bottom;width:parent.width}
-        GrammaMenu {id:menu;items:row.options.map(v=>({label:v,checked:v===row.value}));onPicked:i=>row.picked(i)}
+        GrammaMenu {id:menu;items:row.options.map(v=>({label:Labels.display(v),checked:v===row.value}));onPicked:i=>row.picked(i)}
     }
     Flickable {
         id:view;objectName:"settingsScroll"
@@ -79,7 +81,7 @@ Item {
                 columns:settings.twoColumns?2:1;columnSpacing:settings.t.space.page;rowSpacing:settings.t.space.page
             Column {
                 Layout.fillWidth:true;Layout.alignment:Qt.AlignTop;Layout.preferredWidth:settings.columnWidth;spacing:0
-                Heading {text:"Accounts"}
+                Heading {text:qsTr("Accounts")}
                 Repeater {
                     model: settings.controller.accounts
                     delegate: Setting {
@@ -184,32 +186,32 @@ Item {
                     }
                 }
                 Row {spacing:settings.t.space.xl+settings.t.space.xs/2
-                    GrammaAction {text:"Add account";onActivated:settings.controller.act("setup")}
-                    GrammaAction {visible:!settings.controller.mailboxClient;text:"Remove an account";onActivated:removeMenu.openAt(this,0,height)}
+                    GrammaAction {text:qsTr("Add account");onActivated:settings.controller.act("setup")}
+                    GrammaAction {visible:!settings.controller.mailboxClient;text:qsTr("Remove an account");onActivated:removeMenu.openAt(this,0,height)}
                 }
-                GrammaAction {visible:settings.removalEmail!=="";text:"Remove "+settings.removalEmail;risk:true;confirm:"Remove "+settings.removalEmail+" from this preview";onActivated:{settings.controller.act("removeAccount",{email:settings.removalEmail});settings.removalEmail="";}}
+                GrammaAction {visible:settings.removalEmail!=="";text:qsTr("Remove %1").arg(settings.removalEmail);risk:true;confirm:qsTr("Remove %1 from this preview").arg(settings.removalEmail);onActivated:{settings.controller.act("removeAccount",{email:settings.removalEmail});settings.removalEmail="";}}
                 Item {width:1;height:settings.t.height.action}
-                Heading {text:"Your agent";agent:true}
-                Setting {label:"Draft replies for you to review";value:settings.controller.settings.agentDrafts?"On":"Off";options:["On","Off"];onPicked:i=>settings.controller.act("setting",{key:"agentDrafts",value:i===0})}
-                Setting {visible: !settings.controller.mailboxClient;label:"Sort new mail into mailboxes";value:settings.controller.settings.agentSort?"On":"Off";options:["On","Off"];onPicked:i=>settings.controller.act("setting",{key:"agentSort",value:i===0})}
-                Setting {label:"Mail it may read";value:settings.controller.settings.agentScope;options:["Work only","Personal only","All accounts"];onPicked:i=>settings.controller.act("setting",{key:"agentScope",value:options[i]})}
-                Setting {label:"Sending";value:"Never on its own";quiet:true;note:"Your agent can prepare mail. Only you send it."}
+                Heading {text:qsTr("Your agent");agent:true}
+                Setting {label:qsTr("Draft replies for you to review");value:settings.controller.settings.agentDrafts?"On":"Off";options:["On","Off"];onPicked:i=>settings.controller.act("setting",{key:"agentDrafts",value:i===0})}
+                Setting {visible: !settings.controller.mailboxClient;label:qsTr("Sort new mail into mailboxes");value:settings.controller.settings.agentSort?"On":"Off";options:["On","Off"];onPicked:i=>settings.controller.act("setting",{key:"agentSort",value:i===0})}
+                Setting {label:qsTr("Mail it may read");value:settings.controller.settings.agentScope;options:["Work only","Personal only","All accounts"];onPicked:i=>settings.controller.act("setting",{key:"agentScope",value:options[i]})}
+                Setting {label:qsTr("Sending");value:qsTr("Never on its own");quiet:true;note:qsTr("Your agent can prepare mail. Only you send it.")}
             }
             Column {
                 Layout.fillWidth:true;Layout.alignment:Qt.AlignTop;Layout.preferredWidth:settings.columnWidth;spacing:0
-                Heading {text:"Sending"}
-                Setting {label:"Undo after sending";value:settings.controller.settings.undoSeconds+" seconds";options:["5 seconds","10 seconds","20 seconds","30 seconds"];onPicked:i=>settings.controller.act("setting",{key:"undoSeconds",value:[5,10,20,30][i]})}
-                Setting {label:"Signature for Work";value:settings.controller.settings.workSignature.replace(/\n/g,", ");onActivated:settings.editingSignature=settings.editingSignature==="workSignature"?"":"workSignature"}
-                K.TextArea {visible:settings.editingSignature==="workSignature";width:parent.width;label:"Signature for Work";text:settings.controller.settings.workSignature;onEdited:{const value=text;Qt.callLater(function(){settings.controller.act("setting",{key:"workSignature",value:value});});}onDismissed:settings.editingSignature=""}
-                Setting {label:"Signature for Personal";value:settings.controller.settings.personalSignature.replace(/\n/g,", ");onActivated:settings.editingSignature=settings.editingSignature==="personalSignature"?"":"personalSignature"}
-                K.TextArea {visible:settings.editingSignature==="personalSignature";width:parent.width;label:"Signature for Personal";text:settings.controller.settings.personalSignature;onEdited:{const value=text;Qt.callLater(function(){settings.controller.act("setting",{key:"personalSignature",value:value});});}onDismissed:settings.editingSignature=""}
+                Heading {text:qsTr("Sending")}
+                Setting {label:qsTr("Undo after sending");value:qsTr("%1 seconds").arg(settings.controller.settings.undoSeconds);options:[5,10,20,30].map(n => qsTr("%1 seconds").arg(n));onPicked:i=>settings.controller.act("setting",{key:"undoSeconds",value:[5,10,20,30][i]})}
+                Setting {label:qsTr("Signature for Work");value:settings.controller.settings.workSignature.replace(/\n/g,", ");onActivated:settings.editingSignature=settings.editingSignature==="workSignature"?"":"workSignature"}
+                K.TextArea {visible:settings.editingSignature==="workSignature";width:parent.width;label:qsTr("Signature for Work");text:settings.controller.settings.workSignature;onEdited:{const value=text;Qt.callLater(function(){settings.controller.act("setting",{key:"workSignature",value:value});});}onDismissed:settings.editingSignature=""}
+                Setting {label:qsTr("Signature for Personal");value:settings.controller.settings.personalSignature.replace(/\n/g,", ");onActivated:settings.editingSignature=settings.editingSignature==="personalSignature"?"":"personalSignature"}
+                K.TextArea {visible:settings.editingSignature==="personalSignature";width:parent.width;label:qsTr("Signature for Personal");text:settings.controller.settings.personalSignature;onEdited:{const value=text;Qt.callLater(function(){settings.controller.act("setting",{key:"personalSignature",value:value});});}onDismissed:settings.editingSignature=""}
                 Item {width:1;height:settings.t.height.action}
-                Heading {text:"Reading"}
+                Heading {text:qsTr("Reading")}
                 Setting {
                     objectName: "textMailColourSetting"
                     readonly property var inks: ["main", "sec", "meta", "faint", "smart"]
                     label: qsTr("Font colour")
-                    options: ["inkMain", "inkSec", "inkMeta", "inkFaint", qsTr("Smart")]
+                    options: [qsTr("inkMain"), qsTr("inkSec"), qsTr("inkMeta"), qsTr("inkFaint"), qsTr("Smart")]
                     value: options[inks.indexOf(settings.controller.settings.bodyInk)]
                     onPicked: index => settings.controller.act("setting", {key: "bodyInk", value: inks[index]})
                 }
@@ -221,15 +223,15 @@ Item {
                     value: options[modes.indexOf(settings.controller.settings.htmlBackground)]
                     onPicked: index => settings.controller.act("setting", {key: "htmlBackground", value: modes[index]})
                 }
-                Setting {label:"Pictures from the web";value:settings.controller.settings.pictures;note:"Pictures in mail can tell the sender when you opened it.";options:["Ask first","Never","Always"];onPicked:i=>settings.controller.act("setting",{key:"pictures",value:options[i]})}
+                Setting {label:qsTr("Pictures from the web");value:settings.controller.settings.pictures;note:qsTr("Pictures in mail can tell the sender when you opened it.");options:["Ask first","Never","Always"];onPicked:i=>settings.controller.act("setting",{key:"pictures",value:options[i]})}
                 Item {width:1;height:settings.t.height.action}
-                Heading {text:"Notifications"}
-                Setting {label:"New mail";value:settings.controller.settings.notifications;options:["From people only","All new mail","Off"];onPicked:i=>settings.controller.act("setting",{key:"notifications",value:options[i]})}
+                Heading {text:qsTr("Notifications")}
+                Setting {label:qsTr("New mail");value:settings.controller.settings.notifications;options:["From people only","All new mail","Off"];onPicked:i=>settings.controller.act("setting",{key:"notifications",value:options[i]})}
                 Item {width:1;height:settings.t.height.action}
-                Heading {text:"Accessibility"}
+                Heading {text:qsTr("Accessibility")}
                 Item {width:parent.width;height:settings.t.height.row
-                    K.TacitText {anchors.verticalCenter:parent.verticalCenter;text:"Reduce motion";ink:"sec"}
-                    K.Switch {objectName:"reduceMotion";anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;label:"Reduce motion";checked:settings.controller.settings.reducedMotion;onToggled:v=>settings.controller.act("setting",{key:"reducedMotion",value:v})}
+                    K.TacitText {anchors.verticalCenter:parent.verticalCenter;text:qsTr("Reduce motion");ink:"sec"}
+                    K.Switch {objectName:"reduceMotion";anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;label:qsTr("Reduce motion");checked:settings.controller.settings.reducedMotion;onToggled:v=>settings.controller.act("setting",{key:"reducedMotion",value:v})}
                 }
             }
         }

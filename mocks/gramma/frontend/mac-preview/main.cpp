@@ -1,4 +1,6 @@
 #include "PreviewMailbox.h"
+#include "MailLanguage.h"
+#include <QActionGroup>
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -105,6 +107,9 @@ int main(int argc, char *argv[])
     window.setMinimumSize(QSize(400, 400));
     window.resize(1320, 780);
 
+    MailLanguage language;
+    QString languageChoice = QStringLiteral("auto");
+    language.apply(languageChoice, nullptr);
     PreviewFiles files;
     PreviewMailbox mailbox;
     std::unique_ptr<QQmlEngine> engine;
@@ -118,6 +123,7 @@ int main(int argc, char *argv[])
 
     const auto loadScene = [&](bool keepState) {
         auto nextEngine = std::make_unique<QQmlEngine>();
+        language.apply(languageChoice, nextEngine.get());
         nextEngine->addImportPath(imports.absolutePath());
         auto *context = nextEngine->rootContext();
         context->setContextProperty("previewFiles", &files);
@@ -198,11 +204,31 @@ int main(int argc, char *argv[])
     emoji->setShortcut(QKeySequence(Qt::CTRL | Qt::META | Qt::Key_Space));
     auto *preview = menuBar.addMenu(QObject::tr("Preview"));
     const auto simulate = [&](const QString &label, const QString &action) {
-        preview->addAction(label, &window, [&, action] {
+        return preview->addAction(label, &window, [&, action] {
             QMetaObject::invokeMethod(scene.get(), "simulate", Q_ARG(QVariant, QVariant(action)));
         });
     };
-    simulate(QObject::tr("Settings"), "settings");
+    auto *settingsAction = simulate(QObject::tr("Settings"), "settings");
+
+    auto *languages = preview->addMenu(QObject::tr("Language"));
+    auto *languageGroup = new QActionGroup(languages);
+    const auto addLanguage = [&](const QString &label, const QString &choice) {
+        auto *action = languages->addAction(label);
+        languageGroup->addAction(action);
+        action->setCheckable(true);
+        action->setChecked(choice == languageChoice);
+        QObject::connect(action, &QAction::triggered, &window, [&, choice] {
+            languageChoice = choice;
+            language.apply(choice, engine.get());
+        });
+        return action;
+    };
+    auto *systemLanguage = addLanguage(QObject::tr("System language"), "auto");
+    addLanguage(QStringLiteral("Deutsch"), "de");
+    addLanguage(QStringLiteral("English"), "en");
+
+    addLanguage(QStringLiteral("Bahasa Indonesia"), "id");
+    addLanguage(QStringLiteral("हिन्दी"), "hi");
 
     auto *palettes = preview->addMenu(QObject::tr("Palette"));
     const auto selectPalette = [&](const QString &name) {
@@ -210,13 +236,29 @@ int main(int argc, char *argv[])
         refreshWatch();
         loadScene(true);
     };
-    palettes->addAction(QObject::tr("Dusk"), &window, [&] { selectPalette("dusk"); });
-    palettes->addAction(QObject::tr("Moss"), &window, [&] { selectPalette("moss"); });
-    palettes->addAction(QObject::tr("Open colors.json…"), &window, [&] {
+    auto *dusk = palettes->addAction(QObject::tr("Dusk"), &window, [&] { selectPalette("dusk"); });
+    auto *moss = palettes->addAction(QObject::tr("Moss"), &window, [&] { selectPalette("moss"); });
+    auto *openColors = palettes->addAction(QObject::tr("Open colors.json…"), &window, [&] {
         const auto path = QFileDialog::getOpenFileName(nullptr, QObject::tr("Open palette"), {}, "JSON (*.json)");
         if (!path.isEmpty())
             selectPalette(path);
     });
+
+    const auto translateMenu = [&] {
+        edit->setTitle(QObject::tr("Edit"));
+        emoji->setText(QObject::tr("Emoji && Symbols"));
+        preview->setTitle(QObject::tr("Preview"));
+        settingsAction->setText(QObject::tr("Settings"));
+        languages->setTitle(QObject::tr("Language"));
+        systemLanguage->setText(QObject::tr("System language"));
+        palettes->setTitle(QObject::tr("Palette"));
+        dusk->setText(QObject::tr("Dusk"));
+        moss->setText(QObject::tr("Moss"));
+        openColors->setText(QObject::tr("Open colors.json…"));
+        window.setTitle(QObject::tr("gràmma · Mac preview"));
+    };
+    QObject::connect(languageGroup, &QActionGroup::triggered, &window, translateMenu, Qt::QueuedConnection);
+    translateMenu();
 
     window.show();
     installMacWindowMaterial(window, scene->property("groundRadius").toReal());

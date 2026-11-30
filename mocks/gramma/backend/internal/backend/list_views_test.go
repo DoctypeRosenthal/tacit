@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func viewIDs(p ViewPage) []string {
@@ -84,6 +86,33 @@ func contractStore(t *testing.T) (*Store, listContract) {
 	}
 	return s, fixture
 }
+func TestSearchSeesCommittedMailDuringWrite(t *testing.T) {
+	s, fixture := contractStore(t)
+	test := fixture.Searches[0]
+	tx, err := s.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("UPDATE messages SET mailbox='Drafts' WHERE id=?", test.IDs[0]); err != nil {
+		t.Fatal(err)
+	}
+	readCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	query := ViewQuery{Query: Query{Search: test.Term}}
+	page, err := s.ListView(readCtx, query)
+	if err != nil || !reflect.DeepEqual(viewIDs(page), test.IDs) {
+		t.Fatalf("search during write: %v, %v", viewIDs(page), err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	page, err = s.ListView(ctx, query)
+	if err != nil || !reflect.DeepEqual(viewIDs(page), test.IDs[1:]) {
+		t.Fatalf("search after commit: %v, %v", viewIDs(page), err)
+	}
+}
+
 func TestListViewExplicitContract(t *testing.T) {
 	s, fixture := contractStore(t)
 	for _, test := range fixture.Cases {

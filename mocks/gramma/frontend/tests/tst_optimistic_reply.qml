@@ -80,7 +80,11 @@ Item {
             compare(Object.keys(session.optimisticReplies).length, 0);
         }
 
-        function test_confirmedReplyRemainsUntilItsThreadLoads() {
+        function test_confirmedReplyRemainsUntilItsThreadLoads_data() {
+            return [{tag: "job confirmed", job: true}, {tag: "missed status update", job: false}];
+        }
+        function test_confirmedReplyRemainsUntilItsThreadLoads(row) {
+            cache.invalidate();
             const session = createTemporaryObject(sessionComponent, this);
             const client = createTemporaryObject(clientComponent, this);
             session.mailboxClient = client;
@@ -103,13 +107,16 @@ Item {
             tryVerify(() => surface.item?.ready);
             const document = findChild(surface, "liteHtmlDocument");
             verify(document);
+            waitForRendering(surface);
             const layoutRevision = document.layoutRevision;
             client.draftSaved(id, "saved-reply");
             const sentAt = "2026-01-01T12:01:00Z";
-            client.outboxChanged({id: "job", message_id: "saved-reply", state: "sent", sent_at: sentAt});
-            compare(session.optimisticReplies[id].sentAt, Date.parse(sentAt));
+            if (row.job) {
+                client.outboxChanged({id: "job", message_id: "saved-reply", state: "sent", sent_at: sentAt});
+                compare(session.optimisticReplies[id].sentAt, Date.parse(sentAt));
+            }
             compare(findChild(reader, "htmlSurface-" + id), surface);
-            verify(!findChild(reader, "deliveryStatus-" + id).text.includes("Sending"));
+            compare(findChild(reader, "deliveryStatus-" + id).text.includes("Sending"), !row.job);
             client.threadLoaded(session.threadQuery.revision, [original], true);
             verify(session.optimisticReplies[id]);
             client.threadLoaded(session.threadQuery.revision, [original, {
@@ -118,6 +125,7 @@ Item {
                 body_text: "Keep this reply in the thread.", date: sentAt
             }], true);
             tryVerify(() => !session.optimisticReplies[id]);
+            compare(session.confirmedReplyPresentations["saved-reply"].sentAt, Date.parse(sentAt));
             compare(session.confirmedReplyPresentations["saved-reply"].id, id);
             compare(session.messageExpansion[id], true);
             compare(findChild(reader, "htmlSurface-saved-reply"), surface);

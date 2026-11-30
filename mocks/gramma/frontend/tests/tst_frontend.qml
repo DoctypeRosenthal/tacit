@@ -618,7 +618,60 @@ Item {
             verify(!button("loadImages-studio").visible);
         }
 
-        function test_htmlFadesWithoutHeightAnimation() {
+        function test_threadCrossfadeKeepsNewLayoutStable_data() {
+            return [{tag: "plain text", html: false}, {tag: "cached HTML", html: true}];
+        }
+
+        function test_threadCrossfadeKeepsNewLayoutStable(row) {
+            const data = Fixture.initial("read");
+            const mail = Store.find(data, "studio");
+            mail.body = "Long message paragraph.\n\n".repeat(100);
+            mail.bodyHtml = row.html ? "<p>Long message paragraph.</p>".repeat(100) : "";
+            state.data = data;
+            K.Kit.reducedMotion = false;
+            waitForRendering(workspace);
+            const snapshot = button("threadTransitionSnapshot");
+            const reader = button("threadReader");
+            const scroll = button("readingScroll");
+            let cachedDocument = null;
+            let savedPosition = 0;
+            // Visit, leave, and return through the normal list-selection entry point.
+            for (const id of ["studio", "mara", "studio"]) {
+                workspace.openMessage(id);
+                tryVerify(() => state.ui.selected === id);
+                tryVerify(() => snapshot.opacity > 0 && snapshot.opacity < 1);
+                verify(reader.opacity > 0 && reader.opacity < 1);
+                const header = button("messageHeader-" + id);
+                const body = button("messageBody-" + id);
+                const headerHeight = header.height, bodyHeight = body.height;
+                const position = scroll.contentY;
+                wait(30);
+                compare(header.height, headerHeight);
+                compare(body.height, bodyHeight);
+                compare(scroll.contentY, position);
+                tryCompare(snapshot, "visible", false);
+                compare(reader.opacity, 1);
+                verify(reader.enabled);
+                if (id !== "studio") continue;
+                if (row.html) {
+                    const document = button("htmlSurface-studio").item;
+                    verify(document.displayReady);
+                    if (cachedDocument) compare(document, cachedDocument);
+                    cachedDocument = document;
+                }
+                if (savedPosition) {
+                    compare(scroll.contentY, savedPosition);
+                } else {
+                    scroll.movementStarted();
+                    scroll.contentY = 120;
+                    savedPosition = scroll.contentY;
+                    compare(savedPosition, 120);
+                    waitForRendering(scroll);
+                }
+            }
+        }
+
+        function test_htmlAppearsAtFullHeightForThreadCrossfade() {
             K.Kit.reducedMotion = false;
             const data = Fixture.initial("read");
             Store.find(data, "studio").bodyHtml = "<p>HTML message</p>".repeat(30);
@@ -627,7 +680,7 @@ Item {
 
             const body = button("messageBody-studio");
             const presentation = button("htmlPresentation-studio");
-            tryVerify(() => presentation.reveal > 0 && presentation.reveal < 1);
+            tryCompare(presentation, "reveal", 1);
             verify(body.height > 0);
             const height = presentation.height;
             tryCompare(presentation, "reveal", 1);

@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Gramma.Mailbox
 import Tacit.Kit as K
 import ".." as Mail
 import "fixtures/mailbox.js" as Fixture
@@ -10,6 +11,7 @@ Item {
     width: 1280; height: 972
     Mail.WorkspaceSession { id: session; agentInk: K.Kit.tokens.accent }
     Mail.Workspace { id: workspace; anchors.fill: parent; controller: session }
+    MailLanguage { id: language }
     TestCase {
         name: "MailScopeLabels"
         when: windowShown
@@ -21,6 +23,40 @@ Item {
             data.ui.rail = true;
             session.data = Store.replaceBackendView(data, rows, Store.backendViewKey("Inbox", "All accounts", "All mail", "Newest first", "CATEGORY_PERSONAL"));
             wait(40);
+        }
+        function test_switchLanguageDuringSearch() {
+            session.act("search", {text: "palettes"});
+            session.act("searchFilter", {value: "Unread"});
+            const row = {id: "language-hit", account_id: "work", conversation_id: "thread",
+                from: {email: "test@example.test"}, subject: "Palettes", mailbox: "Inbox",
+                date: "2026-01-01T12:00:00Z", unread: true};
+            session.applySearchResults([row], true);
+            const caption = findChild(workspace, "mailboxCaption");
+            const filter = findChild(workspace, "searchFilter");
+            try {
+                language.select("de_AT");
+                compare(filter.text, "Ungelesen");
+                compare(caption.text, "1 Treffer · Alle Konten, alle Ordner");
+                compare(session.ui.query, "palettes");
+                compare(session.ui.searchFilter, "Unread");
+                language.select("id_ID");
+                compare(filter.text, "Belum dibaca");
+                compare(caption.text, "1 hasil · Semua akun, semua folder");
+                language.select("hi_IN");
+                compare(filter.text, "अपठित");
+                compare(caption.text, "1 परिणाम · सभी खाते, सभी फ़ोल्डर");
+                compare(session.ui.query, "palettes");
+                compare(session.ui.searchFilter, "Unread");
+                language.select("en");
+                compare(filter.text, "Unread");
+                compare(caption.text, "1 result · All accounts, all folders");
+                session.applySearchResults([], true);
+                compare(caption.text, "0 results · All accounts, all folders");
+                language.select("de");
+                compare(caption.text, "0 Treffer · Alle Konten, alle Ordner");
+            } finally {
+                language.select("en");
+            }
         }
         function test_categoryCountsExplicitlyDescribeEntireInbox() {
             const caption = findChild(workspace, "mailboxCaption");

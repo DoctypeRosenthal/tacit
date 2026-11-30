@@ -1,4 +1,5 @@
 import QtQuick
+import "mail-labels.js" as Labels
 import QtQuick.Layouts
 import Tacit.Kit as K
 import "mail-store.js" as MailStore
@@ -57,6 +58,7 @@ Column {
     property real senderRowHeight: t.space.page + (expanded ? t.space.m : 0)
 
     Behavior on senderRowHeight {
+        enabled: message.animateExpansion
         NumberAnimation {
             duration: K.Kit.ms(K.Kit.motion(message.expanded ? "arriveSmall" : "leave").ms)
             easing.type: Easing.BezierSpline
@@ -76,7 +78,7 @@ Column {
     readonly property bool previewWaitingToSend: entry.status === "queued" && !controller.mailboxClient
     readonly property bool hasQuotedHistory: (htmlBody.active && !htmlBody.failed
         ? bodyParts?.html : bodyParts?.text)?.some(part => part.kind === "quotedHistory") ?? false
-    readonly property bool layoutPending: htmlBody.loading || htmlArrival.running
+    readonly property bool layoutPending: htmlBody.loading
     readonly property real tickY: Math.round(senderRowHeight / 2)
     readonly property string senderInk: expanded ? "main" : "meta"
     readonly property string recipientAddresses: {
@@ -193,7 +195,12 @@ Column {
                         if (!Number.isFinite(message.entry.timestamp))
                             return message.entry.date ?? "";
                         const date = new Date(message.entry.timestamp);
-                        return MailStore.threadDay(date, new Date()) + " " + Qt.formatTime(date, "HH:mm");
+                        const now = new Date();
+                        const day = MailStore.threadDay(date, now);
+                        const locale = Qt.locale(Qt.uiLanguage || "en");
+                        const label = ["Today", "Yesterday"].includes(day) ? Labels.display(day)
+                            : locale.toString(date, day.includes(" ") ? (date.getFullYear() === now.getFullYear() ? "dddd d MMMM" : "dddd d MMMM yyyy") : "dddd");
+                        return label + " " + Qt.formatTime(date, "HH:mm");
                     }
                     }
                 }
@@ -479,26 +486,7 @@ Column {
                     }
                 ]
 
-                transitions: Transition {
-                    id: htmlArrival
-                    to: "ready"
-                    SequentialAnimation {
-                        NumberAnimation {
-                            target: htmlPresentation
-                            property: "height"
-                            duration: message.animateExpansion ? K.Kit.ms(K.Kit.motion("arriveSmall").ms) : 0
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: K.Kit.motion("arriveSmall").curve
-                        }
-                        NumberAnimation {
-                            target: htmlPresentation
-                            property: "reveal"
-                            duration: K.Kit.ms(K.Kit.motion("fade").ms)
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: K.Kit.motion("fade").curve
-                        }
-                    }
-                }
+
             }
 
             SelectableMailText {
@@ -521,7 +509,7 @@ Column {
                 visible: message.hasQuotedHistory
                 label: message.quotedHistoryExpanded ? qsTr("Hide expanded content") : qsTr("Show clipped content")
                 tip: label
-                onActivated: message.controller.setQuotedHistoryExpanded(message.renderId, !message.quotedHistoryExpanded)
+                onActivated: { quotedTextBody.userToggled = true; message.controller.setQuotedHistoryExpanded(message.renderId, !message.quotedHistoryExpanded); }
 
                 K.Symbol {
                     objectName: "quotedHistoryChevron-" + message.entry.id
@@ -550,6 +538,12 @@ Column {
 
             MessageBody {
                 id: quotedTextBody
+                property bool userToggled: false
+                Connections {
+                    target: message
+                    function onRenderIdChanged() { quotedTextBody.userToggled = false; }
+                }
+                animateExpansion: userToggled
                 objectName: "quotedHistoryBlock-" + message.entry.id
                 width: parent.width
                 expanded: message.quotedHistoryExpanded && quotedTextBody.expandedHeight > 0

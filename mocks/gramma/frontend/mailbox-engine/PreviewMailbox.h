@@ -21,6 +21,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QObject>
+#include <QPointer>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QCryptographicHash>
@@ -343,8 +344,16 @@ public:
         });
     }
 
+    Q_INVOKABLE void cancelSearch()
+    {
+        latestSearchRevision = -1;
+        if (searchReply && searchReply->isRunning())
+            searchReply->abort();
+    }
+
     Q_INVOKABLE void search(const QString &query, int revision, const QString &filter = QStringLiteral("All mail"))
     {
+        cancelSearch();
         latestSearchRevision = revision;
         const auto route = "/v1/messages?view=1&search=1&q=" + encode(query) + "&filter=" + encode(filter) + "&sort=Newest%20first";
         loadPages(route, {}, [this, revision](const QVariantList &messages, bool ok) {
@@ -547,6 +556,8 @@ private:
                          const std::function<void(const QJsonObject &)> &progress = {})
     {
         auto *reply = localRequest(method, route, changes, timeout.toInt() * 1000);
+        if (route.startsWith("/v1/messages?view=1&search=1&"))
+            searchReply = reply;
         const auto lastEvent = std::make_shared<QJsonDocument>();
         const auto readEvents = [reply, lastEvent, progress] {
             while (reply->canReadLine()) {
@@ -623,6 +634,7 @@ private:
     }
 
     int latestSearchRevision = 0;
+    QPointer<QNetworkReply> searchReply;
     int latestMailboxRevision = 0;
 
     void loadPages(const QString &route, QVariantList messages,
@@ -703,7 +715,11 @@ private:
             [this, id](const QJsonObject &job, bool ok) {
                 pollingJobs.remove(id);
                 if (!ok) {
-                    emit failed();
+                    const auto previous = knownJobs.value(id).value("state").toString();
+                    if (previous == "queued" || previous == "sending")
+                        QTimer::singleShot(2000, this, [this, id] { pollJob(id); });
+                    else
+                        emit failed();
                     return;
                 }
                 publishJob(job.toVariantMap());
