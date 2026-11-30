@@ -56,6 +56,7 @@ QtObject {
         prefetchRows: reader.visibleRows
         account: reader.selectedRow?.backendAccount ?? ""
         conversation: reader.selectedRow?.backendConversation ?? ""
+        selectedId: reader.selectedRow?.id ?? ""
     }
     property var pendingSends: ({})
     readonly property var threadMessages: Store.mailboxRows(data.accounts, threadQuery.messages, pendingSends)
@@ -63,8 +64,11 @@ QtObject {
         if (!selectedRow)
             return null;
         const current = threadMessages.find(message => message.id === selectedRow.id);
-        if (!current)
-            return data.ui.view === "read" && threadQuery.loading && !threadQuery.messages.length ? null : selectedRow;
+        if (!current) {
+            if (data.ui.view === "read" && threadQuery.loading)
+                return null;
+            return threadQuery.key ? Object.assign({}, selectedRow, {bodyPreview: true}) : selectedRow;
+        }
         return Object.assign({}, selectedRow, {
             body: current.body,
             bodyHtml: current.bodyHtml,

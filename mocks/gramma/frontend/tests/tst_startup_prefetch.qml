@@ -11,6 +11,7 @@ Item {
         property bool enabled: false
         property int mailboxRequests: 0
         property int threadRequests: 0
+        property string recoveredMessageId: ""
         property int searchRequests: 0
         property string imageConsentMessage: ""
         property int lastPrefetchTicket: 0
@@ -29,6 +30,7 @@ Item {
         signal threadPrefetched(int ticket, var messages, bool ok)
         signal threadPrefetchImagesLoaded(int ticket, var messages)
         signal threadMessageLoaded(int revision, var message)
+        signal threadMessageRecovered(int revision, string id, var message, bool ok)
         signal threadLoaded(int revision, var messages, bool ok)
         signal mailboxInvalidated()
         signal mailboxFirstPage(int revision, var messages)
@@ -54,6 +56,7 @@ Item {
         }
         function loadDrafts(account, revision) {}
         function loadThread(account, conversation, revision) { ++threadRequests; }
+        function loadThreadMessage(id, revision) { recoveredMessageId = id; }
         function prefetchThread(account, conversation, ticket) { lastPrefetchTicket = ticket; }
         function loadThreadImages(messages, revision) { hydratedMessages = messages; }
         function search(query, revision) { ++searchRequests; }
@@ -70,6 +73,8 @@ Item {
         when: windowShown
         function init() {
             client.enabled = false;
+            session.threadQuery.prefetchTimer.stop();
+            client.recoveredMessageId = "";
             client.mailboxRequests = 0; client.searchRequests = 0;
             session.threadQuery.pending.clear(); session.threadQuery.resetPrefetch();
             session.data = Store.emptyMailbox(); session.messageExpansion = {};
@@ -97,6 +102,41 @@ Item {
             tryCompare(client, "searchRequests", before + 1);
             client.replySearch(session.searchQuery.revision, entries, true);
         }
+        function test_incompleteThreadLoadsFullFooterAndForwardedQuote_data() {
+            return [{tag: "failed request", ok: false}, {tag: "missing selected mail", ok: true}];
+        }
+
+        function test_incompleteThreadLoadsFullFooterAndForwardedQuote(row) {
+            const footer = "Legal notice. ".repeat(45) + "End of legal footer.";
+            const quote = "<blockquote><p>Forwarded message</p><p>Original correspondence.</p></blockquote>";
+            const content = "<p>New reply.</p><p>" + footer + "</p>";
+            const summary = Object.assign(message(row.ok ? "missing-footer-and-forward" : "failed-footer-and-forward"), {
+                body_text: ("New reply. " + footer).slice(0, 512),
+                has_html: true
+            });
+            session.data = Queries.fromMailbox(session.data, [summary]);
+            session.act("select", {id: summary.id});
+            const query = session.threadQuery;
+            client.threadLoaded(query.revision, [], row.ok);
+            tryCompare(client, "recoveredMessageId", summary.id);
+            compare(session.selected, null);
+            client.threadMessageRecovered(query.revision, summary.id, Object.assign({}, summary, {
+                body_text: "New reply. " + footer,
+                body_html: content + quote,
+                body_parts: {html: [{kind: "content", content}, {kind: "quotedHistory", content: quote}]}
+            }), true);
+            tryVerify(() => session.selected?.body.endsWith("End of legal footer."));
+            const action = findChild(workspace, "quotedHistory-" + summary.id);
+            verify(action && action.visible);
+            tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0);
+            const renderer = findChild(workspace, "liteHtmlDocument");
+            verify(renderer.html.includes("End of legal footer."));
+            const collapsedHeight = renderer.documentHeight;
+            action.activated();
+            tryVerify(() => renderer.documentHeight > collapsedHeight);
+            verify(renderer.html.includes("Original correspondence."));
+        }
+
         function test_visibleThreadsArePrefetchedAtStartupWithoutScrolling() {
             const entries = [];
             for (let i = 0; i < 120; ++i) entries.push(message("startup-" + i));

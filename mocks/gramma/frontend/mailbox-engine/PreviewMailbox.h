@@ -293,6 +293,21 @@ public:
         });
     }
 
+    Q_INVOKABLE void loadThreadMessage(const QString &id, int revision)
+    {
+        requestDocument("GET", "/v1/messages/" + encode(id), {},
+            [this, id, revision](const QJsonDocument &document, bool ok) {
+                const auto message = document.object().toVariantMap();
+                if (!ok || message.value("id").toString() != id) {
+                    emit threadMessageRecovered(revision, id, {}, false);
+                    return;
+                }
+                loadInlineImages({message}, 0, 0, [this, id, revision](const QVariantList &messages) {
+                    emit threadMessageRecovered(revision, id, messages.first().toMap(), true);
+                });
+            });
+    }
+
     Q_INVOKABLE void prefetchThread(const QString &account, const QString &conversation, int ticket)
     {
         requestThread(account, conversation, [this, ticket](const QVariantList &messages, bool ok) {
@@ -857,6 +872,7 @@ signals:
     void threadLoaded(int revision, const QVariantList &messages, bool ok);
     void threadPrefetched(int ticket, const QVariantList &messages, bool ok);
     void threadPrefetchImagesLoaded(int ticket, const QVariantList &messages);
+    void threadMessageRecovered(int revision, const QString &id, const QVariantMap &message, bool ok);
     void threadMessageLoaded(int revision, const QVariantMap &message);
     void searchFirstPage(int revision, const QVariantList &messages);
     void addressSuggestionsLoaded(int revision, const QVariantList &addresses);

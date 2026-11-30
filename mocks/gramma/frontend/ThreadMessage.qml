@@ -292,6 +292,12 @@ Column {
                 }
             }
 
+            GrammaAction {
+                visible: message.entry.bodyPreview === true
+                text: qsTr("Could not load the full message. Try again")
+                onActivated: message.controller.threadQuery.refresh()
+            }
+
             K.TacitText {
                 visible: !!message.entry.excerpt
                 text: qsTr("Excerpt from the original message")
