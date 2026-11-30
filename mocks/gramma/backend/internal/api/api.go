@@ -293,7 +293,7 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 			}
 		}
 		if q.Get("view") == "1" {
-			v, e := store.ListView(r.Context(), backend.ViewQuery{Query: query, SearchMode: q.Get("search") == "1", GmailCategory: q.Get("gmail_category"), Filter: q.Get("filter"), Sort: q.Get("sort"), Generation: q.Get("generation"), Locale: q.Get("locale"), SelectedID: q.Get("selected_id")})
+			v, e := store.ListView(r.Context(), backend.ViewQuery{Query: query, SearchMode: q.Get("search") == "1", Snapshot: q.Get("snapshot") == "1", GmailCategory: q.Get("gmail_category"), Filter: q.Get("filter"), Sort: q.Get("sort"), Generation: q.Get("generation"), Locale: q.Get("locale"), SelectedID: q.Get("selected_id")})
 			respond(w, v, e)
 			return
 		}

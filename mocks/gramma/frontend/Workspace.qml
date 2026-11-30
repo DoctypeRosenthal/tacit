@@ -925,8 +925,13 @@ FocusScope {
         visible: !workspace.waitingForStartupAccounts && workspace.controller.ui.view === "settings" && !workspace.removingLocalMail
         anchors.fill: parent
         controller: workspace.controller
+        googleReconnectPending: accountSetup.oauthProvider === "Google"
+        googleReconnectError: accountSetup.googleFailure
+        onGoogleReconnectRequested: accountSetup.beginOAuth("Google")
+        onGoogleReconnectCanceled: accountSetup.cancelSignIn()
     }
     AccountSetup {
+        id: accountSetup
         anchors.fill: parent
         visible: !workspace.waitingForStartupAccounts && workspace.selectingProvider
             && (!workspace.firstImport || workspace.managingImport) && !workspace.removingLocalMail
@@ -944,7 +949,8 @@ FocusScope {
     }
     Column {
         id: mailProgress
-        visible: (workspace.firstImport && !workspace.managingImport) || workspace.removingLocalMail
+        visible: (workspace.firstImport && !workspace.managingImport && workspace.controller.ui.view !== "settings")
+            || workspace.removingLocalMail
         objectName: "firstMailImport"
         anchors.centerIn: parent
         width: Math.max(0, Math.min(workspace.t.width.panel, parent.width - 2 * workspace.t.space.xl))

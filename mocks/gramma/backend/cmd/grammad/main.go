@@ -60,7 +60,11 @@ func run() error {
 		return e
 	}
 	defer listener.Close()
-	store, e := backend.Open(filepath.Join(data, "mail.sqlite"))
+	worker, e := os.Executable()
+	if e != nil {
+		return e
+	}
+	store, e := backend.OpenWithPDFWorker(filepath.Join(data, "mail.sqlite"), worker)
 	if e != nil {
 		return e
 	}
@@ -143,6 +147,12 @@ func run() error {
 	return e
 }
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == backend.PDFWorkerCommand {
+		if err := backend.ExtractPDFText(context.Background(), os.Stdin, os.Stdout); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	if e := run(); e != nil {
 		log.Fatal(e)
 	}

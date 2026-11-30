@@ -42,6 +42,9 @@ Item {
         signal sendRejected(string draftId)
         signal failed()
         function loadAccounts() {}
+        property int googleConnectRequests: 0
+        function connectGoogleAccount() { ++googleConnectRequests; }
+        function cancelGoogleAccount() {}
         function allowMessageImages(id) { imageConsentMessage = id; }
         function imagePolicy(id, policy, revision) {}
         function replyMailbox(revision, messages, ok) {
@@ -231,6 +234,33 @@ Item {
             verify(!findChild(workspace, "provider-Google").visible);
             verify(session.syncStatusByAccount[account.id].googleSignInAgain);
             compare(session.connectedAccounts.length, 1);
+        }
+
+        function test_disconnectedGoogleAccountCanSignInAgain() {
+            const workspace = createTemporaryObject(workspaceComponent, fixture);
+            verify(workspace);
+            const fastmail = {id: "fastmail", email: "mail@fastmail.com", provider: "managed-jmap"};
+            const google = {id: "google", email: "mail@googlemail.com", provider: "offline-imap"};
+            client.accountsLoaded([fastmail, google], true);
+            session.act("settings");
+            const signIn = findChild(workspace, "googleSignInAgain");
+            verify(signIn.visible);
+            const previous = client.googleConnectRequests;
+            signIn.activated();
+            compare(client.googleConnectRequests, previous + 1);
+            compare(session.ui.view, "settings");
+            verify(!findChild(workspace, "provider-Google").visible);
+            const cancel = findChild(workspace, "cancelGoogleReconnect");
+            verify(cancel.visible);
+            cancel.activated();
+            verify(!cancel.visible);
+            compare(session.ui.view, "settings");
+
+            signIn.activated();
+            client.internetAccountConnected(true, "", google.id);
+            compare(session.ui.view, "settings");
+            verify(!cancel.visible);
+            verify(!findChild(workspace, "firstMailImport").visible);
         }
 
         function test_googleReconnectActionFollowsSignInStatus() {

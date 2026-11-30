@@ -158,10 +158,19 @@ Item {
                 const send = control("sendDraft");
                 tryVerify(() => send.enabled);
                 const scroll = control("readingScroll");
-                // Explicit user scrolling takes over from initial header positioning.
-                scroll.movementStarted();
-                scroll.contentY = Math.max(0, scroll.contentHeight - scroll.height);
-                verify(waitForRendering(send));
+                const buttonIsInViewport = () => {
+                    const center = send.mapToItem(scroll, send.width / 2, send.height / 2);
+                    return send.visible && send.enabled && center.x >= 0 && center.x < scroll.width
+                        && center.y >= 0 && center.y < scroll.height;
+                };
+                // A pending thread layout can move the editor after the draft is restored.
+                tryVerify(() => {
+                    if (session.threadQuery.loading)
+                        return false;
+                    scroll.movementStarted();
+                    scroll.contentY = Math.max(0, scroll.contentHeight - scroll.height);
+                    return waitForRendering(send) && buttonIsInViewport();
+                });
                 mouseClick(send);
                 tryVerify(() => session.ui.view === "read", 15000);
                 tryVerify(() => !session.hasPending, 20000);

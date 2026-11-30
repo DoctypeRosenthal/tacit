@@ -1,10 +1,16 @@
 import QtQuick
 import QtQuick.Layouts
 import Tacit.Kit as K
+import "mail-providers.js" as Providers
 
 Item {
     id:settings
     required property var controller
+    signal googleReconnectRequested()
+    signal googleReconnectCanceled()
+    property bool googleReconnectPending: false
+    property string googleReconnectError: ""
+    onVisibleChanged: if (!visible && googleReconnectPending) googleReconnectCanceled()
     readonly property var t:K.Kit.tokens
     readonly property real pageInset:width<t.width.list?t.space.xl:t.space.page
     readonly property bool twoColumns:width-pageInset*2>=t.width.panel*2+t.space.page
@@ -94,11 +100,28 @@ Item {
                 }
                 GrammaAction {
                     objectName: "googleSignInAgain"
-                    visible: settings.controller.accounts.some(account =>
-                        account.provider === "managed-imap"
-                        && settings.controller.syncStatusByAccount?.[account.id]?.googleSignInAgain)
+                    visible: !!settings.controller.mailboxClient && settings.controller.accounts.some(account =>
+                        (account.provider === "offline-imap"
+                            && (account.categoryProvider === "gmail"
+                                || Providers.settings("", account.email) === Providers.settings("Gmail", "")))
+                        || (account.provider === "managed-imap"
+                            && settings.controller.syncStatusByAccount?.[account.id]?.googleSignInAgain))
+                    enabled: !settings.googleReconnectPending
                     text: qsTr("Sign in to Google again")
-                    onActivated: settings.controller.act("setup")
+                    onActivated: settings.googleReconnectRequested()
+                }
+                K.TacitText {
+                    width: parent.width
+                    visible: settings.googleReconnectPending || !!settings.googleReconnectError
+                    wrapMode: Text.Wrap
+                    text: settings.googleReconnectPending
+                        ? qsTr("Finish signing in to Google in your browser.") : settings.googleReconnectError
+                }
+                GrammaAction {
+                    objectName: "cancelGoogleReconnect"
+                    visible: settings.googleReconnectPending
+                    text: qsTr("Cancel sign-in")
+                    onActivated: settings.googleReconnectCanceled()
                 }
                 GrammaAction {
                     visible: settings.controller.accounts.some(account =>

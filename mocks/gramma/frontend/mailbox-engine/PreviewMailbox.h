@@ -621,6 +621,25 @@ private:
             [this, route, messages, complete, firstPage, current, generation, retries](const QJsonObject &page, bool ok) mutable {
                 if (current && !current()) return;
                 if (!ok || !page.value("messages").isArray()) {
+                    if (!generation.isEmpty() && retries > 0 && route.contains("&mailbox=")) {
+                        // A background sync can invalidate every paginated attempt.
+                        // Fetch the ordered mailbox in a single read transaction.
+                        requestJson("GET", route + "&snapshot=1", {},
+                            [this, route, complete, current, retries](const QJsonObject &snapshot, bool loaded) {
+                                if (current && !current()) return;
+                                const auto rows = snapshot.value("messages").toArray();
+                                if (loaded && snapshot.value("generation").isString()
+                                    && snapshot.value("messages").isArray()
+                                    && rows.size() == snapshot.value("total").toInt(-1)) {
+                                    const auto missingId = snapshot.value("missing_id").toString();
+                                    if (!missingId.isEmpty()) emit messagesDeleted({missingId});
+                                    complete(rows.toVariantList(), true);
+                                } else {
+                                    loadPages(route, {}, complete, {}, current, {}, retries - 1);
+                                }
+                            });
+                        return;
+                    }
                     if (!generation.isEmpty() && retries > 0) {
                         // A local mutation invalidated the remaining pages. Retry as
                         // one version; never append a new version to an old prefix.

@@ -16,6 +16,17 @@ Item {
             verify(reply[2]);
             return reply[1];
         }
+        function test_findsSeededPdfByFilename() {
+            responses.clear();
+            const ticket = ++revision;
+            testMailbox.search("Review summary.pdf", ticket, "With attachments");
+            tryVerify(() => responses.signalArguments.some(reply => reply[0] === ticket), 10000);
+            const reply = responses.signalArguments.find(entry => entry[0] === ticket);
+            verify(reply[2]);
+            const message = reply[1].find(row => row.id === "seed-02");
+            verify(message);
+            verify(message.attachments.some(file => file.filename === "Review summary.pdf"));
+        }
         function test_searchFilterAppliesToEveryPage() {
             const rows = result("All mail");
             compare(rows.filter(row => row.account_id === "category-pages").length, 420);

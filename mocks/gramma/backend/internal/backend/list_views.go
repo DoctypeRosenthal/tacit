@@ -17,7 +17,7 @@ import (
 type ViewQuery struct {
 	Query
 	Filter, Sort, Generation, Locale, SelectedID, GmailCategory string
-	SearchMode                                                  bool
+	SearchMode, Snapshot                                        bool
 }
 type ViewMessage struct {
 	Message
@@ -130,7 +130,7 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 	if q.Limit == 0 {
 		q.Limit = 100
 	}
-	if q.Limit < 1 || q.Limit > 100 || q.Offset < 0 {
+	if q.Limit < 1 || q.Limit > 100 || q.Offset < 0 || (q.Snapshot && (q.Offset != 0 || q.Generation != "")) {
 		return p, ErrInvalid
 	}
 	if q.Filter != "" && q.Filter != "All mail" && q.Filter != "Unread" && q.Filter != "Starred" && q.Filter != "With attachments" {
@@ -147,6 +147,9 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 	where := ` WHERE mailbox NOT IN ('Drafts','Outbox') AND ` + visibleMailAccount
 	args := []any{}
 	searching := q.SearchMode || strings.TrimSpace(q.Search) != ""
+	if q.Snapshot && (searching || q.Mailbox == "") {
+		return p, ErrInvalid
+	}
 	if !searching {
 		if q.AccountID != "" {
 			where += ` AND account_id=?`
@@ -179,8 +182,9 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 		for i, f := range fields {
 			fields[i] = `"` + strings.ReplaceAll(f, `"`, `""`) + `"*`
 		}
-		where += ` AND id IN (SELECT message_id FROM search WHERE search MATCH ?)`
-		args = append(args, strings.Join(fields, " AND "))
+		where += messageSearchMatch
+		term := strings.Join(fields, " AND ")
+		args = append(args, term, term)
 	}
 	switch q.Filter {
 	case "Unread":
@@ -220,6 +224,15 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 		return p, err
 	}
 	p.Generation = strconv.FormatInt(generation, 10)
+	if searching && strings.TrimSpace(q.Search) != "" {
+		var attachments int64
+		if err = tx.QueryRowContext(ctx, `
+			SELECT coalesce(max(indexed_revision),0) FROM attachment_search WHERE attachment_search MATCH ?`,
+			args[len(args)-1]).Scan(&attachments); err != nil {
+			return p, err
+		}
+		p.Generation += ":" + strconv.FormatInt(attachments, 10)
+	}
 	// Never combine pages from different mailbox versions. The client retries the
 	// complete query if an import/mutation occurred between local HTTP requests.
 	if q.Generation != "" && q.Generation != p.Generation {
@@ -234,15 +247,21 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 			p.MissingID = q.SelectedID
 		}
 	}
-	if err = tx.QueryRowContext(ctx, cte+`SELECT count(*),COALESCE(sum(thread_count),0) FROM representatives`, args...).Scan(&p.Total, &p.MessageTotal); err != nil {
-		return p, err
+	if !q.Snapshot {
+		if err = tx.QueryRowContext(ctx, cte+`SELECT count(*),COALESCE(sum(thread_count),0) FROM representatives`, args...).Scan(&p.Total, &p.MessageTotal); err != nil {
+			return p, err
+		}
 	}
 	pageArgs := append([]any{}, args...)
 	if !searching && q.Sort == "Sender" {
 		pageArgs = append(pageArgs, q.Locale)
 	}
-	pageArgs = append(pageArgs, q.Limit, q.Offset)
-	rows, err := tx.QueryContext(ctx, cte+`SELECT summary,thread_count,thread_stars FROM representatives ORDER BY `+order+` LIMIT ? OFFSET ?`, pageArgs...)
+	pageSQL := cte + `SELECT summary,thread_count,thread_stars FROM representatives ORDER BY ` + order
+	if !q.Snapshot {
+		pageSQL += ` LIMIT ? OFFSET ?`
+		pageArgs = append(pageArgs, q.Limit, q.Offset)
+	}
+	rows, err := tx.QueryContext(ctx, pageSQL, pageArgs...)
 	if err != nil {
 		return p, err
 	}
@@ -266,6 +285,12 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 		}
 		m.FolderOtherStarred = stars > 0
 		p.Messages = append(p.Messages, m)
+		if q.Snapshot {
+			p.MessageTotal += m.FolderMessageCount
+		}
+	}
+	if q.Snapshot {
+		p.Total = len(p.Messages)
 	}
 	if err == nil {
 		err = rows.Err()

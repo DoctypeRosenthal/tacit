@@ -224,7 +224,7 @@ QtObject {
             current.body, current.subject, Store.emails(current.to), scope === "All accounts");
     }
     function showFirstImport(account) {
-        if (ui.folder !== "Inbox" || ui.account !== "All accounts" || ui.searching)
+        if (ui.view !== "settings" && (ui.folder !== "Inbox" || ui.account !== "All accounts" || ui.searching))
             act("folder", {folder: "Inbox", account: "All accounts"});
         importDownloaded = 0;
         displayedImportDownloaded = 0;
