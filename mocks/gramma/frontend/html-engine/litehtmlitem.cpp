@@ -29,6 +29,10 @@ class BackgroundSample final : public QTextDocument
     QVariant loadResource(int, const QUrl &) override { return {}; }
 };
 
+// Reserve one alpha step to distinguish inherited reader ink from authored opaque text.
+constexpr int smartDefaultAlpha = 254;
+constexpr qreal minimumTextContrast = 4.5;
+
 constexpr int tileSide = 512;
 constexpr int previousTileLimit = 4;
 constexpr int imageByteLimit = 20 * 1024 * 1024;
@@ -52,10 +56,15 @@ qreal luminance(const QColor &color)
     return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
 }
 
+qreal contrastRatio(qreal first, qreal second)
+{
+    return (qMax(first, second) + 0.05) / (qMin(first, second) + 0.05);
+}
+
 QColor lighterText(const QColor &original, const QColor &ink, qreal base)
 {
     const qreal light = luminance(original);
-    if ((qMax(light, base) + 0.05) / (qMin(light, base) + 0.05) >= 4.5 || light >= luminance(ink))
+    if (contrastRatio(light, base) >= minimumTextContrast || light >= luminance(ink))
         return original;
 
     QColor adjusted = ink;
@@ -64,7 +73,7 @@ QColor lighterText(const QColor &original, const QColor &ink, qreal base)
         const auto mix = [amount](qreal from, qreal to) { return from + (to - from) * amount; };
         const QColor candidate = QColor::fromRgbF(mix(original.redF(), ink.redF()),
             mix(original.greenF(), ink.greenF()), mix(original.blueF(), ink.blueF()));
-        if ((luminance(candidate) + 0.05) / (base + 0.05) >= 4.5) {
+        if (contrastRatio(luminance(candidate), base) >= minimumTextContrast) {
             adjusted = candidate;
             break;
         }
@@ -72,28 +81,30 @@ QColor lighterText(const QColor &original, const QColor &ink, qreal base)
     return adjusted;
 }
 
-QColor smartTextColor(const QPainter &painter, const QRectF &bounds,
-                      const QColor &original, const QColor &ground, const QColor &ink)
+QColor smartTextColor(const QColor &original, const QColor &htmlBackground, const QColor &ground,
+                      const QColor &ink, const QColor &defaultInk)
 {
-    if (ground.alpha() == 0 || original.alpha() != 255)
+    const bool inheritsDefault = original.alpha() == smartDefaultAlpha
+        && original.red() == defaultInk.red() && original.green() == defaultInk.green()
+        && original.blue() == defaultInk.blue();
+    if (ground.alpha() == 0 || (!inheritsDefault && original.alpha() != 255))
         return original;
 
-    // The tile already contains the HTML backgrounds drawn under this text.
-    const auto *tile = static_cast<const QImage *>(painter.device());
-    const QRect pixels = painter.deviceTransform().mapRect(bounds).toAlignedRect().intersected(tile->rect());
-    if (pixels.isEmpty())
+    if (htmlBackground.isValid() && !inheritsDefault)
         return original;
-    const QColor pixel = tile->pixelColor(pixels.center());
-    const qreal alpha = pixel.alphaF();
-    const QColor background = QColor::fromRgbF(
-        pixel.redF() * alpha + ground.redF() * (1 - alpha),
-        pixel.greenF() * alpha + ground.greenF() * (1 - alpha),
-        pixel.blueF() * alpha + ground.blueF() * (1 - alpha));
+
+    // Keep the reader default legible on authored solid backgrounds too.
+    const QColor background = htmlBackground.isValid() && htmlBackground.alpha() == 255
+        ? htmlBackground : ground;
     const qreal base = luminance(background);
-    if (base >= 0.175)
-        return original;
-    const QColor target = (luminance(ink) + 0.05) / (base + 0.05) >= 4.5 ? ink : Qt::white;
-    return lighterText(original, target, base);
+    const QColor text = inheritsDefault ? defaultInk : original;
+    if (contrastRatio(luminance(text), base) >= minimumTextContrast)
+        return text;
+    if (contrastRatio(1, base) < minimumTextContrast)
+        return inheritsDefault ? QColor(Qt::black) : text;
+    const QColor target = contrastRatio(luminance(ink), base) >= minimumTextContrast
+        && luminance(ink) > base ? ink : Qt::white;
+    return lighterText(text, target, base);
 }
 
 bool decodableImage(const QByteArray &bytes)
@@ -110,6 +121,13 @@ bool decodableImage(const QByteArray &bytes)
     const QSize size = reader.size();
     return size.isValid() && qint64(size.width()) * size.height() <= 32 * 1024 * 1024;
 }
+}
+
+QString LiteHtmlItem::smartDefaultColor() const
+{
+    return QStringLiteral("rgba(%1,%2,%3,%4)")
+        .arg(m_smartDefaultInk.red()).arg(m_smartDefaultInk.green()).arg(m_smartDefaultInk.blue())
+        .arg(QString::number(smartDefaultAlpha / 255.0, 'f', 8));
 }
 
 LiteHtmlItem::LiteHtmlItem(QQuickItem *parent)
@@ -220,9 +238,8 @@ void LiteHtmlItem::updatePolish()
         m_document = std::make_unique<DocumentContainer>();
         m_document->setMediaType(DocumentContainer::MediaType::Screen);
         m_document->setPaintDevice(&m_fontMetricsDevice);
-        m_document->setTextColorCallback([this](const QPainter &painter, const QRectF &bounds,
-                                                const QColor &ink) {
-            return smartTextColor(painter, bounds, ink, m_smartInkGround, m_smartInk);
+        m_document->setTextColorCallback([this](const QColor &ink, const QColor &background) {
+            return smartTextColor(ink, background, m_smartInkGround, m_smartInk, m_smartDefaultInk);
         });
         m_document->setPaletteCallback([] { return QGuiApplication::palette(); });
         m_document->setClipboardCallback([this](bool copy) {

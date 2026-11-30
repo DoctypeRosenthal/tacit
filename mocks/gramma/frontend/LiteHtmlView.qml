@@ -92,8 +92,8 @@ Item {
             }
 
             smartInkGround: view.documentData.smartInk
-                ? (view.appliedBackground === "primary" ? view.t.inkMain : view.t.overlay)
-                : "transparent"
+                ? view.t.windowGround : "transparent"
+            smartDefaultInk: view.t.inkMeta
             smartInk: view.t.inkMain
 
             html: {
@@ -102,7 +102,7 @@ Item {
                 const rule = view.quoteRuleColor;
                 const rgba = "rgba(" + Math.round(rule.r * 255) + "," + Math.round(rule.g * 255)
                     + "," + Math.round(rule.b * 255) + "," + rule.a + ")";
-                const style = "<style>body{margin:0;color:" + (view.documentData.smartInk ? "black" : view.t.inkMain)
+                const style = "<style>body{margin:0;color:" + (view.documentData.smartInk ? document.smartDefaultColor : view.t.inkMain)
                     + ";background:" + background + ";padding:" + view.fallbackPadding + "px;font:" + view.t.size.body + "px sans-serif}"
                     + "img{max-width:100%}a{color:" + view.t.accent + "}"
                     + "[data-tacit-quoted-history]{display:" + (view.quotedHistoryExpanded ? "block" : "none")
