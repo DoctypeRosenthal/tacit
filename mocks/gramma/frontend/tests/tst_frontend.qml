@@ -126,6 +126,32 @@ Item {
             compare(state.ui.selected, selectedId);
             compare(state.selected.unread, false);
         }
+        function test_replyTextSurvivesNavigationWithoutHtmlMarkup() {
+            click("replyAll");
+            let body = button("draftBody");
+            tryVerify(() => button("formatBold").visible);
+            body.input.forceActiveFocus();
+            body.input.selectAll();
+            keyClicks("bla");
+            tryCompare(state.draft, "body", "bla");
+            const draftId = state.draft.id;
+            const sourceId = state.ui.selected;
+            // Hide the editor as navigation does while its text document remains alive.
+            workspace.visible = false;
+            wait(30);
+            workspace.visible = true;
+            compare(body.snapshot().body, "bla");
+            state.act("select", {id: "studio"});
+            wait(30);
+            state.act("select", {id: sourceId});
+            tryVerify(() => state.draft?.id === draftId);
+            body = button("draftBody");
+            tryCompare(body.input, "length", 3);
+            compare(body.snapshot().body, "bla");
+            compare(state.draft.body, "bla");
+            verify(!body.input.text.includes("&lt;!DOCTYPE"));
+        }
+
         function test_replyKeepsDraft(){click("replyAll");compare(state.ui.view,"draft");verify(state.draft.showCc);verify(button("archive").visible);verify(!findChild(workspace,"keepDraft"));state.act("select",{id:"studio"});state.act("select",{id:"mara"});compare(state.ui.view,"draft");}
         function test_newMessageTyping(){click("newMessage");compare(state.ui.view,"compose");var to=button("draftTo");to.input.forceActiveFocus();keyClicks("anna.richter@example.net");compare(state.draft.to,"anna.richter@example.net");var body=button("draftBody");body.input.forceActiveFocus();keyClicks("A local message");compare(state.draft.body,"A local message");verify(state.canSend);click("sendDraft");compare(state.data.jobs.length,1);state.act("undoSend");compare(state.ui.view,"compose");compare(state.draft.body,"A local message");}
         function test_recipientMenuLeavesComposerLayoutInPlace() {

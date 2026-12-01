@@ -5,7 +5,10 @@
 #include <QBuffer>
 #include <QClipboard>
 #include <QDir>
+#include <QFontInfo>
 #include <QGuiApplication>
+#include <QFontDatabase>
+#include <QFontInfo>
 #include <QImageReader>
 #include <QMouseEvent>
 #include <QNetworkProxy>
@@ -133,6 +136,19 @@ QString LiteHtmlItem::smartDefaultColor() const
 LiteHtmlItem::LiteHtmlItem(QQuickItem *parent)
     : QQuickItem(parent), m_context(std::make_unique<DocumentContainerContext>())
 {
+    // QTextDocument also reads HTML here and treats CSS generic families as font names.
+    static const bool fontAliasesRegistered = [] {
+        const auto font = QFontDatabase::systemFont(QFontDatabase::GeneralFont);
+        QFont::insertSubstitution(QStringLiteral("sans-serif"), QFontInfo(font).family());
+        return true;
+    }();
+    Q_UNUSED(fontAliasesRegistered);
+    static const bool fontAliasInstalled = [] {
+        const QString family = QFontInfo(QGuiApplication::font()).family();
+        QFont::insertSubstitution(QStringLiteral("sans-serif"), family);
+        return true;
+    }();
+    Q_UNUSED(fontAliasInstalled);
     m_context->setMasterStyleSheet(QString::fromUtf8(litehtml::master_css));
     setFlag(ItemHasContents);
     connect(this, &LiteHtmlItem::smartInkChanged, this, [this] {
