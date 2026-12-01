@@ -708,6 +708,10 @@
             <source>Reduce motion</source>
             <translation>Kurangi gerakan</translation>
         </message>
+        <message>
+            <source>Mail text weight</source>
+            <translation>Ketebalan teks email</translation>
+        </message>
     </context>
     <context>
         <name>InternetAccountForm</name>

@@ -62,7 +62,7 @@ Item {
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
-        interactive: contentWidth > width
+        interactive: false
         clip: true
 
         LiteHtmlItem {

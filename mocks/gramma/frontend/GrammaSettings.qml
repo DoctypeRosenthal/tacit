@@ -216,6 +216,14 @@ Item {
                     onPicked: index => settings.controller.act("setting", {key: "bodyInk", value: inks[index]})
                 }
                 Setting {
+                    objectName: "textMailWeightSetting"
+                    readonly property var weights: [300, 350, 400, 450, 500, 550, 600]
+                    label: qsTr("Mail text weight")
+                    options: weights.map(value => String(value))
+                    value: String(settings.controller.settings.bodyWeight)
+                    onPicked: index => settings.controller.act("setting", {key: "bodyWeight", value: weights[index]})
+                }
+                Setting {
                     objectName: "htmlBackgroundSetting"
                     readonly property var modes: ["none", "primary", "overlay", "auto"]
                     label: qsTr("HTML mail background")

@@ -11,6 +11,7 @@ Column {
     property Item scrollViewport
     required property var entry
     required property real textInset
+    onExpandedChanged: if (quotedTextBody) quotedTextBody.userToggled = false
     required property bool expanded
     required property bool hasPrevious
     required property bool hasNext
@@ -55,16 +56,10 @@ Column {
     readonly property real textWidth: Math.max(0, width - textInset)
     readonly property real timelineTextGap: textInset - t.space.l
     property real followingTickOffset: -1
-    property real senderRowHeight: t.space.page + (expanded ? t.space.m : 0)
+    readonly property real expansionProgress: messageBody.expandedHeight > 0
+        ? Math.max(0, Math.min(1, messageBody.height / messageBody.expandedHeight)) : (expanded ? 1 : 0)
+    readonly property real senderRowHeight: t.space.page + t.space.m * expansionProgress
 
-    Behavior on senderRowHeight {
-        enabled: message.animateExpansion
-        NumberAnimation {
-            duration: K.Kit.ms(K.Kit.motion(message.expanded ? "arriveSmall" : "leave").ms)
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: K.Kit.motion(message.expanded ? "arriveSmall" : "leave").curve
-        }
-    }
     property bool animateExpansion: true
     readonly property string renderId: entry.renderId ?? entry.id
     readonly property var renderedBody: entry.presentation?.draft ?? entry
@@ -79,7 +74,7 @@ Column {
     readonly property bool hasQuotedHistory: (htmlBody.active && !htmlBody.failed
         ? bodyParts?.html : bodyParts?.text)?.some(part => part.kind === "quotedHistory") ?? false
     readonly property bool layoutPending: htmlBody.loading
-    readonly property real tickY: Math.round(senderRowHeight / 2)
+    readonly property real tickY: senderRowHeight / 2
     readonly property string senderInk: expanded ? "main" : "meta"
     readonly property string recipientAddresses: {
         const mailbox = controller.accounts.find(account =>
@@ -98,7 +93,9 @@ Column {
 
         x: message.textInset
         width: message.textWidth
-        height: message.expanded ? Math.max(message.senderRowHeight, recipients.y + recipients.implicitHeight) : message.senderRowHeight
+        height: message.t.space.page + message.expansionProgress * (Math.max(
+            message.t.space.page + message.t.space.m,
+            (message.t.space.page + message.t.space.m) / 2 + message.t.space.m + recipients.implicitHeight) - message.t.space.page)
         objectName: (message.entry.historical ? "history-" : message.entry.context ? "contextHeader-" : "messageHeader-") + message.entry.id
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
@@ -220,7 +217,7 @@ Column {
             objectName: "recipients-" + message.entry.id
             readonly property alias addressTooltip: recipientTooltip
             z: 1
-            visible: message.expanded
+            visible: message.expansionProgress > 0
             y: message.tickY + message.t.space.m
             width: Math.min(recipientLabel.implicitWidth, message.textWidth - message.t.space.s)
             implicitHeight: recipientLabel.implicitHeight
@@ -268,8 +265,9 @@ Column {
     MessageBody {
         id: messageBody
         objectName: (message.entry.historical ? "historyBody-" : "messageBody-") + message.entry.id
-        expanded: message.expanded
-        animateExpansion: message.animateExpansion
+        preparing: message.expanded && htmlBody.active && !htmlBody.item?.displayReady && !htmlBody.failed
+        expanded: message.expanded && !preparing
+        animateExpansion: message.animateExpansion && !quotedTextBody.userToggled
 
         Column {
             id: bodyContents
@@ -417,7 +415,9 @@ Column {
                     readonly property bool loading: !!lease && (lease.status === Loader.Loading || !!item?.loading)
                     readonly property bool failed: !!lease && (lease.status === Loader.Error
                         || (lease.status === Loader.Ready && !!item && !item.loading && !item.ready))
-                    readonly property bool active: message.expanded && !message.entry.excerpt && html.trim() !== ""
+                    property string retainedMessageId: ""
+                    readonly property bool active: !message.entry.excerpt && html.trim() !== ""
+                        && (message.expanded || retainedMessageId === message.renderId)
                     readonly property var documentData: ({html, messageId: message.renderId,
                         searchTerm: message.controller.ui.searching ? message.controller.ui.query : "",
                         background: message.controller.settings.htmlBackground ?? "none",
@@ -439,7 +439,10 @@ Column {
                             cache.release(lease, htmlBody);
                             lease = null;
                         }
-                        if (active) lease = cache.acquire(message.renderId, documentData, htmlBody);
+                        if (active) {
+                            lease = cache.acquire(message.renderId, documentData, htmlBody);
+                            retainedMessageId = message.renderId;
+                        }
                     }
                     onDocumentDataChanged: syncDocument()
                     onActiveChanged: syncDocument()
@@ -494,6 +497,7 @@ Column {
                 width: message.textWidth
                 source: htmlBody.active && !htmlBody.failed ? "" : message.preparedText
                 query: message.controller.ui.searching ? message.controller.ui.query : ""
+                bodyWeight: message.controller.settings.bodyWeight ?? message.t.weight.regular
                 ink: message.plainBodyInk
             }
 
@@ -563,6 +567,7 @@ Column {
                             ? (message.bodyParts?.text ?? []).filter(part => part.kind === "quotedHistory")
                                 .map(part => part.content).join("") : ""
                         query: message.controller.ui.searching ? message.controller.ui.query : ""
+                        bodyWeight: message.controller.settings.bodyWeight ?? message.t.weight.regular
                         ink: message.plainBodyInk
                     }
                 }

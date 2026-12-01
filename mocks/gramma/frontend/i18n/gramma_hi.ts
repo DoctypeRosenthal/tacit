@@ -708,6 +708,10 @@
             <source>Reduce motion</source>
             <translation>ऐनिमेशन कम करें</translation>
         </message>
+        <message>
+            <source>Mail text weight</source>
+            <translation>ईमेल पाठ की मोटाई</translation>
+        </message>
     </context>
     <context>
         <name>InternetAccountForm</name>

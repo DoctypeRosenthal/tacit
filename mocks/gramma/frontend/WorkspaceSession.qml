@@ -745,6 +745,7 @@ QtObject {
     }
     readonly property var settings: Object.assign({}, data.settings, {
         bodyInk: reader.bodyInk,
+        bodyWeight: reader.bodyWeight,
         htmlBackground: reader.htmlBackground
     })
     readonly property var accounts: data.accounts
@@ -802,7 +803,7 @@ QtObject {
             }
         }
         if(action==="draft") {var d=Store.draft(data);if(d&&Object.keys(p).every(function(k){return d[k]===p[k];}))return;}
-        if (action === "setting" && ["htmlBackground", "bodyInk"].includes(p.key)) {
+        if (action === "setting" && ["htmlBackground", "bodyInk", "bodyWeight"].includes(p.key)) {
             reader.setPreference(p.key, p.value);
             return;
         }

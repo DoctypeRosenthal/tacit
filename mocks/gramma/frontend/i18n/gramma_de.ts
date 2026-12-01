@@ -708,6 +708,10 @@
             <source>Reduce motion</source>
             <translation>Bewegung reduzieren</translation>
         </message>
+        <message>
+            <source>Mail text weight</source>
+            <translation>Schriftstärke im Mailtext</translation>
+        </message>
     </context>
     <context>
         <name>InternetAccountForm</name>

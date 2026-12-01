@@ -393,6 +393,7 @@ Item {
         Layout.topMargin: reader.composing ? reader.t.space.l - reader.t.space.xs : 0
     Flickable {
         id:paper;objectName:"readingScroll"
+        interactive: false
         anchors.fill:parent
         contentWidth: width
         contentHeight: {

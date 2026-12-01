@@ -432,6 +432,27 @@ Item {
             }
         }
 
+        function test_textMailWeightAppliesAndPersists() {
+            const original = state.readingPreferences.bodyWeight;
+            try {
+                for (const [index, weight] of [300, 350, 400, 450, 500, 550, 600].entries()) {
+                    state.act("settings");
+                    button("textMailWeightSetting").picked(index);
+                    compare(state.settings.bodyWeight, weight);
+                    compare(state.readingPreferences.bodyWeight, weight);
+                    state.act("select", {id: "mara"});
+                    const paragraph = findChild(button("messageBody-mara"), "plainMailParagraph");
+                    compare(paragraph.font.weight, weight);
+                    compare(paragraph.font.variableAxes.wght, weight);
+                }
+                state.act("setting", {key: "bodyWeight", value: 999});
+                compare(state.settings.bodyWeight, 600);
+            } finally {
+                state.readingPreferences.bodyWeight = original;
+                state.readingPreferences.sync();
+            }
+        }
+
         function test_textMailColourChoicesApplyAndPersist() {
             const original = state.readingPreferences.bodyInk;
             try {

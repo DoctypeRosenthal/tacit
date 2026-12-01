@@ -19,9 +19,12 @@ QtObject {
     property Settings preferences: Settings {
         location: "file://" + StandardPaths.writableLocation(StandardPaths.GenericConfigLocation)
             + "/tacit/gramma-reading.ini"
+        property int bodyWeight: 450
         property string bodyInk: "smart"
         property string htmlBackground: "none"
     }
+    readonly property int bodyWeight: [300, 350, 400, 450, 500, 550, 600].includes(preferences.bodyWeight)
+        ? preferences.bodyWeight : 450
     readonly property string bodyInk: ["main", "sec", "meta", "faint", "smart"].includes(preferences.bodyInk)
         ? preferences.bodyInk : "smart"
     readonly property string htmlBackground: ["none", "primary", "overlay", "auto"].includes(preferences.htmlBackground)
@@ -36,6 +39,8 @@ QtObject {
     }
 
     function setPreference(key, value) {
+        if (key === "bodyWeight" && [300, 350, 400, 450, 500, 550, 600].includes(value))
+            preferences.bodyWeight = value;
         if (key === "bodyInk" && ["main", "sec", "meta", "faint", "smart"].includes(value))
             preferences.bodyInk = value;
         if (key === "htmlBackground" && ["none", "primary", "overlay", "auto"].includes(value))
