@@ -15,6 +15,8 @@ QueryState {
 
     onRequestKeyChanged: {
         delay.stop();
+        if (client?.cancelSearch)
+            client.cancelSearch();
         invalidateRequest(requestKey, requestKey !== "" && (retainedTerm !== term || retainedFilter !== filter));
         if (loading)
             delay.restart();
@@ -29,7 +31,8 @@ QueryState {
     }
 
     property Timer delay: Timer {
-        interval: 50
+        // Broad prefixes can occupy the search connection for seconds.
+        interval: query.term.trim().length <= 1 ? 400 : query.term.trim().length === 2 ? 200 : 50
         onTriggered: query.client.search(query.term, query.revision, query.filter)
     }
 

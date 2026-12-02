@@ -11,6 +11,7 @@ import (
 	_ "modernc.org/sqlite"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,14 +20,17 @@ import (
 )
 
 type Store struct {
-	remoteImagesHTTP  *http.Client
-	remoteImagesStop  chan struct{}
-	remoteImagesDone  chan struct{}
-	remoteImagesClose sync.Once
-	jmapSyncMu        sync.Mutex
-	db                *sql.DB
-	path              string
-	remoteTransports  AccountProviders
+	attachmentSearchCancel context.CancelFunc
+	attachmentSearchDone   chan struct{}
+	remoteImagesHTTP       *http.Client
+	remoteImagesStop       chan struct{}
+	remoteImagesDone       chan struct{}
+	remoteImagesClose      sync.Once
+	jmapSyncMu             sync.Mutex
+	db                     *sql.DB
+	searchDB               *sql.DB
+	path                   string
+	remoteTransports       AccountProviders
 }
 
 func id() string {
@@ -37,6 +41,11 @@ func id() string {
 	return hex.EncodeToString(b[:])
 }
 func Open(path string) (*Store, error) {
+	return OpenWithPDFWorker(path, "")
+}
+
+// OpenWithPDFWorker enables PDF indexing through the daemon executable.
+func OpenWithPDFWorker(path, worker string) (*Store, error) {
 	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
 		return nil, e
 	}
@@ -74,6 +83,32 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := s.initAttachmentSearch(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	// A search can read the last committed WAL snapshot during a sync batch.
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	uri := url.URL{Scheme: "file", Path: absolute, RawQuery: "mode=ro&_pragma=busy_timeout(5000)"}
+	s.searchDB, err = sql.Open("sqlite", uri.String())
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	s.searchDB.SetMaxOpenConns(1)
+	if err := s.searchDB.Ping(); err != nil {
+		s.searchDB.Close()
+		db.Close()
+		return nil, err
+	}
+	searchContext, cancelSearch := context.WithCancel(context.Background())
+	s.attachmentSearchCancel = cancelSearch
+	s.attachmentSearchDone = make(chan struct{})
+	go s.runAttachmentSearch(searchContext, worker)
 	s.remoteImagesHTTP = remoteImageHTTPClient()
 	s.remoteImagesStop = make(chan struct{})
 	s.remoteImagesDone = make(chan struct{})
@@ -82,11 +117,13 @@ func Open(path string) (*Store, error) {
 }
 func (s *Store) Close() error {
 	s.remoteImagesClose.Do(func() {
+		s.attachmentSearchCancel()
+		<-s.attachmentSearchDone
 		close(s.remoteImagesStop)
 		<-s.remoteImagesDone
 		s.remoteImagesHTTP.CloseIdleConnections()
 	})
-	return s.db.Close()
+	return errors.Join(s.searchDB.Close(), s.db.Close())
 }
 func (s *Store) init() error {
 	if _, e := s.db.Exec(`PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;`); e != nil {
@@ -475,8 +512,9 @@ func (s *Store) List(ctx context.Context, q Query) (Page, error) {
 		for i, f := range fields {
 			fields[i] = `"` + strings.ReplaceAll(f, `"`, `""`) + `"*`
 		}
-		where += ` AND id IN (SELECT message_id FROM search WHERE search MATCH ?)`
-		args = append(args, strings.Join(fields, " AND "))
+		where += messageSearchMatch
+		term := strings.Join(fields, " AND ")
+		args = append(args, term, term)
 	}
 	if e := s.db.QueryRowContext(ctx, `SELECT count(*) FROM messages`+where, args...).Scan(&p.Total); e != nil {
 		return p, e

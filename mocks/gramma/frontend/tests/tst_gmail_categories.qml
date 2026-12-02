@@ -28,7 +28,7 @@ Item {
             fixture.width = 1720;
             K.Kit.reducedMotion = true;
             const data = Store.emptyMailbox();
-            data.accounts = [{id: "gmail", name: "Gmail", email: "user@gmail.test", categoryProvider: "gmail"}, {id: "plain", name: "Plain", email: "user@plain.test"}];
+            data.accounts = [{id: "gmail", name: "Gmail", email: "user@gmail.test", provider: "mock", categoryProvider: "gmail"}, {id: "plain", name: "Plain", email: "user@plain.test", provider: "mock"}];
             data.ui.account = "gmail";
             session.data = data;
             client.enabled = false; client.calls = [];
@@ -57,7 +57,7 @@ Item {
         }
         function test_fastmailInboxIsNeverFilteredByGmail() {
             const gmail = Object.assign({}, session.accounts[0], {provider: "managed-imap"});
-            const fastmail = {id: "fastmail", name: "Fastmail", provider: "managed-jmap"};
+            const fastmail = {id: "fastmail", name: "Fastmail", email: "user@fastmail.test", provider: "managed-jmap"};
             const data = Object.assign({}, session.data, {accounts: [gmail, fastmail],
                 ui: Object.assign({}, session.ui, {account: "All accounts", gmailCategory: "CATEGORY_PROMOTIONS"})});
             const plain = Store.mailboxRows(data.accounts, [{id: "fastmail-message", account_id: "fastmail",

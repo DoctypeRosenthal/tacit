@@ -38,9 +38,10 @@ Item {
         function test_smartInkUsesLocalSurfacesAndKeepsImageHeight() {
             const icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAIAAAC1nk4lAAAAUElEQVR4nO3OAQkAIBAAsc9vVkMYw3sYLMDmzllnvg+kw6SlpQOkpaUDpKWlA6SlpQOkpaUDpKWlA6SlpQOkpaUDpKWlA6SlpQOkpaUDVqYfXRmMjRyM0K4AAAAASUVORK5CYII=";
             const white = "width:200px;height:42px;background:#fff;font-size:24px";
-            const dark = "width:200px;height:42px;background:#202020;font-size:24px";
-            const document = openMail('<div style="' + white + '">Default text</div>'
-                + '<div style="' + dark + ';color:#121212">Dark author text</div>'
+            const dark = "width:200px;height:42px;font-size:24px";
+            const document = openMail('<style>.card{background:#202020}.clear{background:transparent}</style>'
+                + '<div style="' + white + '">Default text</div>'
+                + '<div class="card" style="' + dark + '"><span class="clear" style="color:#121212">Dark author text</span></div>'
                 + '<div style="' + white + ';color:#0066cc">Author blue</div>'
                 + '<div style="width:200px;height:42px;font-size:24px;color:#121212">Transparent panel</div>'
                 + '<img style="display:block" height="20" src="' + icon + '">');
@@ -62,10 +63,31 @@ Item {
             const darkText = (r, g, b) => r < 40 && g < 40 && b < 40;
             const lightText = (r, g, b) => r > 130 && g > 130 && b > 130;
             tryVerify(() => scan(1, 1, 150, 30, darkText));
-            tryVerify(() => scan(1, 43, 150, 30, lightText));
+            tryVerify(() => scan(1, 43, 150, 30, (r, g, b) => r === 18 && g === 18 && b === 18));
             tryVerify(() => scan(1, 85, 150, 30, (r, g, b) => r < 20 && g === 102 && b === 204));
             tryVerify(() => scan(1, 127, 170, 30, lightText));
             tryVerify(() => scan(0, 168, 20, 20, (r, g, b) => r > 220 && g < 10 && b > 120));
+        }
+
+        function test_smartInkUsesReaderDefaultOnTransparentMail() {
+            const document = openMail('<div style="font-size:28px">Default text</div>');
+            const ink = K.Kit.tokens.inkMeta;
+            const origin = document.mapToItem(workspace, 0, 0);
+            const scale = workspace.Screen.devicePixelRatio;
+            tryVerify(() => {
+                const image = grabImage(workspace);
+                for (let y = 0; y < document.documentHeight; ++y) {
+                    for (let x = 0; x < 140; ++x) {
+                        const px = Math.round((origin.x + x) * scale);
+                        const py = Math.round((origin.y + y) * scale);
+                        if (image.red(px, py) === Math.round(ink.r * 255)
+                            && image.green(px, py) === Math.round(ink.g * 255)
+                            && image.blue(px, py) === Math.round(ink.b * 255))
+                            return true;
+                    }
+                }
+                return false;
+            });
         }
 
         function test_wheelKeepsAxesSeparateAndSmallGesturesGlide() {

@@ -40,6 +40,11 @@ Item {
             tryVerify(() => surface.item.displayReady && surface.enabled);
             waitForRendering(scroll);
             const y = scroll.contentY;
+            const x = viewport.contentX;
+            mouseDrag(scroll, 2, 200, 0, -100);
+            compare(scroll.contentY, y);
+            mouseDrag(viewport, 100, 100, -80, 0);
+            compare(viewport.contentX, x);
             const sampleY = Math.max(80, -browser.mapToItem(scroll, 0, 0).y + 140);
             const point = browser.mapToItem(scroll, 40, sampleY);
             verify(point.y > 0 && point.y < scroll.height);

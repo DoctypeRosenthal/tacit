@@ -1,4 +1,5 @@
 import QtQuick
+import "mail-labels.js" as Labels
 import QtQuick.Layouts
 import Tacit.Kit as K
 
@@ -6,17 +7,18 @@ K.ListRow {
     id: preview
     required property var modelData
     required property var controller
+    readonly property string displaySubject: modelData.draft && !modelData.subject ? qsTr("No subject") : modelData.subject
     readonly property var t: K.Kit.tokens
-    function dateLabel(timestamp, now = new Date(), locale = Qt.locale()) {
-        if (timestamp === undefined || timestamp === null) return preview.modelData.time;
+    function dateLabel(timestamp, now = new Date(), locale = Qt.locale(Qt.uiLanguage || Qt.locale().name)) {
+        if (timestamp === undefined || timestamp === null) return preview.modelData.draft ? Labels.display(preview.modelData.time) : preview.modelData.time;
         const date = new Date(timestamp);
-        if (isNaN(date.getTime())) return preview.modelData.time;
+        if (isNaN(date.getTime())) return preview.modelData.draft ? Labels.display(preview.modelData.time) : preview.modelData.time;
         if (date.getFullYear() === now.getFullYear()
                 && date.getMonth() === now.getMonth() && date.getDate() === now.getDate())
             return Qt.formatTime(date, locale.timeFormat(Locale.ShortFormat));
         if (date.getFullYear() === now.getFullYear())
             return date.getDate() + " " + locale.monthName(date.getMonth(), Locale.ShortFormat)
-                .replace(/\.$/, "").slice(0, 3);
+                .replace(/\.$/, "");
         return Qt.formatDate(date, locale.dateFormat(Locale.ShortFormat).replace(/y+/g, "yy"));
     }
     signal messageRequested(string messageId)
@@ -32,7 +34,7 @@ K.ListRow {
     selected: chosen
     focusable: false
     Accessible.selected: chosen
-    Accessible.name: qsTr("%1, %2, %3").arg(modelData.from).arg(modelData.subject).arg(modelData.unread ? qsTr("unread") : qsTr("read"))
+    Accessible.name: qsTr("%1, %2, %3").arg(modelData.draft ? Labels.display(modelData.from) : modelData.from).arg(displaySubject).arg(modelData.unread ? qsTr("unread") : qsTr("read"))
     onClicked: modifiers => {
         const messageId = preview.modelData.id;
         preview.rowClicked(modifiers);
@@ -65,7 +67,7 @@ K.ListRow {
             K.TacitText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: preview.controller.highlight(preview.modelData.from)
+                text: preview.controller.highlight(preview.modelData.draft ? Labels.display(preview.modelData.from) : preview.modelData.from)
                 textFormat: Text.StyledText
                 weight: preview.modelData.unread ? "strong" : "medium"
                 ink: preview.modelData.unread ? "main" : "faint"
@@ -110,7 +112,7 @@ K.ListRow {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 objectName: "messageListSubject"
-                text: preview.controller.highlight(preview.modelData.subject)
+                text: preview.controller.highlight(preview.displaySubject)
                 textFormat: Text.StyledText
                 ink: preview.modelData.unread ? "main" : "faint"
                 elide: Text.ElideRight

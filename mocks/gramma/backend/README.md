@@ -4,7 +4,7 @@
 
 ## Run locally
 
-Requires Go 1.23 or newer. Managed accounts use macOS Keychain (build with cgo enabled) or the Linux Secret Service via `secret-tool`.
+Requires Go 1.27.4 or newer (see `go.mod`). Managed accounts use macOS Keychain (build with cgo enabled) or the Linux Secret Service via `secret-tool`.
 
 From this directory:
 

@@ -6,6 +6,7 @@ TextEdit {
     id: body
 
     required property string source
+    property int bodyWeight: t.weight.regular
     required property string ink
     required property string query
     readonly property var paragraphs: Store.visibleBodyParagraphs(source)
@@ -22,8 +23,8 @@ TextEdit {
     selectionColor: t.accent
     font.family: t.font.main
     font.pixelSize: t.size.body
-    font.weight: t.weight.regular
-    font.variableAxes: ({wght: t.weight.regular, wdth: 100})
+    font.weight: body.bodyWeight
+    font.variableAxes: ({wght: body.bodyWeight, wdth: 100})
     font.hintingPreference: Font.PreferNoHinting
     renderType: TextEdit.NativeRendering
     cursorVisible: false

@@ -6,6 +6,8 @@ QtObject {
     property var client
     property string account
     property string conversation
+    property string selectedId
+    property string requestedMessageId: ""
     readonly property string key: client && account && conversation
         ? JSON.stringify([account, conversation]) : ""
     property var prefetchRows: []
@@ -27,6 +29,7 @@ QtObject {
         if (key) recentKeys = [key].concat(recentKeys.filter(entry => entry !== key)).slice(0, 3);
         messages = [];
         sourceSnapshot = "";
+        requestedMessageId = "";
         ++revision;
         error = "";
         loading = key !== "";
@@ -45,6 +48,7 @@ QtObject {
         schedulePrefetch();
     }
 
+    onSelectedIdChanged: Qt.callLater(query.loadMissingMessage)
     onPrefetchRowsChanged: schedulePrefetch()
     onClientChanged: {
         pending.clear();
@@ -70,6 +74,8 @@ QtObject {
         loading = false;
         if (cached.revalidate)
             client.loadThread(account, conversation, revision);
+        else
+            Qt.callLater(query.loadMissingMessage);
     }
 
     function schedulePrefetch() {
@@ -112,7 +118,18 @@ QtObject {
         }
     }
 
+    function loadMissingMessage() {
+        if (!key || !selectedId || loading || requestedMessageId === selectedId
+                || messages.some(message => message.id === selectedId)
+                || typeof client.loadThreadMessage !== "function")
+            return;
+        requestedMessageId = selectedId;
+        loading = true;
+        client.loadThreadMessage(selectedId, revision);
+    }
+
     function refresh() {
+        requestedMessageId = "";
         waitingTicket = 0;
         activePrefetchTicket = 0;
         ++revision;
@@ -131,6 +148,7 @@ QtObject {
 
     property Connections responses: Connections {
         target: query.client
+        ignoreUnknownSignals: true
         function onThreadPrefetched(ticket, messages, ok) {
             const entry = query.pending.get(ticket);
             if (!entry)
@@ -159,7 +177,8 @@ QtObject {
             }
             if (ticket === query.activePrefetchTicket) {
                 query.activePrefetchTicket = 0;
-                query.setMessages(messages);
+                const byId = new Map(messages.map(message => [message.id, message]));
+                query.setMessages(query.messages.map(message => byId.get(message.id) ?? message));
             }
             query.schedulePrefetch();
         }
@@ -167,6 +186,19 @@ QtObject {
             if (revision !== query.revision)
                 return;
             query.setMessages(query.messages.map(entry => entry.id === message.id ? message : entry));
+        }
+        function onThreadMessageRecovered(revision, id, message, ok) {
+            if (revision !== query.revision || id !== query.requestedMessageId)
+                return;
+            if (ok) {
+                query.setMessages(query.messages.filter(entry => entry.id !== id).concat([message]));
+                query.error = "";
+            } else {
+                query.error = qsTr("Could not load the full message.");
+            }
+            query.loading = false;
+            if (query.selectedId !== id)
+                query.loadMissingMessage();
         }
         function onThreadLoaded(revision, messages, ok) {
             if (revision !== query.revision)
@@ -194,6 +226,7 @@ QtObject {
             } else
                 query.error = qsTr("Could not load the conversation.");
             query.loading = false;
+            query.loadMissingMessage();
         }
     }
 }

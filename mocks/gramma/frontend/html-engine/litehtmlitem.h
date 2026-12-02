@@ -20,6 +20,8 @@ class LiteHtmlItem : public QQuickItem
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QColor smartInkGround MEMBER m_smartInkGround NOTIFY smartInkChanged)
+    Q_PROPERTY(QString smartDefaultColor READ smartDefaultColor NOTIFY smartInkChanged)
+    Q_PROPERTY(QColor smartDefaultInk MEMBER m_smartDefaultInk NOTIFY smartInkChanged)
     Q_PROPERTY(QColor smartInk MEMBER m_smartInk NOTIFY smartInkChanged)
     Q_PROPERTY(QString html MEMBER m_html WRITE setHtml NOTIFY htmlChanged)
     Q_PROPERTY(int layoutWidth MEMBER m_layoutWidth NOTIFY layoutWidthChanged)
@@ -93,6 +95,7 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent *event) override;
 
 private:
+    QString smartDefaultColor() const;
     void updateSearchMatches();
     QRect viewportTiles() const;
     void invalidateLayout(bool rebuild);
@@ -101,6 +104,7 @@ private:
     void requestImage(const QUrl &key, const QUrl &source, bool cacheOnly);
 
     QColor m_smartInkGround = Qt::transparent;
+    QColor m_smartDefaultInk = Qt::white;
     QColor m_smartInk = Qt::white;
     QString m_html;
     QString m_searchTerm;

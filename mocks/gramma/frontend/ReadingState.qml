@@ -17,11 +17,15 @@ QtObject {
     onClientChanged: approvedRemoteImages = ({})
 
     property Settings preferences: Settings {
-        location: "file://" + StandardPaths.writableLocation(StandardPaths.GenericConfigLocation)
+        // writableLocation is already a file URL.
+        location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation)
             + "/tacit/gramma-reading.ini"
+        property int bodyWeight: 450
         property string bodyInk: "smart"
         property string htmlBackground: "none"
     }
+    readonly property int bodyWeight: [300, 350, 400, 450, 500, 550, 600].includes(preferences.bodyWeight)
+        ? preferences.bodyWeight : 450
     readonly property string bodyInk: ["main", "sec", "meta", "faint", "smart"].includes(preferences.bodyInk)
         ? preferences.bodyInk : "smart"
     readonly property string htmlBackground: ["none", "primary", "overlay", "auto"].includes(preferences.htmlBackground)
@@ -36,6 +40,8 @@ QtObject {
     }
 
     function setPreference(key, value) {
+        if (key === "bodyWeight" && [300, 350, 400, 450, 500, 550, 600].includes(value))
+            preferences.bodyWeight = value;
         if (key === "bodyInk" && ["main", "sec", "meta", "faint", "smart"].includes(value))
             preferences.bodyInk = value;
         if (key === "htmlBackground" && ["none", "primary", "overlay", "auto"].includes(value))
@@ -56,6 +62,7 @@ QtObject {
         prefetchRows: reader.visibleRows
         account: reader.selectedRow?.backendAccount ?? ""
         conversation: reader.selectedRow?.backendConversation ?? ""
+        selectedId: reader.selectedRow?.id ?? ""
     }
     property var pendingSends: ({})
     readonly property var threadMessages: Store.mailboxRows(data.accounts, threadQuery.messages, pendingSends)
@@ -63,8 +70,11 @@ QtObject {
         if (!selectedRow)
             return null;
         const current = threadMessages.find(message => message.id === selectedRow.id);
-        if (!current)
-            return data.ui.view === "read" && threadQuery.loading && !threadQuery.messages.length ? null : selectedRow;
+        if (!current) {
+            if (data.ui.view === "read" && threadQuery.loading)
+                return null;
+            return threadQuery.key ? Object.assign({}, selectedRow, {bodyPreview: true}) : selectedRow;
+        }
         return Object.assign({}, selectedRow, {
             body: current.body,
             bodyHtml: current.bodyHtml,

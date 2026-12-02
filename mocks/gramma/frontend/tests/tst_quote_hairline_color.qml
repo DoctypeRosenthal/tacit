@@ -17,7 +17,7 @@ Item {
         function test_qmlMatchesTheNativeHeaderRule() {
             tryVerify(() => document.ready);
             const browser = findChild(document, "liteHtmlDocument");
-            const expected = Qt.alpha(K.Kit.tokens.inkMain, K.Kit.tokens.wash.hover + 0.02);
+            const expected = Qt.alpha(K.Kit.tokens.inkMain, K.Kit.tokens.wash.current + 0.04);
             compare(document.quoteRuleColor, expected);
             verify(browser.html.includes("border-left:1px solid rgba("));
             verify(browser.documentHeight > browser.quoteToggleY + K.Kit.tokens.height.action);

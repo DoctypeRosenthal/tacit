@@ -154,12 +154,14 @@ QtObject {
         let changed = false;
         for (const [id, reply] of Object.entries(optimisticReplies)) {
             const savedId = savedDraftIds[id] || reply.draft.backendId;
-            if (!reply.sentAt || !threadMessages.some(message => message.id === savedId
+            const sent = threadMessages.find(message => message.id === savedId
                     && message.backendAccount === reply.draft.backendAccount
                     && message.backendConversation === reply.conversation
-                    && (message.folder === "Sent" || message.gmailSent)))
+                    && (message.folder === "Sent" || message.gmailSent));
+            if (!sent)
                 continue;
-            presentations[savedId] = {id, draft: reply.draft, startedAt: reply.startedAt, sentAt: reply.sentAt};
+            presentations[savedId] = {id, draft: reply.draft, startedAt: reply.startedAt,
+                sentAt: reply.sentAt || sent.timestamp};
             delete remaining[id];
             changed = true;
         }
@@ -224,7 +226,7 @@ QtObject {
             current.body, current.subject, Store.emails(current.to), scope === "All accounts");
     }
     function showFirstImport(account) {
-        if (ui.folder !== "Inbox" || ui.account !== "All accounts" || ui.searching)
+        if (ui.view !== "settings" && (ui.folder !== "Inbox" || ui.account !== "All accounts" || ui.searching))
             act("folder", {folder: "Inbox", account: "All accounts"});
         importDownloaded = 0;
         displayedImportDownloaded = 0;
@@ -743,6 +745,7 @@ QtObject {
     }
     readonly property var settings: Object.assign({}, data.settings, {
         bodyInk: reader.bodyInk,
+        bodyWeight: reader.bodyWeight,
         htmlBackground: reader.htmlBackground
     })
     readonly property var accounts: data.accounts
@@ -800,7 +803,7 @@ QtObject {
             }
         }
         if(action==="draft") {var d=Store.draft(data);if(d&&Object.keys(p).every(function(k){return d[k]===p[k];}))return;}
-        if (action === "setting" && ["htmlBackground", "bodyInk"].includes(p.key)) {
+        if (action === "setting" && ["htmlBackground", "bodyInk", "bodyWeight"].includes(p.key)) {
             reader.setPreference(p.key, p.value);
             return;
         }

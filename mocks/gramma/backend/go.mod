@@ -1,11 +1,13 @@
 module gramma.local/backend
 
-go 1.23.0
+go 1.27.4
 
 replace tacit.local/quotedbody => ./quotedbody
 
 require (
 	git.sr.ht/~rockorager/go-jmap v0.5.3
+	github.com/AOShei/go-fast-core v0.1.27
+	github.com/AOShei/go-fast-pdf v0.6.6
 	github.com/emersion/go-imap/v2 v2.0.0-beta.7
 	github.com/emersion/go-message v0.18.2
 	github.com/emersion/go-sasl v0.0.0-20241020182733-b788ff22d5a6

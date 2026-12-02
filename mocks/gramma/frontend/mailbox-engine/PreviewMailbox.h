@@ -21,6 +21,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QObject>
+#include <QPointer>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QCryptographicHash>
@@ -293,6 +294,21 @@ public:
         });
     }
 
+    Q_INVOKABLE void loadThreadMessage(const QString &id, int revision)
+    {
+        requestDocument("GET", "/v1/messages/" + encode(id), {},
+            [this, id, revision](const QJsonDocument &document, bool ok) {
+                const auto message = document.object().toVariantMap();
+                if (!ok || message.value("id").toString() != id) {
+                    emit threadMessageRecovered(revision, id, {}, false);
+                    return;
+                }
+                loadInlineImages({message}, 0, 0, [this, id, revision](const QVariantList &messages) {
+                    emit threadMessageRecovered(revision, id, messages.first().toMap(), true);
+                });
+            });
+    }
+
     Q_INVOKABLE void prefetchThread(const QString &account, const QString &conversation, int ticket)
     {
         requestThread(account, conversation, [this, ticket](const QVariantList &messages, bool ok) {
@@ -328,8 +344,16 @@ public:
         });
     }
 
+    Q_INVOKABLE void cancelSearch()
+    {
+        latestSearchRevision = -1;
+        if (searchReply && searchReply->isRunning())
+            searchReply->abort();
+    }
+
     Q_INVOKABLE void search(const QString &query, int revision, const QString &filter = QStringLiteral("All mail"))
     {
+        cancelSearch();
         latestSearchRevision = revision;
         const auto route = "/v1/messages?view=1&search=1&q=" + encode(query) + "&filter=" + encode(filter) + "&sort=Newest%20first";
         loadPages(route, {}, [this, revision](const QVariantList &messages, bool ok) {
@@ -532,6 +556,8 @@ private:
                          const std::function<void(const QJsonObject &)> &progress = {})
     {
         auto *reply = localRequest(method, route, changes, timeout.toInt() * 1000);
+        if (route.startsWith("/v1/messages?view=1&search=1&"))
+            searchReply = reply;
         const auto lastEvent = std::make_shared<QJsonDocument>();
         const auto readEvents = [reply, lastEvent, progress] {
             while (reply->canReadLine()) {
@@ -608,6 +634,7 @@ private:
     }
 
     int latestSearchRevision = 0;
+    QPointer<QNetworkReply> searchReply;
     int latestMailboxRevision = 0;
 
     void loadPages(const QString &route, QVariantList messages,
@@ -621,6 +648,25 @@ private:
             [this, route, messages, complete, firstPage, current, generation, retries](const QJsonObject &page, bool ok) mutable {
                 if (current && !current()) return;
                 if (!ok || !page.value("messages").isArray()) {
+                    if (!generation.isEmpty() && retries > 0 && route.contains("&mailbox=")) {
+                        // A background sync can invalidate every paginated attempt.
+                        // Fetch the ordered mailbox in a single read transaction.
+                        requestJson("GET", route + "&snapshot=1", {},
+                            [this, route, complete, current, retries](const QJsonObject &snapshot, bool loaded) {
+                                if (current && !current()) return;
+                                const auto rows = snapshot.value("messages").toArray();
+                                if (loaded && snapshot.value("generation").isString()
+                                    && snapshot.value("messages").isArray()
+                                    && rows.size() == snapshot.value("total").toInt(-1)) {
+                                    const auto missingId = snapshot.value("missing_id").toString();
+                                    if (!missingId.isEmpty()) emit messagesDeleted({missingId});
+                                    complete(rows.toVariantList(), true);
+                                } else {
+                                    loadPages(route, {}, complete, {}, current, {}, retries - 1);
+                                }
+                            });
+                        return;
+                    }
                     if (!generation.isEmpty() && retries > 0) {
                         // A local mutation invalidated the remaining pages. Retry as
                         // one version; never append a new version to an old prefix.
@@ -669,7 +715,11 @@ private:
             [this, id](const QJsonObject &job, bool ok) {
                 pollingJobs.remove(id);
                 if (!ok) {
-                    emit failed();
+                    const auto previous = knownJobs.value(id).value("state").toString();
+                    if (previous == "queued" || previous == "sending")
+                        QTimer::singleShot(2000, this, [this, id] { pollJob(id); });
+                    else
+                        emit failed();
                     return;
                 }
                 publishJob(job.toVariantMap());
@@ -838,6 +888,7 @@ signals:
     void threadLoaded(int revision, const QVariantList &messages, bool ok);
     void threadPrefetched(int ticket, const QVariantList &messages, bool ok);
     void threadPrefetchImagesLoaded(int ticket, const QVariantList &messages);
+    void threadMessageRecovered(int revision, const QString &id, const QVariantMap &message, bool ok);
     void threadMessageLoaded(int revision, const QVariantMap &message);
     void searchFirstPage(int revision, const QVariantList &messages);
     void addressSuggestionsLoaded(int revision, const QVariantList &addresses);

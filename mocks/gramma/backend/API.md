@@ -1,4 +1,4 @@
-# Mock mail API v1
+# gràmma mail API v1
 
 Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localhost` as the HTTP URL with your socket transport. JSON mutation bodies must be a single object with `Content-Type: application/json`; unknown fields are rejected. JSON requests are limited to 8 MiB. Attachment uploads use raw binary bodies instead, with a separate 256 MiB limit per file. Browser Origin headers are rejected.
 
@@ -7,26 +7,53 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | Method | Path | Behaviour |
 | --- | --- | --- |
 | GET | `/v1/health` | Status and API version |
-| GET | `/v1/accounts` | Seeded accounts: `work`, `personal` |
-| GET | `/v1/messages` | `account_id`, `mailbox`, `q`, `limit` (default 50, max 100), `offset` |
+| GET | `/v1/accounts` | Accounts as an array; with `--seed` the synthetic `work` and `personal` |
+| POST | `/v1/accounts/imap` | Connect an IMAP/SMTP account: `email`, `username`, `imap`, `smtp`, `password`; returns `{account}` or `{error}` |
+| POST | `/v1/accounts/{id}/reconnect` | `password`; store a new password for a managed account; returns `{ok}` or `{error}` |
+| GET | `/v1/accounts/{id}/disconnect` | `{drafts, waiting, uncertain}`: unsent work that disconnecting would affect |
+| POST | `/v1/accounts/{id}/disconnect` | `remove_local_copy` (required); returns `{ok}`. With `?progress=1` and removal, streams NDJSON: `{started}`, `{removed,total}`…, `{done,ok}` |
+| GET | `/v1/accounts/{id}/folders` | `{available, assigned, manual}`: provider folders and which one serves each mailbox |
+| PUT | `/v1/accounts/{id}/folders` | `manual` (object, required); override the mapping, returns the new settings |
+| GET | `/v1/accounts/{id}/address-suggestions` | `q`; known addresses for the recipient fields |
+| POST | `/v1/oauth/{provider}` | Start a browser sign-in; returns the login (with its URL) or `{error}` |
+| GET | `/v1/oauth/{provider}/{id}` | State of a browser sign-in |
+| DELETE | `/v1/oauth/{provider}/{id}` | Cancel a browser sign-in; returns `{ok}` |
+| GET | `/v1/mailboxes/counts` | Array of `{account_id, mailbox, unread, total}` |
+| GET | `/v1/messages` | `account_id`, `mailbox`, `q`, `limit` (default 50, max 100), `offset`. `summary=1` omits HTML and shortens bodies. `view=1` returns a list view instead, with `search`, `snapshot`, `gmail_category`, `filter`, `sort`, `generation`, `locale`, `selected_id` |
 | GET | `/v1/messages/{id}` | Message with attachment metadata |
 | PATCH | `/v1/messages/{id}` | Optional `unread`, `flagged`, `mailbox` |
-| GET | `/v1/conversations/{id}?account_id=work` | All messages in chronological order |
+| DELETE | `/v1/messages/{id}` | Delete a message in Trash for good; returns `{ok}` |
+| POST | `/v1/messages/{id}/delete-trash-thread` | `ids`; delete those messages of the thread in Trash for good |
+| POST | `/v1/messages/{id}/delete-spam-thread` | `ids`; delete those messages of the thread in Spam for good |
+| POST | `/v1/messages/{id}/restore-trash-thread` | Move the thread's messages in Trash back; returns `{ok}` |
+| GET | `/v1/conversations/{id}?account_id=work` | All messages in chronological order, with cached remote images resolved |
+| POST | `/v1/conversations/{id}/trash` | `account_id`; move the conversation to Trash, returns `{undo_token}` |
+| POST | `/v1/conversation-trash/{token}/undo` | `{}`; undo that move |
+| GET / PUT | `/v1/settings/image-policy` | Default remote-image policy; PUT takes `policy`: `always`, `never` or `ask_first` |
+| GET / PUT | `/v1/messages/{id}/image-policy` | Remote-image policy for the message's sender; PUT takes `policy`: `always` or `never` |
+| POST | `/v1/messages/{id}/image-consent` | Allow this message's remote images once; returns `{ok}` |
+| GET | `/v1/messages/{id}/image-state` | `{cached_images, origin_allowed}`; never fetches |
+| GET | `/v1/messages/{id}/remote-image?url=…` | Image bytes from the cache, fetched first if policy allows. `Cache-Control: only-if-cached` never fetches; an uncached image the policy blocks returns 504 |
 | POST | `/v1/accounts/{account_id}/attachments?filename=report.pdf` | Raw binary upload; Content-Type identifies the file; returns metadata, 201 |
 | GET / HEAD | `/v1/messages/{id}/attachments/{attachment_id}` | Stream original bytes; supports HTTP Range (206) |
 | POST | `/v1/drafts` | Create draft; returns 201 |
 | PUT | `/v1/drafts/{id}` | Replace draft; returns 200 |
+| POST | `/v1/agent/draft-suggestion` | `account_id`, `source_id`, `instruction`, `subject`, `recipients`, `all_accounts`; returns `{draft}`, or `{error}` when the local model is unavailable |
 | POST | `/v1/send` | `draft_id`, `idempotency_key`, optional `undo_seconds` (0–60); returns durable job, 202 |
 | GET | `/v1/outbox` | Active and retryable jobs as `{jobs:[...]}` |
 | GET | `/v1/outbox/{id}` | Job state, attempts and last error |
 | POST | `/v1/outbox/{id}/undo` | `{}`; restore a queued message to Drafts before its undo deadline |
 | POST | `/v1/outbox/{id}/retry` | `{}`; retry `failed` or `uncertain` job |
-| POST | `/v1/sync` | `account_id`; receive one batch (up to 100 events) |
+| POST | `/v1/sync` | `account_id`; receive one batch (up to 100 events). Returns `{google_sign_in_again}` or `{fastmail_sign_in_again}` when the provider needs a new sign-in |
+| POST | `/v1/sync/wait` | `account_id`; wait until the account's Inbox is ready, returns `{ready}` |
+| POST | `/v1/sync/import` | `account_id`; first import, streamed as NDJSON: `{started}`, `{downloaded,total}`…, `{done,ok,result}` |
 | POST | `/v1/mock/incoming` | `account_id`, `message`; append a mock remote event, 201 |
 | POST | `/v1/mock/fail-next-send` | `account_id`; simulate one delivery failure |
 | POST | `/v1/mock/flush` | `{}`; synchronously process queued sends |
 
-Errors: 400 invalid input, 404 unknown resource, 409 incompatible state/key reuse, 413 attachment too large, 415 wrong content type, 500 internal failure. The error body is plain text. Successful response bodies are JSON except attachment bytes. Lists return `{messages,total,limit,offset}`. Conversation and account responses are arrays. Repeated sync calls are needed while `has_more` is true.
+The `/v1/oauth` routes and the account routes for connecting, reconnecting and disconnecting exist only when grammad manages provider accounts.
+
+Errors: 400 invalid input, 404 unknown resource, 409 incompatible state/key reuse, 413 attachment too large, 415 wrong content type, 504 remote image not cached, 500 internal failure. The error body is plain text. Successful response bodies are JSON except attachment bytes. Lists return `{messages,total,limit,offset}`. Conversation and account responses are arrays. Repeated sync calls are needed while `has_more` is true.
 
 Job states: `queued` → `sending` → `sent` or `failed`. Restart changes interrupted `sending` jobs to `uncertain`. Only explicit retry requeues a failed/uncertain job. “Sent” is mock delivery only.
 

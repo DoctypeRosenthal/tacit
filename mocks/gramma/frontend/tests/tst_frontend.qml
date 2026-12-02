@@ -126,6 +126,32 @@ Item {
             compare(state.ui.selected, selectedId);
             compare(state.selected.unread, false);
         }
+        function test_replyTextSurvivesNavigationWithoutHtmlMarkup() {
+            click("replyAll");
+            let body = button("draftBody");
+            tryVerify(() => button("formatBold").visible);
+            body.input.forceActiveFocus();
+            body.input.selectAll();
+            keyClicks("bla");
+            tryCompare(state.draft, "body", "bla");
+            const draftId = state.draft.id;
+            const sourceId = state.ui.selected;
+            // Hide the editor as navigation does while its text document remains alive.
+            workspace.visible = false;
+            wait(30);
+            workspace.visible = true;
+            compare(body.snapshot().body, "bla");
+            state.act("select", {id: "studio"});
+            wait(30);
+            state.act("select", {id: sourceId});
+            tryVerify(() => state.draft?.id === draftId);
+            body = button("draftBody");
+            tryCompare(body.input, "length", 3);
+            compare(body.snapshot().body, "bla");
+            compare(state.draft.body, "bla");
+            verify(!body.input.text.includes("&lt;!DOCTYPE"));
+        }
+
         function test_replyKeepsDraft(){click("replyAll");compare(state.ui.view,"draft");verify(state.draft.showCc);verify(button("archive").visible);verify(!findChild(workspace,"keepDraft"));state.act("select",{id:"studio"});state.act("select",{id:"mara"});compare(state.ui.view,"draft");}
         function test_newMessageTyping(){click("newMessage");compare(state.ui.view,"compose");var to=button("draftTo");to.input.forceActiveFocus();keyClicks("anna.richter@example.net");compare(state.draft.to,"anna.richter@example.net");var body=button("draftBody");body.input.forceActiveFocus();keyClicks("A local message");compare(state.draft.body,"A local message");verify(state.canSend);click("sendDraft");compare(state.data.jobs.length,1);state.act("undoSend");compare(state.ui.view,"compose");compare(state.draft.body,"A local message");}
         function test_recipientMenuLeavesComposerLayoutInPlace() {
@@ -432,6 +458,27 @@ Item {
             }
         }
 
+        function test_textMailWeightAppliesAndPersists() {
+            const original = state.readingPreferences.bodyWeight;
+            try {
+                for (const [index, weight] of [300, 350, 400, 450, 500, 550, 600].entries()) {
+                    state.act("settings");
+                    button("textMailWeightSetting").picked(index);
+                    compare(state.settings.bodyWeight, weight);
+                    compare(state.readingPreferences.bodyWeight, weight);
+                    state.act("select", {id: "mara"});
+                    const paragraph = findChild(button("messageBody-mara"), "plainMailParagraph");
+                    compare(paragraph.font.weight, weight);
+                    compare(paragraph.font.variableAxes.wght, weight);
+                }
+                state.act("setting", {key: "bodyWeight", value: 999});
+                compare(state.settings.bodyWeight, 600);
+            } finally {
+                state.readingPreferences.bodyWeight = original;
+                state.readingPreferences.sync();
+            }
+        }
+
         function test_textMailColourChoicesApplyAndPersist() {
             const original = state.readingPreferences.bodyInk;
             try {
@@ -618,7 +665,60 @@ Item {
             verify(!button("loadImages-studio").visible);
         }
 
-        function test_htmlFadesWithoutHeightAnimation() {
+        function test_threadCrossfadeKeepsNewLayoutStable_data() {
+            return [{tag: "plain text", html: false}, {tag: "cached HTML", html: true}];
+        }
+
+        function test_threadCrossfadeKeepsNewLayoutStable(row) {
+            const data = Fixture.initial("read");
+            const mail = Store.find(data, "studio");
+            mail.body = "Long message paragraph.\n\n".repeat(100);
+            mail.bodyHtml = row.html ? "<p>Long message paragraph.</p>".repeat(100) : "";
+            state.data = data;
+            K.Kit.reducedMotion = false;
+            waitForRendering(workspace);
+            const snapshot = button("threadTransitionSnapshot");
+            const reader = button("threadReader");
+            const scroll = button("readingScroll");
+            let cachedDocument = null;
+            let savedPosition = 0;
+            // Visit, leave, and return through the normal list-selection entry point.
+            for (const id of ["studio", "mara", "studio"]) {
+                workspace.openMessage(id);
+                tryVerify(() => state.ui.selected === id);
+                tryVerify(() => snapshot.opacity > 0 && snapshot.opacity < 1);
+                verify(reader.opacity > 0 && reader.opacity < 1);
+                const header = button("messageHeader-" + id);
+                const body = button("messageBody-" + id);
+                const headerHeight = header.height, bodyHeight = body.height;
+                const position = scroll.contentY;
+                wait(30);
+                compare(header.height, headerHeight);
+                compare(body.height, bodyHeight);
+                compare(scroll.contentY, position);
+                tryCompare(snapshot, "visible", false);
+                compare(reader.opacity, 1);
+                verify(reader.enabled);
+                if (id !== "studio") continue;
+                if (row.html) {
+                    const document = button("htmlSurface-studio").item;
+                    verify(document.displayReady);
+                    if (cachedDocument) compare(document, cachedDocument);
+                    cachedDocument = document;
+                }
+                if (savedPosition) {
+                    compare(scroll.contentY, savedPosition);
+                } else {
+                    scroll.movementStarted();
+                    scroll.contentY = 120;
+                    savedPosition = scroll.contentY;
+                    compare(savedPosition, 120);
+                    waitForRendering(scroll);
+                }
+            }
+        }
+
+        function test_htmlAppearsAtFullHeightForThreadCrossfade() {
             K.Kit.reducedMotion = false;
             const data = Fixture.initial("read");
             Store.find(data, "studio").bodyHtml = "<p>HTML message</p>".repeat(30);
@@ -627,7 +727,7 @@ Item {
 
             const body = button("messageBody-studio");
             const presentation = button("htmlPresentation-studio");
-            tryVerify(() => presentation.reveal > 0 && presentation.reveal < 1);
+            tryCompare(presentation, "reveal", 1);
             verify(body.height > 0);
             const height = presentation.height;
             tryCompare(presentation, "reveal", 1);

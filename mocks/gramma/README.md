@@ -1,8 +1,8 @@
-# gràmma, design mock
+# gràmma
 
-A mail app drawn in Tacit's design language: every screen of the app, from adding an account to a send that failed
-offline. It is a mock, not an app. Nothing here sends or reads mail. It shows what a Tacit mail client looks like and
-how it behaves, for anyone building one.
+Tacit's mail app. It reads and sends real mail from Gmail, Fastmail and IMAP/SMTP accounts. grammad, a small local
+daemon, keeps the mail in a cache on the computer and syncs it with the provider; the window is QML built on Tacit's
+kit. [ARCHITECTURE.md](ARCHITECTURE.md) shows how the parts fit together.
 
 ![Reading a message](screens/read-Dune.png)
 
@@ -35,7 +35,8 @@ the mailboxes, search, reviewing the agent's reply and sending it, a new message
   cards: space and hairlines separate things.
 - The agent's work is always marked (a small piece of the thread line in the agent's colour) and says why in one line.
   Nothing the agent prepares leaves until the person sends it, and a sent message can be undone for 10 seconds.
-- You sign in on your provider's own page, held in the notch, so the mail app never sees your password.
+- Gmail and Fastmail accounts sign in on the provider's own page, so the mail app never sees the password. IMAP
+  passwords stay in the system's keychain.
 - One signal per state, and everyday words in sentence case.
 
 The values come from [Tacit's kit](https://github.com/ciscobugger/tacit-kit) and the design guide at
@@ -43,7 +44,9 @@ The values come from [Tacit's kit](https://github.com/ciscobugger/tacit-kit) and
 
 ## Running it
 
-See the [frontend guide](frontend/FRONTEND.md) for the macOS preview, Quickshell setup and tests.
+See the [frontend guide](frontend/FRONTEND.md) for the macOS preview, Quickshell setup and tests, and the
+[backend README](backend/README.md) for grammad and connecting accounts. `grammad --seed` serves synthetic mail
+without an account.
 
 With Tacit's shell and the native QML modules available on the import path, run the Quickshell entry point from this directory:
 
@@ -55,6 +58,7 @@ Use `DUNE_W` and `DUNE_H` to set the window size and `DUNE_SHOT_DELAY` to set th
 
 ## Notes
 
-The people, addresses and messages are made up. The first sample content came from lorenz's mail prototype.
+The people, addresses and messages in the screens and the seeded mail are made up. The first sample content came
+from lorenz's mail prototype.
 
 Part of [#44](https://github.com/ciscobugger/tacit/issues/44). GPL-3.0, like the rest of Tacit's source.

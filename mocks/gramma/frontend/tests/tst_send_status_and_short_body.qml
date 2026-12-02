@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Gramma.Mailbox
 import Tacit.Kit as K
 import ".." as Mail
 
@@ -14,7 +15,7 @@ Item {
         readonly property bool canReplyAll: false
         readonly property var accounts: []
         readonly property var ui: ({searching: false})
-        readonly property var settings: ({})
+        readonly property var settings: ({bodyInk: "smart"})
         readonly property var quotedHistoryExpansion: ({})
         readonly property var approvedRemoteImages: ({})
         readonly property var htmlCache: null
@@ -25,6 +26,8 @@ Item {
         id: realMailbox
         signal imagePolicyLoaded(string id, int revision, var result, bool ok)
     }
+
+    MailLanguage { id: language }
 
     Mail.ThreadMessage {
         id: message
@@ -49,7 +52,14 @@ Item {
         function test_liveQueuedMailShowsSending() {
             session.mailboxClient = realMailbox;
             compare(findChild(message, "deliveryStatus-forward").text, "Sending…");
-            verify(!findChild(message, "waitingToSend-forward").visible);
+            try {
+                language.select("de");
+                compare(findChild(message, "deliveryStatus-forward").text, "Wird gesendet…");
+                verify(!findChild(message, "waitingToSend-forward").visible);
+            } finally {
+                language.select("en");
+            }
+            compare(findChild(message, "deliveryStatus-forward").text, "Sending…");
             session.mailboxClient = null;
         }
 

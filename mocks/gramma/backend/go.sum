@@ -1,5 +1,9 @@
 git.sr.ht/~rockorager/go-jmap v0.5.3 h1:PjnobX0ySPHKG5TiUqLM6PlM3ngYHlLJeWLOeorZ7IY=
 git.sr.ht/~rockorager/go-jmap v0.5.3/go.mod h1:aOTCtwpZSINpDDSOkLGpHU0Kbbm5lcSDMcobX3ZtOjY=
+github.com/AOShei/go-fast-core v0.1.27 h1:DieL9KrvWKhAQOZTBaWARAtmLvG24aOI/TAREfs1rA0=
+github.com/AOShei/go-fast-core v0.1.27/go.mod h1:tb4zS0fiQj3cajROZQXB/R4gwiklGWMTNUb+rHbk28M=
+github.com/AOShei/go-fast-pdf v0.6.6 h1:tlPygKEzxtIimgoJXpJBiCB5j0P73XCWVb9G5scs3Qc=
+github.com/AOShei/go-fast-pdf v0.6.6/go.mod h1:Da+kRj3FPG3Rbaev0yYeLFZVwprOJpyNbAAoCqzGeHI=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dustin/go-humanize v1.0.1 h1:GzkhY7T5VNhEkwH0PVJgjz+fX1rhBrR7pRT3mDkpeCY=

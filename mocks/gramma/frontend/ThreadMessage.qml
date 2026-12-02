@@ -1,4 +1,5 @@
 import QtQuick
+import "mail-labels.js" as Labels
 import QtQuick.Layouts
 import Tacit.Kit as K
 import "mail-store.js" as MailStore
@@ -10,6 +11,7 @@ Column {
     property Item scrollViewport
     required property var entry
     required property real textInset
+    onExpandedChanged: if (quotedTextBody) quotedTextBody.userToggled = false
     required property bool expanded
     required property bool hasPrevious
     required property bool hasNext
@@ -19,17 +21,45 @@ Column {
     property Component replyEditorComponent
 
     readonly property var t: K.Kit.tokens
-    readonly property real textWidth: Math.max(0, width - textInset)
-    property real followingTickOffset: -1
-    property real senderRowHeight: t.space.page + (expanded ? t.space.m : 0)
-
-    Behavior on senderRowHeight {
-        NumberAnimation {
-            duration: K.Kit.ms(K.Kit.motion(message.expanded ? "arriveSmall" : "leave").ms)
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: K.Kit.motion(message.expanded ? "arriveSmall" : "leave").curve
+    component TimelineMark: Item {
+        id: mark
+        property real lineLength: 0
+        property bool showEnd: false
+        property real tickWidth: message.t.space.s
+        property color tickColor: message.t.inkMeta
+        readonly property color lineColor: Qt.alpha(message.t.inkMain, message.t.wash.current + 0.04)
+        width: 1
+        height: Math.max(1, lineLength)
+        Accessible.ignored: true
+        Rectangle {
+            width: 1
+            height: mark.lineLength
+            color: mark.lineColor
+        }
+        Rectangle {
+            objectName: "timelineStartTick"
+            x: Math.round(-(width - 1) / 2)
+            width: mark.tickWidth
+            height: 1
+            color: mark.tickColor
+        }
+        Rectangle {
+            objectName: "timelineEndTick"
+            visible: mark.showEnd
+            x: Math.round(-(width - 1) / 2)
+            y: mark.lineLength - height
+            width: mark.tickWidth
+            height: 1
+            color: mark.tickColor
         }
     }
+    readonly property real textWidth: Math.max(0, width - textInset)
+    readonly property real timelineTextGap: textInset - t.space.l
+    property real followingTickOffset: -1
+    readonly property real expansionProgress: messageBody.expandedHeight > 0
+        ? Math.max(0, Math.min(1, messageBody.height / messageBody.expandedHeight)) : (expanded ? 1 : 0)
+    readonly property real senderRowHeight: t.space.page + t.space.m * expansionProgress
+
     property bool animateExpansion: true
     readonly property string renderId: entry.renderId ?? entry.id
     readonly property var renderedBody: entry.presentation?.draft ?? entry
@@ -43,8 +73,8 @@ Column {
     readonly property bool previewWaitingToSend: entry.status === "queued" && !controller.mailboxClient
     readonly property bool hasQuotedHistory: (htmlBody.active && !htmlBody.failed
         ? bodyParts?.html : bodyParts?.text)?.some(part => part.kind === "quotedHistory") ?? false
-    readonly property bool layoutPending: htmlBody.loading || htmlArrival.running
-    readonly property real tickY: Math.round(senderRowHeight / 2)
+    readonly property bool layoutPending: htmlBody.loading
+    readonly property real tickY: senderRowHeight / 2
     readonly property string senderInk: expanded ? "main" : "meta"
     readonly property string recipientAddresses: {
         const mailbox = controller.accounts.find(account =>
@@ -63,7 +93,9 @@ Column {
 
         x: message.textInset
         width: message.textWidth
-        height: message.expanded ? Math.max(message.senderRowHeight, recipients.y + recipients.implicitHeight) : message.senderRowHeight
+        height: message.t.space.page + message.expansionProgress * (Math.max(
+            message.t.space.page + message.t.space.m,
+            (message.t.space.page + message.t.space.m) / 2 + message.t.space.m + recipients.implicitHeight) - message.t.space.page)
         objectName: (message.entry.historical ? "history-" : message.entry.context ? "contextHeader-" : "messageHeader-") + message.entry.id
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
@@ -90,23 +122,13 @@ Column {
             }
         }
 
-        Rectangle {
-            visible: message.followingTickOffset >= 0
+        TimelineMark {
             x: message.t.space.l - header.x
             y: message.tickY
-            width: 1
-            height: Math.max(0, message.height + message.followingTickOffset - message.tickY)
-            color: Qt.alpha(message.t.inkMain, message.t.wash.current + 0.04)
-            Accessible.ignored: true
-        }
-
-        Rectangle {
-            x: Math.round(message.t.space.l - (width - 1) / 2) - header.x
-            y: message.tickY
-            width: message.hasNext ? message.t.space.s : message.t.space.l
-            height: 1
-            color: message.hasNext ? message.t.inkMeta : message.t.inkMain
-            Accessible.ignored: true
+            lineLength: message.followingTickOffset < 0 ? 0
+                : Math.max(0, message.height + message.followingTickOffset - message.tickY)
+            tickWidth: message.hasNext ? message.t.space.s : message.t.space.l
+            tickColor: message.hasNext ? message.t.inkMeta : message.t.inkMain
         }
 
         RowLayout {
@@ -170,7 +192,12 @@ Column {
                         if (!Number.isFinite(message.entry.timestamp))
                             return message.entry.date ?? "";
                         const date = new Date(message.entry.timestamp);
-                        return MailStore.threadDay(date, new Date()) + " " + Qt.formatTime(date, "HH:mm");
+                        const now = new Date();
+                        const day = MailStore.threadDay(date, now);
+                        const locale = Qt.locale(Qt.uiLanguage || "en");
+                        const label = ["Today", "Yesterday"].includes(day) ? Labels.display(day)
+                            : locale.toString(date, day.includes(" ") ? (date.getFullYear() === now.getFullYear() ? "dddd d MMMM" : "dddd d MMMM yyyy") : "dddd");
+                        return label + " " + Qt.formatTime(date, "HH:mm");
                     }
                     }
                 }
@@ -190,7 +217,7 @@ Column {
             objectName: "recipients-" + message.entry.id
             readonly property alias addressTooltip: recipientTooltip
             z: 1
-            visible: message.expanded
+            visible: message.expansionProgress > 0
             y: message.tickY + message.t.space.m
             width: Math.min(recipientLabel.implicitWidth, message.textWidth - message.t.space.s)
             implicitHeight: recipientLabel.implicitHeight
@@ -236,9 +263,11 @@ Column {
     }
 
     MessageBody {
+        id: messageBody
         objectName: (message.entry.historical ? "historyBody-" : "messageBody-") + message.entry.id
-        expanded: message.expanded
-        animateExpansion: message.animateExpansion
+        preparing: message.expanded && htmlBody.active && !htmlBody.item?.displayReady && !htmlBody.failed
+        expanded: message.expanded && !preparing
+        animateExpansion: message.animateExpansion && !quotedTextBody.userToggled
 
         Column {
             id: bodyContents
@@ -290,6 +319,12 @@ Column {
                         GrammaAction { text: qsTr("Retry sending"); onActivated: message.controller.act("retry") }
                     }
                 }
+            }
+
+            GrammaAction {
+                visible: message.entry.bodyPreview === true
+                text: qsTr("Could not load the full message. Try again")
+                onActivated: message.controller.threadQuery.refresh()
             }
 
             K.TacitText {
@@ -380,14 +415,16 @@ Column {
                     readonly property bool loading: !!lease && (lease.status === Loader.Loading || !!item?.loading)
                     readonly property bool failed: !!lease && (lease.status === Loader.Error
                         || (lease.status === Loader.Ready && !!item && !item.loading && !item.ready))
-                    readonly property bool active: message.expanded && !message.entry.excerpt && html.trim() !== ""
+                    property string retainedMessageId: ""
+                    readonly property bool active: !message.entry.excerpt && html.trim() !== ""
+                        && (message.expanded || retainedMessageId === message.renderId)
                     readonly property var documentData: ({html, messageId: message.renderId,
                         searchTerm: message.controller.ui.searching ? message.controller.ui.query : "",
                         background: message.controller.settings.htmlBackground ?? "none",
                         smartInk: message.controller.settings.bodyInk === "smart",
                         attachments: message.renderedBody.files ?? [], client: message.controller.mailboxClient,
                         sources: message.renderedBody.remoteImages ?? [], allowed: htmlPresentation.imagesAllowed,
-                        historyExpanded: message.quotedHistoryExpanded})
+                        historyExpanded: message.quotedHistoryExpanded, quoteInset: message.timelineTextGap})
                     property var cache: message.controller.htmlCache
                     property bool initialized: false
                     implicitHeight: item?.implicitHeight ?? 0
@@ -402,7 +439,10 @@ Column {
                             cache.release(lease, htmlBody);
                             lease = null;
                         }
-                        if (active) lease = cache.acquire(message.renderId, documentData, htmlBody);
+                        if (active) {
+                            lease = cache.acquire(message.renderId, documentData, htmlBody);
+                            retainedMessageId = message.renderId;
+                        }
                     }
                     onDocumentDataChanged: syncDocument()
                     onActiveChanged: syncDocument()
@@ -449,26 +489,7 @@ Column {
                     }
                 ]
 
-                transitions: Transition {
-                    id: htmlArrival
-                    to: "ready"
-                    SequentialAnimation {
-                        NumberAnimation {
-                            target: htmlPresentation
-                            property: "height"
-                            duration: message.animateExpansion ? K.Kit.ms(K.Kit.motion("arriveSmall").ms) : 0
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: K.Kit.motion("arriveSmall").curve
-                        }
-                        NumberAnimation {
-                            target: htmlPresentation
-                            property: "reveal"
-                            duration: K.Kit.ms(K.Kit.motion("fade").ms)
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: K.Kit.motion("fade").curve
-                        }
-                    }
-                }
+
             }
 
             SelectableMailText {
@@ -476,6 +497,7 @@ Column {
                 width: message.textWidth
                 source: htmlBody.active && !htmlBody.failed ? "" : message.preparedText
                 query: message.controller.ui.searching ? message.controller.ui.query : ""
+                bodyWeight: message.controller.settings.bodyWeight ?? message.t.weight.regular
                 ink: message.plainBodyInk
             }
 
@@ -483,47 +505,69 @@ Column {
                 id: quotedHistoryAction
                 objectName: "quotedHistory-" + message.entry.id
                 parent: htmlBody.active && !htmlBody.failed ? htmlBody : bodyContents
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: message.timelineTextGap - (width - size) / 2
                 anchors.top: htmlBody.active && !htmlBody.failed ? parent.top : undefined
                 anchors.topMargin: htmlBody.item?.quotedHistoryToggleY ?? 0
                 z: 1
                 visible: message.hasQuotedHistory
-                symbol: message.quotedHistoryExpanded ? "expand_less" : "expand_more"
                 label: message.quotedHistoryExpanded ? qsTr("Hide expanded content") : qsTr("Show clipped content")
                 tip: label
-                onActivated: message.controller.setQuotedHistoryExpanded(message.renderId, !message.quotedHistoryExpanded)
+                onActivated: { quotedTextBody.userToggled = true; message.controller.setQuotedHistoryExpanded(message.renderId, !message.quotedHistoryExpanded); }
 
+                K.Symbol {
+                    objectName: "quotedHistoryChevron-" + message.entry.id
+                    anchors.centerIn: parent
+                    size: quotedHistoryAction.size
+                    text: message.quotedHistoryExpanded ? "expand_less" : "expand_more"
+                    color: message.t.past
+                }
+            }
+
+            TimelineMark {
+                objectName: "quotedHistoryTimeline-" + message.entry.id
+                parent: header
+                readonly property bool inHtml: quotedHistoryAction.parent === htmlBody
+                visible: message.expanded && quotedHistoryAction.visible && (!inHtml || !!htmlBody.item?.displayReady)
+                z: 1
+                tickColor: message.t.past
+                x: 0
+                y: messageBody.y + (inHtml ? htmlPresentation.y : 0) + quotedHistoryAction.y
+                    + Math.round(quotedHistoryAction.height / 2)
+                lineLength: message.quotedHistoryExpanded ? Math.max(0, (inHtml
+                    ? htmlPresentation.y + htmlPresentation.height
+                    : quotedTextBody.y + quotedTextBody.height) + messageBody.y - y) : 0
+                showEnd: message.quotedHistoryExpanded && lineLength > 0
             }
 
             MessageBody {
                 id: quotedTextBody
+                property bool userToggled: false
+                Connections {
+                    target: message
+                    function onRenderIdChanged() { quotedTextBody.userToggled = false; }
+                }
+                animateExpansion: userToggled
                 objectName: "quotedHistoryBlock-" + message.entry.id
                 width: parent.width
                 expanded: message.quotedHistoryExpanded && quotedTextBody.expandedHeight > 0
-            visible: message.quotedHistoryExpanded || height > 0
+                visible: message.quotedHistoryExpanded || height > 0
 
                 Item {
                     width: parent.width
                     height: plainQuoteContent.height
 
-                    Rectangle {
-                        objectName: "quotedHistoryHairline-" + message.entry.id
-                        width: 1
-                        height: parent.height
-                        color: Qt.alpha(message.t.inkMain, message.t.wash.hover + 0.02)
-                        Accessible.ignored: true
-                    }
-
                     SelectableMailText {
                         id: plainQuoteContent
                         objectName: visible ? "plainMailParagraph" : ""
-                        x: message.t.space.m
+                        x: message.timelineTextGap
                         width: parent.width - x
                         source: (!htmlBody.active || htmlBody.failed)
                             && (message.quotedHistoryExpanded || quotedTextBody.height > 0)
                             ? (message.bodyParts?.text ?? []).filter(part => part.kind === "quotedHistory")
                                 .map(part => part.content).join("") : ""
                         query: message.controller.ui.searching ? message.controller.ui.query : ""
+                        bodyWeight: message.controller.settings.bodyWeight ?? message.t.weight.regular
                         ink: message.plainBodyInk
                     }
                 }

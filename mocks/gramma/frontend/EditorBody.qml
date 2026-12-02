@@ -241,7 +241,7 @@ Item {
             FormatMenu {
                 text: qsTr("Type")
                 formats: body.markFormats([
-                    { label: qsTr("Sans serif"), action: "font", value: "sans-serif" },
+                    { label: qsTr("Sans serif"), action: "font", value: body.t.font.main },
                     { label: qsTr("Monospace"), action: "font", value: body.t.font.code },
                     { rule: true },
                     { label: qsTr("Small"), action: "size", value: "10" },

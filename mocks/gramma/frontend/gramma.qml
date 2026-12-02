@@ -11,6 +11,11 @@ ShellRoot {
     readonly property int sw:parseInt(Quickshell.env("DUNE_W") ?? "1720")
     readonly property int sh:parseInt(Quickshell.env("DUNE_H") ?? "972")
     readonly property var controller: workspace.controller
+    MailLanguage {
+        readonly property string choice: Translation.languageCode
+        onChoiceChanged: select(choice)
+        Component.onCompleted: select(choice)
+    }
     PreviewMailbox { id: mailbox }
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme();

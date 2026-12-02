@@ -13,7 +13,7 @@ Item {
     property string searchTerm: documentData.searchTerm ?? ""
     readonly property int searchMatchCount: document.searchMatchCount
     readonly property var t: K.Kit.tokens
-    readonly property color quoteRuleColor: Qt.alpha(t.inkMain, t.wash.hover + 0.02)
+    readonly property color quoteRuleColor: Qt.alpha(t.inkMain, t.wash.current + 0.04)
     property string backgroundMode: documentData.background ?? "none"
     readonly property string appliedBackground: document.fallbackBackground(html, backgroundMode, t.inkMain, t.overlay)
     readonly property real fallbackPadding: appliedBackground === "none" ? 0 : t.space.s
@@ -62,7 +62,7 @@ Item {
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
-        interactive: contentWidth > width
+        interactive: false
         clip: true
 
         LiteHtmlItem {
@@ -92,8 +92,8 @@ Item {
             }
 
             smartInkGround: view.documentData.smartInk
-                ? (view.appliedBackground === "primary" ? view.t.inkMain : view.t.overlay)
-                : "transparent"
+                ? view.t.windowGround : "transparent"
+            smartDefaultInk: view.t.inkMeta
             smartInk: view.t.inkMain
 
             html: {
@@ -102,12 +102,14 @@ Item {
                 const rule = view.quoteRuleColor;
                 const rgba = "rgba(" + Math.round(rule.r * 255) + "," + Math.round(rule.g * 255)
                     + "," + Math.round(rule.b * 255) + "," + rule.a + ")";
-                const style = "<style>body{margin:0;color:" + (view.documentData.smartInk ? "black" : view.t.inkMain)
+                const style = "<style>body{margin:0;color:" + (view.documentData.smartInk ? document.smartDefaultColor : view.t.inkMain)
                     + ";background:" + background + ";padding:" + view.fallbackPadding + "px;font:" + view.t.size.body + "px sans-serif}"
                     + "img{max-width:100%}a{color:" + view.t.accent + "}"
                     + "[data-tacit-quoted-history]{display:" + (view.quotedHistoryExpanded ? "block" : "none")
-                    + " !important;padding-left:" + view.t.space.m + "px;border-left:1px solid " + rgba
-                    + "}</style>";
+                    + " !important;padding-left:" + (view.documentData.quoteInset ?? view.t.space.m) + "px"
+                    + "}[data-tacit-quoted-history] blockquote{margin-left:0;padding-left:" + view.t.space.m
+                    + "px;border-left:1px solid " + rgba + "}"
+                    + "[data-tacit-quoted-history]>blockquote{margin-left:0 !important;padding-left:0;border-left:0}</style>";
                 const withQuoteToggle = view.html.replace(/<div data-tacit-quoted-history(?:="")? hidden>/,
                     '<div id="gramma-quote-toggle-slot" style="height:' + (view.t.height.action + view.t.space.m)
                     + 'px"></div><div data-tacit-quoted-history="">');
