@@ -19,6 +19,22 @@ Item {
     TestCase {
         name: "QuoteAnimation"
         when: windowShown
+        // Runs check() on every frame-sized step while read() moves: until it is unchanged over three steps,
+        // and, when the value it started from is given, only once it has left it. A busy machine can stall
+        // frames long enough to end this early; that skips samples but fails nothing, so the end state is
+        // checked afterwards with tryVerify. The step limit only catches a value that never settles.
+        function sampleUntilSettled(read, check, from) {
+            let last = read(), still = 0, moved = from === undefined;
+            for (let steps = 0; still < 3; ++steps) {
+                verify(steps < 1000, "the animation must settle");
+                wait(16);
+                check();
+                const now = read();
+                moved = moved || Math.abs(now - from) > 0.5;
+                still = moved && Math.abs(now - last) < 0.01 ? still + 1 : 0;
+                last = now;
+            }
+        }
         function test_closedMailRetainsRenderedContentBeyondCacheCapacity() {
             K.Kit.reducedMotion = true;
             session.htmlCache.invalidate();
@@ -71,16 +87,64 @@ Item {
             mouseClick(findChild(workspace, "messageHeader-studio"));
             const body = findChild(workspace, "messageBody-studio");
             tryVerify(() => body.height > 0);
-            wait(K.Kit.ms(K.Kit.motion("arriveSmall").ms) + 100);
+            tryVerify(() => Math.abs(body.height - body.expandedHeight) < 0.1, 5000, "the mail must finish opening");
             const toggle = findChild(workspace, "quotedHistory-studio");
             for (let direction = 0; direction < 2; ++direction) {
+                const from = body.expandedHeight;
                 mouseClick(toggle);
-                for (let elapsed = 0; elapsed < 400; elapsed += 16) {
-                    wait(16);
-                    verify(Math.abs(body.height - body.expandedHeight) < 0.1,
-                        "Outer mail must follow the quote directly without a second animation");
-                }
+                sampleUntilSettled(() => body.expandedHeight, () => verify(
+                    Math.abs(body.height - body.expandedHeight) < 0.1,
+                    "Outer mail must follow the quote directly without a second animation"), from);
+                if (row.html)
+                    tryVerify(() => !findChild(workspace, "htmlSurface-studio").item.quotedHistoryAnimating);
             }
+            K.Kit.reducedMotion = true;
+        }
+
+        function test_quoteToggledWhileTheMailOpensIsFollowedDirectly_data() {
+            return [{tag: "text", html: false}, {tag: "HTML", html: true}];
+        }
+        function test_quoteToggledWhileTheMailOpensIsFollowedDirectly(row) {
+            K.Kit.reducedMotion = true;
+            session.htmlCache.invalidate();
+            session.readingState.quotedHistoryExpansion = ({});
+            const data = Fixture.initial("read");
+            const mail = Store.find(data, "studio");
+            mail.history = []; mail.files = [];
+            const quote = "Quoted paragraph.\n".repeat(30);
+            const htmlQuote = "<blockquote>" + "<p>Quoted paragraph.</p>".repeat(30) + "</blockquote>";
+            mail.body = "Introduction\n" + quote;
+            mail.bodyHtml = row.html ? "<p>Introduction</p>" + htmlQuote : "";
+            mail.bodyParts = {text: [{kind: "content", content: "Introduction"},
+                {kind: "quotedHistory", content: quote}]};
+            if (row.html) mail.bodyParts.html = [{kind: "content", content: "<p>Introduction</p>"},
+                {kind: "quotedHistory", content: htmlQuote}];
+            session.messageExpansion = ({studio: false});
+            session.data = data;
+            session.act("select", {id: "studio"});
+            const body = findChild(workspace, "messageBody-studio");
+            tryCompare(body, "height", 0);
+            K.Kit.reducedMotion = false;
+            mouseClick(findChild(workspace, "messageHeader-studio"));
+            // Opening is under way; the quote button has come into view and is pressed before the opening ends.
+            const toggle = findChild(workspace, "quotedHistory-studio");
+            const toggleBottom = () => toggle.mapToItem(body, 0, toggle.height).y;
+            tryVerify(() => body.height > toggleBottom() && body.height < body.expandedHeight - 10, 5000,
+                "the button shows before the mail has opened");
+            const from = body.expandedHeight;
+            mouseClick(toggle);
+            // Until the quote starts moving, the opening may still run; from then on the mail follows it directly.
+            // One sample may fall between the quote's step and the mail's; a second opening animation would
+            // trail it for many.
+            let behind = 0;
+            sampleUntilSettled(() => body.expandedHeight, () => {
+                if (Math.abs(body.expandedHeight - from) <= 0.5)
+                    return;
+                behind = Math.abs(body.height - body.expandedHeight) < 0.1 ? 0 : behind + 1;
+                verify(behind < 2, "The mail follows the quote instead of finishing its own opening: "
+                    + body.height + " of " + body.expandedHeight);
+            }, from);
+            tryVerify(() => Math.abs(body.height - body.expandedHeight) < 0.1);
             K.Kit.reducedMotion = true;
         }
 
@@ -104,12 +168,8 @@ Item {
             verify(surface.item?.displayReady === true,
                 "The full HTML layout must be ready before opening starts");
             const target = body.expandedHeight;
-            const duration = K.Kit.ms(K.Kit.motion("arriveSmall").ms);
-            for (let elapsed = 0; elapsed < duration + 100; elapsed += 16) {
-                wait(16);
-                compare(body.expandedHeight, target);
-            }
-            compare(body.height, target);
+            sampleUntilSettled(() => body.height, () => compare(body.expandedHeight, target), 0);
+            tryCompare(body, "height", target);
             K.Kit.reducedMotion = true;
         }
 
@@ -131,15 +191,13 @@ Item {
             const closedHeader = header.height;
             K.Kit.reducedMotion = false;
             mouseClick(header);
-            const duration = K.Kit.ms(K.Kit.motion("arriveSmall").ms);
-            for (let elapsed = 0; elapsed < duration + 100; elapsed += 16) {
-                wait(16);
+            sampleUntilSettled(() => body.height, () => {
                 const expected = closedHeader + body.height / openBody * (openHeader - closedHeader);
                 verify(Math.abs(header.height - expected) < 0.1,
                     "Header and body must share the same progress through the final frame");
-            }
-            compare(body.height, openBody);
-            compare(header.height, openHeader);
+            }, 0);
+            tryCompare(body, "height", openBody);
+            tryCompare(header, "height", openHeader);
             K.Kit.reducedMotion = true;
         }
 
@@ -153,15 +211,14 @@ Item {
             tryVerify(() => resizingBody.height > 0 && resizingBody.height < 200);
             lateContent.height = 600;
             let previous = resizingBody.height;
-            const duration = K.Kit.ms(K.Kit.motion("arriveSmall").ms);
-            for (let elapsed = 0; elapsed < duration + 200; elapsed += 16) {
-                wait(16);
+            sampleUntilSettled(() => resizingBody.height, () => {
                 verify(resizingBody.height >= previous, "Opening must remain monotonic");
-                if (elapsed >= duration * 0.6)
-                    verify(resizingBody.height - previous < 100, "Late layout must not snap at completion");
+                // The snap this guards against: the opening runs to the old height of 200 and then jumps to
+                // the new one. A slow frame elsewhere on the way only makes a larger step.
+                verify(!(previous <= 201 && resizingBody.height >= 599), "Late layout must not snap at completion");
                 previous = resizingBody.height;
-            }
-            compare(resizingBody.height, 600);
+            });
+            tryCompare(resizingBody, "height", 600);
             K.Kit.reducedMotion = true;
             resizingBody.expanded = false;
         }
@@ -196,7 +253,7 @@ Item {
             const duringOpen=body.height;
             tryVerify(()=>body.height>duringOpen+10);
             if(row.html)tryVerify(()=>!surface.item.quotedHistoryAnimating);
-            wait(K.Kit.ms(K.Kit.motion("arriveSmall").ms));
+            tryVerify(()=>Math.abs(body.height-body.expandedHeight)<0.1);
             const opened=body.height;
             compare(button.mapToItem(workspace,0,0),position);
             mouseClick(button);

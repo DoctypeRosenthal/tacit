@@ -42,14 +42,8 @@ func TestSuggestAddressesUsesCachedCorrespondents(t *testing.T) {
 	}
 }
 
-func TestAddressProjectionBackfillsAndFollowsMailboxChanges(t *testing.T) {
+func TestAddressProjectionFollowsMailboxChanges(t *testing.T) {
 	store, _ := contractStore(t)
-	if _, err := store.db.Exec("DROP TRIGGER message_addresses_insert; DROP TABLE message_addresses"); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.initAddressSuggestions(); err != nil {
-		t.Fatal(err)
-	}
 	check := func(want int) {
 		t.Helper()
 		addresses, err := store.SuggestAddresses(ctx, "query-a", "zed@query.test")

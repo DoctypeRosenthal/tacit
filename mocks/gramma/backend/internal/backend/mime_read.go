@@ -2,9 +2,11 @@ package backend
 
 import (
 	"bytes"
+	"html"
 	"io"
 	"mime"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/emersion/go-message"
 	_ "github.com/emersion/go-message/charset"
@@ -56,9 +58,16 @@ func ReadMIME(r io.Reader) (Message, error) {
 	if m.Bcc, err = addresses("Bcc"); err != nil {
 		return m, err
 	}
+	for _, list := range [][]Address{m.To, m.Cc, m.Bcc} {
+		for _, address := range list {
+			m.ToSelf = m.ToSelf || sameMailbox(address.Email, m.From.Email)
+		}
+	}
 	inline := map[string]string{}
-	var readPart func(*message.Entity, int) error
-	readPart = func(part *message.Entity, depth int) error {
+	// In multipart/mixed the parts follow one another: Apple Mail sends a picture placed in the text as an HTML
+	// piece, the picture and the next HTML piece. Elsewhere a later text part is an alternative to an earlier one.
+	var readPart func(*message.Entity, int, bool) error
+	readPart = func(part *message.Entity, depth int, inMixed bool) error {
 		if depth > 32 {
 			return ErrInvalid
 		}
@@ -81,7 +90,7 @@ func ReadMIME(r io.Reader) (Message, error) {
 				if err != nil {
 					return err
 				}
-				if err := readPart(child, depth+1); err != nil {
+				if err := readPart(child, depth+1, kind == "multipart/mixed"); err != nil {
 					return err
 				}
 			}
@@ -105,7 +114,12 @@ func ReadMIME(r io.Reader) (Message, error) {
 			if kind == "text/html" {
 				body = &m.BodyHTML
 			}
-			if strings.TrimSpace(text) != "" || *body == "" {
+			switch {
+			case inMixed && strings.TrimSpace(text) != "" && kind == "text/html":
+				*body = appendHTML(*body, text)
+			case inMixed && strings.TrimSpace(text) != "" && *body != "":
+				*body = strings.TrimRight(*body, "\n") + "\n\n" + strings.TrimLeft(text, "\n")
+			case strings.TrimSpace(text) != "" || *body == "":
 				*body = text
 			}
 			return nil
@@ -132,10 +146,20 @@ func ReadMIME(r io.Reader) (Message, error) {
 		if cid != "" {
 			inline[cid] = file.ID
 		}
+		// A picture between the HTML pieces of a mixed body shows where it was placed, unless the HTML names it.
+		if inMixed && disposition == "inline" && strings.HasPrefix(kind, "image/") && m.BodyHTML != "" &&
+			(cid == "" || !strings.Contains(m.BodyHTML, "cid:"+cid)) {
+			m.BodyHTML = appendHTML(m.BodyHTML, `<img src="cid:`+file.ID+`" alt="`+html.EscapeString(name)+`">`)
+		}
+		// A plain-text body has no markup to hold the picture, so it keeps its place in the text instead.
+		if inMixed && disposition == "inline" && strings.HasPrefix(kind, "image/") && m.BodyHTML == "" &&
+			strings.TrimSpace(m.BodyText) != "" {
+			file.TextOffset = len(utf16.Encode([]rune(strings.TrimRight(m.BodyText, "\n"))))
+		}
 		m.Attachments = append(m.Attachments, file)
 		return nil
 	}
-	if err = readPart(wire, 0); err != nil {
+	if err = readPart(wire, 0, false); err != nil {
 		return m, err
 	}
 	for cid, id := range inline {
@@ -144,4 +168,43 @@ func ReadMIME(r io.Reader) (Message, error) {
 		}
 	}
 	return m, nil
+}
+
+// sameMailbox compares addresses as Gmail delivers them: googlemail.com is gmail.com, and Gmail ignores dots and
+// a +tag in the name.
+func sameMailbox(a, b string) bool {
+	canonical := func(address string) string {
+		name, domain, ok := strings.Cut(strings.ToLower(strings.TrimSpace(address)), "@")
+		if !ok {
+			return ""
+		}
+		if domain == "googlemail.com" {
+			domain = "gmail.com"
+		}
+		if domain == "gmail.com" {
+			name, _, _ = strings.Cut(strings.ReplaceAll(name, ".", ""), "+")
+		}
+		return name + "@" + domain
+	}
+	return canonical(a) != "" && canonical(a) == canonical(b)
+}
+
+// appendHTML puts the body of an HTML piece at the end of the body built so far, so the result stays one document.
+func appendHTML(body, piece string) string {
+	if body == "" {
+		return piece
+	}
+	lower := strings.ToLower(piece)
+	if start := strings.Index(lower, "<body"); start >= 0 {
+		if open := strings.IndexByte(lower[start:], '>'); open >= 0 {
+			piece = piece[start+open+1:]
+			if end := strings.LastIndex(strings.ToLower(piece), "</body"); end >= 0 {
+				piece = piece[:end]
+			}
+		}
+	}
+	if end := strings.LastIndex(strings.ToLower(body), "</body"); end >= 0 {
+		return body[:end] + piece + body[end:]
+	}
+	return body + piece
 }

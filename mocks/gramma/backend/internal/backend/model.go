@@ -23,6 +23,8 @@ type Attachment struct {
 	Size      int    `json:"size"`
 	Width     int    `json:"width,omitempty"`
 	Height    int    `json:"height,omitempty"`
+	// TextOffset places a picture of a plain-text mail in its text, in UTF-16 units before which it was sent.
+	TextOffset int `json:"text_offset,omitempty"`
 	// Data is only an in-process fixture/import convenience. JSON uses immutable IDs.
 	Data []byte `json:"-"`
 }
@@ -44,28 +46,30 @@ type Message struct {
 	GmailLabels         []string      `json:"gmail_labels,omitempty"`
 	GmailHistoryID      string        `json:"gmail_history_id,omitempty"`
 	Automated           bool          `json:"automated,omitempty"`
-	TrashOrigin         string        `json:"trash_origin,omitempty"`
-	ID                  string        `json:"id"`
-	AccountID           string        `json:"account_id"`
-	RemoteID            string        `json:"remote_id,omitempty"`
-	ConversationID      string        `json:"conversation_id"`
-	MessageID           string        `json:"message_id,omitempty"`
-	ReplySourceID       string        `json:"reply_source_id,omitempty"`
-	InReplyTo           string        `json:"in_reply_to,omitempty"`
-	References          []string      `json:"references,omitempty"`
-	From                Address       `json:"from"`
-	To                  []Address     `json:"to"`
-	Cc                  []Address     `json:"cc,omitempty"`
-	Bcc                 []Address     `json:"bcc,omitempty"`
-	Subject             string        `json:"subject"`
-	BodyText            string        `json:"body_text"`
-	BodyHTML            string        `json:"body_html,omitempty"`
-	HasHTML             bool          `json:"has_html,omitempty"`
-	Mailbox             string        `json:"mailbox"`
-	Unread              bool          `json:"unread"`
-	Flagged             bool          `json:"flagged"`
-	Date                time.Time     `json:"date"`
-	Attachments         []Attachment  `json:"attachments"`
+	// ToSelf marks mail the sender also addressed to themselves: it arrives as well as being sent.
+	ToSelf         bool         `json:"to_self,omitempty"`
+	TrashOrigin    string       `json:"trash_origin,omitempty"`
+	ID             string       `json:"id"`
+	AccountID      string       `json:"account_id"`
+	RemoteID       string       `json:"remote_id,omitempty"`
+	ConversationID string       `json:"conversation_id"`
+	MessageID      string       `json:"message_id,omitempty"`
+	ReplySourceID  string       `json:"reply_source_id,omitempty"`
+	InReplyTo      string       `json:"in_reply_to,omitempty"`
+	References     []string     `json:"references,omitempty"`
+	From           Address      `json:"from"`
+	To             []Address    `json:"to"`
+	Cc             []Address    `json:"cc,omitempty"`
+	Bcc            []Address    `json:"bcc,omitempty"`
+	Subject        string       `json:"subject"`
+	BodyText       string       `json:"body_text"`
+	BodyHTML       string       `json:"body_html,omitempty"`
+	HasHTML        bool         `json:"has_html,omitempty"`
+	Mailbox        string       `json:"mailbox"`
+	Unread         bool         `json:"unread"`
+	Flagged        bool         `json:"flagged"`
+	Date           time.Time    `json:"date"`
+	Attachments    []Attachment `json:"attachments"`
 }
 type Account struct {
 	CategoryProvider  string      `json:"category_provider,omitempty"`

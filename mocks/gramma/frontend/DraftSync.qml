@@ -95,7 +95,8 @@ QtObject {
             body_text: draft.body,
             body_html: html,
             local_files: files.filter(file => !file.backendId && file.url),
-            attachments: files.filter(file => file.backendId).map(file => ({id: file.backendId}))
+            attachments: files.filter(file => file.backendId).map(file => file.textOffset > 0
+                ? {id: file.backendId, text_offset: file.textOffset} : {id: file.backendId})
         });
     }
 

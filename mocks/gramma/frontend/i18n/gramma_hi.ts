@@ -845,6 +845,17 @@
         </message>
     </context>
     <context>
+        <name>LiteHtmlView</name>
+        <message>
+            <source>Save picture</source>
+            <translation>चित्र सहेजें</translation>
+        </message>
+        <message>
+            <source>Save %1</source>
+            <translation>%1 सहेजें</translation>
+        </message>
+    </context>
+    <context>
         <name>MailLabels</name>
         <message>
             <source>Inbox</source>
@@ -1097,6 +1108,10 @@
     <context>
         <name>Reader</name>
         <message>
+            <source>No subject</source>
+            <translation>बिना विषय</translation>
+        </message>
+        <message>
             <source>You</source>
             <translation>आप</translation>
         </message>
@@ -1343,6 +1358,18 @@
         <message>
             <source>Loading images</source>
             <translation>छवियाँ लोड हो रही हैं</translation>
+        </message>
+        <message>
+            <source>Loading picture…</source>
+            <translation>चित्र लोड हो रहा है…</translation>
+        </message>
+        <message>
+            <source>Loading picture</source>
+            <translation>चित्र लोड हो रहा है</translation>
+        </message>
+        <message>
+            <source>Could not load %1. It is with the attachments.</source>
+            <translation>%1 लोड नहीं हो सका। यह अटैचमेंट में है।</translation>
         </message>
         <message>
             <source>Hide expanded content</source>

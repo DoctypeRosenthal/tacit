@@ -3,8 +3,6 @@ package backend
 import (
 	"bytes"
 	"context"
-	"database/sql"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -159,73 +157,6 @@ func TestMetadataDraftUpdateRetainsAttachmentBytes(t *testing.T) {
 	}
 	readAttachment(t, s, got.ID, got.Attachments[0].ID, []byte("# Useful notes"))
 }
-func TestMigrationExtractsLegacyAttachmentsFromEveryPayload(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "legacy.sqlite")
-	s, e := Open(path)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if e = s.Seed(ctx); e != nil {
-		t.Fatal(e)
-	}
-	d := draft(t, s, "Legacy")
-	j, e := s.Queue(ctx, d.ID, "legacy-key")
-	if e != nil {
-		t.Fatal(e)
-	}
-	legacy := map[string]any{"id": d.ID, "account_id": "work", "conversation_id": "review", "from": map[string]string{"email": "lorenz@tacit.example"}, "to": []any{map[string]string{"email": "mara@example.com"}}, "subject": "Legacy", "mailbox": "Outbox", "attachments": []any{map[string]any{"id": "legacy-attachment", "filename": "old.bin", "media_type": "application/octet-stream", "size": 4, "data": base64.StdEncoding.EncodeToString([]byte{0, 1, 2, 255})}}}
-	legacy["attachments"] = append(legacy["attachments"].([]any), map[string]any{"id": "legacy-empty", "filename": "empty.txt", "media_type": "text/plain", "size": 0})
-	raw, _ := json.Marshal(legacy)
-	for _, table := range []string{"messages", "outbox"} {
-		value := d.ID
-		if table == "outbox" {
-			value = j.ID
-		}
-		if _, e = s.db.Exec("UPDATE "+table+" SET payload=? WHERE id=?", raw, value); e != nil {
-			t.Fatal(e)
-		}
-	}
-	if _, e = s.db.Exec("INSERT INTO mock_incoming(account_id,payload) VALUES('work',?)", raw); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = s.db.Exec("INSERT INTO mock_sent VALUES('legacy-sent',?, '{}')", raw); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = s.db.Exec("DELETE FROM messages WHERE id<>?", d.ID); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = s.db.Exec("DROP TABLE IF EXISTS attachments; ALTER TABLE outbox DROP COLUMN undo_until; PRAGMA user_version=1;"); e != nil {
-		t.Fatal(e)
-	}
-	s.Close()
-	s, e = Open(path)
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer s.Close()
-	readAttachment(t, s, d.ID, "legacy-attachment", []byte{0, 1, 2, 255})
-	readAttachment(t, s, d.ID, "legacy-empty", []byte{})
-	for _, table := range []string{"messages", "outbox", "mock_incoming", "mock_sent"} {
-		rows, e := s.db.Query("SELECT payload FROM " + table)
-		if e != nil {
-			t.Fatal(e)
-		}
-		for rows.Next() {
-			var b []byte
-			rows.Scan(&b)
-			if bytes.Contains(b, []byte(`"data":`)) {
-				t.Fatalf("legacy data retained in %s", table)
-			}
-		}
-		rows.Close()
-	}
-	var version int
-	s.db.QueryRow("PRAGMA user_version").Scan(&version)
-	if version != 6 {
-		t.Fatal("schema version", version)
-	}
-}
-
 func TestIdenticalUploadsShareOneFileButNotReferences(t *testing.T) {
 	s, _, _ := openTest(t)
 	before, _ := os.ReadDir(s.path + ".blobs")
@@ -258,43 +189,4 @@ func TestCancelledUploadAndEmptyAttachment(t *testing.T) {
 		t.Fatal(e)
 	}
 	readAttachment(t, s, d.ID, a.ID, []byte{})
-}
-
-func TestMigrationFailureLeavesLegacyPayloadIntact(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "broken-legacy.sqlite")
-	s, e := Open(path)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if e = s.Seed(ctx); e != nil {
-		t.Fatal(e)
-	}
-	raw := []byte(`{"account_id":"work","attachments":[{"id":"bad","filename":"bad.bin","media_type":"application/octet-stream","data":"INVALID!"}]}`)
-	if _, e = s.db.Exec("DELETE FROM messages"); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = s.db.Exec("INSERT INTO mock_incoming(account_id,payload) VALUES('work',?)", raw); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = s.db.Exec("DROP TABLE attachments; ALTER TABLE outbox DROP COLUMN undo_until; PRAGMA user_version=1"); e != nil {
-		t.Fatal(e)
-	}
-	s.Close()
-	if r, e := Open(path); e == nil {
-		r.Close()
-		t.Fatal("corrupt legacy data accepted")
-	}
-	db, e := sql.Open("sqlite", path)
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer db.Close()
-	var version int
-	if e = db.QueryRow("PRAGMA user_version").Scan(&version); e != nil || version != 1 {
-		t.Fatal("migration partially committed", version, e)
-	}
-	var got []byte
-	if e = db.QueryRow("SELECT payload FROM mock_incoming").Scan(&got); e != nil || !bytes.Equal(got, raw) {
-		t.Fatal("legacy payload changed", e)
-	}
 }

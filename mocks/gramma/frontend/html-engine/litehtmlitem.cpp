@@ -35,6 +35,9 @@ class BackgroundSample final : public QTextDocument
 // Reserve one alpha step to distinguish inherited reader ink from authored opaque text.
 constexpr int smartDefaultAlpha = 254;
 constexpr qreal minimumTextContrast = 4.5;
+// A mail built wider than the reading column is shrunk to fit it, but no further than this: smaller text is
+// hard to read, so such a mail keeps its size and scrolls sideways instead.
+constexpr qreal minimumFitScale = 0.75;
 
 constexpr int tileSide = 512;
 constexpr int previousTileLimit = 4;
@@ -118,7 +121,8 @@ bool decodableImage(const QByteArray &bytes)
     buffer.setData(bytes);
     buffer.open(QIODevice::ReadOnly);
     QImageReader reader(&buffer);
-    static const QSet<QByteArray> rasterFormats = {"png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif"};
+    // Apple Mail sends the preview of a large picture as TIFF.
+    static const QSet<QByteArray> rasterFormats = {"png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif", "tiff"};
     if (!rasterFormats.contains(reader.format()))
         return false;
     const QSize size = reader.size();
@@ -171,6 +175,7 @@ LiteHtmlItem::LiteHtmlItem(QQuickItem *parent)
     connect(this, &LiteHtmlItem::messageIdChanged, this, [this] {
         m_images.clear();
         m_missingImages.clear();
+        m_failedImages.clear();
         m_originImages.clear();
         m_cacheProbes.clear();
         m_finishedOriginImages = 0;
@@ -227,8 +232,11 @@ void LiteHtmlItem::invalidateLayout(bool rebuild)
     polish();
 }
 
-void LiteHtmlItem::invalidateTiles(const QRect &area)
+void LiteHtmlItem::invalidateTiles(const QRect &documentArea)
 {
+    // The document reports areas in its own pixels; tiles are in the item's, which are smaller when it is fitted.
+    const QRect area = QRectF(QPointF(documentArea.topLeft()) * m_fitScale, QSizeF(documentArea.size()) * m_fitScale)
+                           .toAlignedRect();
     const auto invalidated = [&area](auto it) {
         return QRect(it.key() * tileSide, QSize(tileSide, tileSide)).intersects(area);
     };
@@ -257,7 +265,11 @@ void LiteHtmlItem::updatePolish()
         m_document->setTextColorCallback([this](const QColor &ink, const QColor &background) {
             return smartTextColor(ink, background, m_smartInkGround, m_smartInk, m_smartDefaultInk);
         });
-        m_document->setPaletteCallback([] { return QGuiApplication::palette(); });
+        m_document->setPaletteCallback([this] {
+            QPalette palette = QGuiApplication::palette();
+            palette.setColor(QPalette::Highlight, m_highlight);
+            return palette;
+        });
         m_document->setClipboardCallback([this](bool copy) {
             if (copy && QGuiApplication::clipboard()->supportsSelection())
                 QGuiApplication::clipboard()->setText(selectedText(), QClipboard::Selection);
@@ -273,10 +285,7 @@ void LiteHtmlItem::updatePolish()
         m_rebuildDocument = false;
     }
     if (m_layoutPending) {
-        m_document->render(m_layoutWidth, qMax(1, qCeil(m_viewport.height())));
-        m_documentWidth = m_document->documentWidth();
-        m_documentHeight = m_document->documentHeight();
-        m_quoteToggleY = qMax(0, m_document->anchorY("gramma-quote-toggle-slot"));
+        layOut();
         m_layoutPending = false;
         ++m_layoutRevision;
         m_searchPending = true;
@@ -319,10 +328,15 @@ void LiteHtmlItem::updatePolish()
                     painter.setRenderHint(QPainter::SmoothPixmapTransform);
                     painter.translate(-tile.topLeft());
                     painter.setClipRect(tile);
-                    m_document->draw(&painter, tile);
+                    // The document draws in its own pixels; a fitted mail is shrunk while it is drawn, so text
+                    // and lines stay sharp.
+                    painter.scale(m_fitScale, m_fitScale);
+                    const QRect area = QRectF(QPointF(tile.topLeft()) / m_fitScale, QSizeF(tile.size()) / m_fitScale)
+                                           .toAlignedRect();
+                    m_document->draw(&painter, area);
                     for (const QRect &match : std::as_const(m_searchRects)) {
-                        if (tile.intersects(match))
-                            painter.fillRect(match, QColor(255, 189, 40, 100));
+                        if (area.intersects(match))
+                            painter.fillRect(match, m_highlight);
                     }
                 }
                 painted = painted.united(tile);
@@ -356,6 +370,34 @@ void LiteHtmlItem::updatePolish()
     }
 }
 
+void LiteHtmlItem::layOut()
+{
+    const int height = qMax(1, qCeil(m_viewport.height()));
+    m_document->render(m_layoutWidth, height);
+    m_fitScale = 1;
+    // A mail built for a fixed width wider than the column is laid out at that width and shrunk to the column,
+    // so its design stays whole instead of being cut off at the column's edge.
+    const int natural = m_document->documentWidth();
+    if (natural > m_layoutWidth && qreal(m_layoutWidth) / natural >= minimumFitScale) {
+        m_document->render(natural, qCeil(height * qreal(natural) / m_layoutWidth));
+        // Laid out wider, content set in percentages can grow along; it is fitted as long as it still may be.
+        const int wide = qMax(natural, m_document->documentWidth());
+        if (qreal(m_layoutWidth) / wide >= minimumFitScale)
+            m_fitScale = qreal(m_layoutWidth) / wide;
+        else
+            m_document->render(m_layoutWidth, height);
+    }
+    // Shrunk to item pixels; the small allowance keeps rounding from adding a pixel that would scroll sideways.
+    m_documentWidth = qCeil(m_document->documentWidth() * m_fitScale - 0.01);
+    m_documentHeight = qCeil(m_document->documentHeight() * m_fitScale);
+    m_quoteToggleY = qMax(0, qRound(m_document->anchorY("gramma-quote-toggle-slot") * m_fitScale));
+}
+
+QPoint LiteHtmlItem::toDocument(const QPointF &itemPoint) const
+{
+    return (itemPoint / m_fitScale).toPoint();
+}
+
 void LiteHtmlItem::updateSearchMatches()
 {
     m_searchPending = false;
@@ -363,7 +405,7 @@ void LiteHtmlItem::updateSearchMatches()
     int matches = 0;
     const QString term = m_searchTerm.trimmed();
     if (!term.isEmpty()) {
-        // qlitehtml exposes find results as document-space selection rectangles.
+        // The container exposes find results as document-space selection rectangles.
         // Clear the transient selection outside the document after collecting them.
         const QPoint outside(-1, -1);
         m_document->mousePressEvent(outside, outside, Qt::LeftButton);
@@ -416,6 +458,14 @@ QSGNode *LiteHtmlItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
         root->tiles.insert(it.key(), {tile, it.value().cacheKey()});
     }
     return root;
+}
+
+QStringList LiteHtmlItem::failedImageUrls() const
+{
+    QStringList urls;
+    for (const auto &url : m_failedImages)
+        urls.append(url.toString(QUrl::FullyEncoded));
+    return urls;
 }
 
 QStringList LiteHtmlItem::resolvedImageUrls() const
@@ -525,6 +575,8 @@ void LiteHtmlItem::requestImage(const QUrl &key, const QUrl &source, bool cacheO
             m_imageLayout.start();
         } else if (cacheOnly && status == 504) {
             m_missingImages.insert(key);
+        } else if (key.scheme() == "cid") {
+            m_failedImages.insert(key);
         }
         emit imagesChanged();
     });
@@ -637,6 +689,10 @@ QString LiteHtmlItem::fallbackBackground(const QString &html, const QString &mod
 void LiteHtmlItem::retryImages()
 {
     m_requestedImages = m_originImages | m_cacheProbes;
+    if (!m_failedImages.isEmpty()) {
+        m_failedImages.clear();
+        emit imagesChanged();
+    }
     invalidateLayout(true);
 }
 
@@ -651,12 +707,20 @@ void LiteHtmlItem::copySelection()
         QGuiApplication::clipboard()->setText(selectedText());
 }
 
+QString LiteHtmlItem::imageAt(qreal x, qreal y) const
+{
+    if (!m_document)
+        return {};
+    const QPoint point = toDocument(QPointF(x, y));
+    return m_document->imageAt(point, point).toString();
+}
+
 void LiteHtmlItem::mousePressEvent(QMouseEvent *event)
 {
     if (!m_document)
         return;
     forceActiveFocus(Qt::MouseFocusReason);
-    const QPoint point = event->position().toPoint();
+    const QPoint point = toDocument(event->position());
     for (const auto &rect : m_document->mousePressEvent(point, point, event->button()))
         invalidateTiles(rect);
 }
@@ -664,7 +728,7 @@ void LiteHtmlItem::mouseMoveEvent(QMouseEvent *event)
 {
     if (!m_document)
         return;
-    const QPoint point = event->position().toPoint();
+    const QPoint point = toDocument(event->position());
     for (const auto &rect : m_document->mouseMoveEvent(point, point))
         invalidateTiles(rect);
     emit selectionChanged();
@@ -673,7 +737,7 @@ void LiteHtmlItem::mouseReleaseEvent(QMouseEvent *event)
 {
     if (!m_document)
         return;
-    const QPoint point = event->position().toPoint();
+    const QPoint point = toDocument(event->position());
     for (const auto &rect : m_document->mouseReleaseEvent(point, point, event->button()))
         invalidateTiles(rect);
     emit selectionChanged();
@@ -682,7 +746,7 @@ void LiteHtmlItem::mouseDoubleClickEvent(QMouseEvent *event)
 {
     if (!m_document)
         return;
-    const QPoint point = event->position().toPoint();
+    const QPoint point = toDocument(event->position());
     for (const auto &rect : m_document->mouseDoubleClickEvent(point, point, event->button()))
         invalidateTiles(rect);
     emit selectionChanged();

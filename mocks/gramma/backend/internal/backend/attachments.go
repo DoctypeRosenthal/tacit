@@ -203,6 +203,7 @@ func (s *Store) prepareAttachments(ctx context.Context, tx *sql.Tx, m Message) (
 	seen := map[string]bool{}
 	for _, a := range m.Attachments {
 		var e error
+		offset := a.TextOffset
 		if a.Data != nil || a.ID == "" {
 			a, e = s.insertAttachment(ctx, tx, m.AccountID, a, bytes.NewReader(a.Data), MaxAttachmentSize)
 		} else {
@@ -215,6 +216,7 @@ func (s *Store) prepareAttachments(ctx context.Context, tx *sql.Tx, m Message) (
 			return m, ErrInvalid
 		}
 		seen[a.ID] = true
+		a.TextOffset = offset
 		result = append(result, a)
 	}
 	m.Attachments = result
@@ -262,11 +264,12 @@ func defaultMediaType(v string) string {
 	return v
 }
 
-// InlineDimensions reads only image headers from the local attachment cache.
+// InlineDimensions reads only image headers from the local attachment cache, so a reader can keep the room for
+// a picture shown in the HTML or in plain text before it arrives.
 func (s *Store) InlineDimensions(ctx context.Context, m *Message) {
 	for i := range m.Attachments {
 		a := &m.Attachments[i]
-		if !strings.HasPrefix(a.MediaType, "image/") || !strings.Contains(m.BodyHTML, "cid:"+a.ID) {
+		if !strings.HasPrefix(a.MediaType, "image/") || (!strings.Contains(m.BodyHTML, "cid:"+a.ID) && a.TextOffset <= 0) {
 			continue
 		}
 		_, file, err := s.OpenAttachment(ctx, m.AccountID, a.ID)

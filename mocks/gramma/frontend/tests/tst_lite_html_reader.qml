@@ -177,10 +177,10 @@ Item {
             scroll.flickDeceleration = 12000;
             scroll.flick(0, -9000);
             verify(scroll.flicking);
-            const deadline = Date.now() + 3000;
-            while (scroll.flicking) {
+            // Counted in steps, not seconds: a busy machine only makes the flick take longer.
+            for (let steps = 0; scroll.flicking; ++steps) {
                 wait(16);
-                verify(Date.now() < deadline);
+                verify(steps < 1000, "The reader flick must settle");
                 const top = Math.max(0, -document.mapToItem(scroll, 0, 0).y);
                 if (top > 0) {
                     verify(document.paintedArea.y <= top);

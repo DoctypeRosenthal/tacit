@@ -440,8 +440,12 @@ Item {
                     spacing: reader.t.space.xs
                     Headline {
                         objectName: "messageSubject"
+                        // A mail sent without a subject says so, quieter than a subject would.
+                        readonly property bool noSubject: !reader.controller.ui.attachment && !reader.composing
+                            && !!reader.message && !(reader.message.subject ?? "").trim()
                         Layout.fillWidth: true
-                        text:reader.controller.ui.attachment?reader.controller.ui.attachment.name:reader.composing?qsTr("New message"):reader.message?.subject ?? qsTr("Choose a message")
+                        text:reader.controller.ui.attachment?reader.controller.ui.attachment.name:reader.composing?qsTr("New message"):noSubject?qsTr("No subject"):reader.message?.subject ?? qsTr("Choose a message")
+                        ink: noSubject ? "quiet" : "main"
                     }
                     K.TacitText {
                         visible: reader.showConversationHeader

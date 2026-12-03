@@ -845,6 +845,17 @@
         </message>
     </context>
     <context>
+        <name>LiteHtmlView</name>
+        <message>
+            <source>Save picture</source>
+            <translation>Simpan gambar</translation>
+        </message>
+        <message>
+            <source>Save %1</source>
+            <translation>Simpan %1</translation>
+        </message>
+    </context>
+    <context>
         <name>MailLabels</name>
         <message>
             <source>Inbox</source>
@@ -1096,6 +1107,10 @@
     <context>
         <name>Reader</name>
         <message>
+            <source>No subject</source>
+            <translation>Tanpa subjek</translation>
+        </message>
+        <message>
             <source>You</source>
             <translation>Anda</translation>
         </message>
@@ -1341,6 +1356,18 @@
         <message>
             <source>Loading images</source>
             <translation>Memuat gambar</translation>
+        </message>
+        <message>
+            <source>Loading picture…</source>
+            <translation>Memuat gambar…</translation>
+        </message>
+        <message>
+            <source>Loading picture</source>
+            <translation>Memuat gambar</translation>
+        </message>
+        <message>
+            <source>Could not load %1. It is with the attachments.</source>
+            <translation>%1 tidak dapat dimuat. Ada di lampiran.</translation>
         </message>
         <message>
             <source>Hide expanded content</source>

@@ -24,44 +24,21 @@ type RemoteImage struct {
 	Source string `json:"source"`
 }
 
-func (s *Store) initRemoteImages() error {
-	var version int
-	if err := s.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
-		return err
-	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	_, err = tx.Exec(`
-		CREATE TABLE IF NOT EXISTS remote_image_grants (
+const remoteImageSchema = `
+		CREATE TABLE remote_image_grants (
 			message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE);
-		CREATE TABLE IF NOT EXISTS remote_images (
+		CREATE TABLE remote_images (
 			message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
 			url TEXT NOT NULL, digest TEXT NOT NULL, media_type TEXT NOT NULL,
 			PRIMARY KEY(message_id,url));
-		CREATE TABLE IF NOT EXISTS remote_image_garbage (digest TEXT PRIMARY KEY);
-		CREATE TRIGGER IF NOT EXISTS remove_remote_image AFTER DELETE ON remote_images BEGIN
+		CREATE TABLE remote_image_garbage (digest TEXT PRIMARY KEY);
+		CREATE TRIGGER remove_remote_image AFTER DELETE ON remote_images BEGIN
 			INSERT OR IGNORE INTO remote_image_garbage VALUES(old.digest);
 		END;
-        CREATE TRIGGER IF NOT EXISTS replace_remote_image AFTER UPDATE OF digest ON remote_images
-        WHEN old.digest != new.digest BEGIN
-            INSERT OR IGNORE INTO remote_image_garbage VALUES(old.digest);
-        END;
-        `)
-	if err != nil {
-		return err
-	}
-	// Version 5 treated every download (including automatic ones) as consent.
-	// Keep all image files, but do not turn those rows into explicit permissions.
-	if version < 6 {
-		if _, err := tx.Exec("DELETE FROM remote_image_grants; PRAGMA user_version=6;"); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
-}
+		CREATE TRIGGER replace_remote_image AFTER UPDATE OF digest ON remote_images
+		WHEN old.digest != new.digest BEGIN
+			INSERT OR IGNORE INTO remote_image_garbage VALUES(old.digest);
+		END;`
 
 // The private IPC API may fetch only HTTPS URLs that occur in this message.
 func remoteImageURL(m Message, raw string) (*url.URL, error) {

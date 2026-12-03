@@ -6,8 +6,10 @@ import (
 	"io"
 	"mime"
 	"net/mail"
+	"sort"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/emersion/go-message"
 	"tacit.local/quotedbody"
@@ -146,8 +148,36 @@ func (s *Store) WriteMessageMIME(ctx context.Context, w io.Writer, m Message) er
 	})
 }
 
-// formatForward applies quotation semantics only to the wire copy. Drafts
-// remain editable, and legacy Sent copies can still be read using SplitText.
+// forwardedPictures renders the forwarded text with its pictures where they were sent. In a forward draft a
+// picture's TextOffset counts UTF-16 units from the forward header, so text written above it does not move it.
+func forwardedPictures(history string, files []Attachment, plainHTML func(string) string) string {
+	var pictures []Attachment
+	for _, file := range files {
+		if file.TextOffset > 0 && strings.HasPrefix(file.MediaType, "image/") {
+			pictures = append(pictures, file)
+		}
+	}
+	sort.SliceStable(pictures, func(i, j int) bool { return pictures[i].TextOffset < pictures[j].TextOffset })
+	var out strings.Builder
+	start, units := 0, 0
+	for index, r := range history {
+		for len(pictures) > 0 && units >= pictures[0].TextOffset {
+			out.WriteString(plainHTML(history[start:index]))
+			out.WriteString(`<img src="cid:` + pictures[0].ID + `" alt="` + html.EscapeString(pictures[0].Filename) + `">`)
+			start, pictures = index, pictures[1:]
+		}
+		units += utf16.RuneLen(r)
+	}
+	out.WriteString(plainHTML(history[start:]))
+	// A picture whose place an edit has cut away follows the text.
+	for _, picture := range pictures {
+		out.WriteString(`<img src="cid:` + picture.ID + `" alt="` + html.EscapeString(picture.Filename) + `">`)
+	}
+	return out.String()
+}
+
+// formatForward applies quotation semantics only to the wire copy, so drafts
+// stay editable as they were written.
 func formatForward(m Message) Message {
 	offset := quotedbody.ForwardOffset(m.BodyText)
 	if offset < 0 {
@@ -160,7 +190,7 @@ func formatForward(m Message) Message {
 			return strings.ReplaceAll(html.EscapeString(text), "\n", "<br>")
 		}
 		m.BodyHTML = plainHTML(strings.TrimRight(intro, "\r\n")) +
-			`<blockquote type="cite">` + plainHTML(history) + "</blockquote>"
+			`<blockquote type="cite">` + forwardedPictures(history, m.Attachments, plainHTML) + "</blockquote>"
 	} else {
 		m.BodyHTML = quotedbody.WrapForwardHTML(m.BodyHTML)
 	}

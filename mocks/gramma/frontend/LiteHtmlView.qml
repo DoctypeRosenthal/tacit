@@ -22,6 +22,8 @@ Item {
     readonly property bool displayReady: ready && !document.loadingOriginImages
     readonly property bool imagePromptReady: ready
     readonly property bool hasExternalImages: document.hasMissingImages
+    readonly property var resolvedImages: document.resolvedImageUrls
+    readonly property var failedImages: document.failedImageUrls
     readonly property int imageCount: document.originImageCount
     readonly property int finishedImages: document.finishedOriginImages
     readonly property real progress: imageCount > 0 ? finishedImages / imageCount : (ready ? 1 : 0)
@@ -37,6 +39,19 @@ Item {
         }
     }
     implicitHeight: document.documentHeight
+
+    // The pictures sent with the mail that the HTML shows in place; they have no chip, so their menu saves them.
+    readonly property var pictures: (documentData.attachments ?? []).filter(file => file.inline && file.kind === "image")
+    function pictureAt(x, y) {
+        const source = document.imageAt(x, y);
+        return source.startsWith("cid:") ? pictures.find(file => file.id === source.slice(4)) ?? null : null;
+    }
+    function openPictureMenu(files, x, y) {
+        if (!files.length || !documentData.savePicture)
+            return;
+        pictureMenu.files = files;
+        pictureMenu.openAt(document, x, y);
+    }
 
     function scrollHorizontally(delta) {
         if (Number.isFinite(delta))
@@ -95,6 +110,7 @@ Item {
                 ? view.t.windowGround : "transparent"
             smartDefaultInk: view.t.inkMeta
             smartInk: view.t.inkMain
+            highlight: Qt.alpha(view.t.accent, 0.4)
 
             html: {
                 const background = view.appliedBackground === "primary" ? view.t.inkMain
@@ -120,8 +136,28 @@ Item {
                 if (event.matches(StandardKey.Copy)) {
                     document.copySelection();
                     event.accepted = true;
+                } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier)) {
+                    // The keyboard has no picture under it: offer every picture of the mail.
+                    view.openPictureMenu(view.pictures, horizontal.contentX + view.t.space.m, view.t.space.m);
+                    event.accepted = view.pictures.length > 0;
+                }
+            }
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: point => {
+                    const file = view.pictureAt(point.position.x, point.position.y);
+                    if (file)
+                        view.openPictureMenu([file], point.position.x, point.position.y);
                 }
             }
         }
+    }
+    GrammaMenu {
+        id: pictureMenu
+        objectName: "pictureMenu"
+        property var files: []
+        items: files.length === 1 ? [{label: qsTr("Save picture")}]
+            : files.map(file => ({label: qsTr("Save %1").arg(file.name)}))
+        onPicked: index => view.documentData.savePicture(pictureMenu.files[index])
     }
 }

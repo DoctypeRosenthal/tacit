@@ -30,46 +30,35 @@ const messageSearchMatch = ` AND id IN (
 	WHERE attachment_search MATCH ?
 )`
 
-func (s *Store) initAttachmentSearch() error {
-	_, err := s.db.Exec(`
-		CREATE VIRTUAL TABLE IF NOT EXISTS attachment_search USING fts5(
+const attachmentSearchSchema = `
+		CREATE VIRTUAL TABLE attachment_search USING fts5(
 			attachment_id UNINDEXED, indexed_revision UNINDEXED, content, tokenize='unicode61 remove_diacritics 2');
-		CREATE TABLE IF NOT EXISTS attachment_search_pending (
+		CREATE TABLE attachment_search_pending (
 			attachment_id TEXT PRIMARY KEY REFERENCES attachments(id) ON DELETE CASCADE);
-		CREATE TABLE IF NOT EXISTS attachment_search_generation (id INTEGER PRIMARY KEY, value INTEGER NOT NULL);
-		CREATE TABLE IF NOT EXISTS message_search_attachments (
+		CREATE TABLE attachment_search_generation (id INTEGER PRIMARY KEY, value INTEGER NOT NULL);
+		CREATE TABLE message_search_attachments (
 			message_id TEXT REFERENCES messages(id) ON DELETE CASCADE,
 			attachment_id TEXT NOT NULL, PRIMARY KEY (message_id,attachment_id));
-		CREATE INDEX IF NOT EXISTS message_search_attachment_id ON message_search_attachments(attachment_id);
-		INSERT OR IGNORE INTO message_search_attachments
-		SELECT messages.id, json_extract(file.value,'$.id')
-		FROM messages, json_each(messages.payload,'$.attachments') AS file
-		WHERE NOT EXISTS (SELECT 1 FROM attachment_search_generation WHERE id=1)
-		  AND json_extract(file.value,'$.id') IS NOT NULL;
-		INSERT OR IGNORE INTO attachment_search_pending
-		SELECT id FROM attachments WHERE NOT EXISTS (SELECT 1 FROM attachment_search_generation WHERE id=1);
-		INSERT OR IGNORE INTO attachment_search_generation VALUES(1,0);
-		CREATE TRIGGER IF NOT EXISTS attachment_search_enqueue AFTER INSERT ON attachments BEGIN
+		CREATE INDEX message_search_attachment_id ON message_search_attachments(attachment_id);
+		INSERT INTO attachment_search_generation VALUES(1,0);
+		CREATE TRIGGER attachment_search_enqueue AFTER INSERT ON attachments BEGIN
 			INSERT INTO attachment_search_pending VALUES(NEW.id);
 		END;
-		CREATE TRIGGER IF NOT EXISTS message_search_attachments_insert AFTER INSERT ON messages BEGIN
+		CREATE TRIGGER message_search_attachments_insert AFTER INSERT ON messages BEGIN
 			INSERT OR IGNORE INTO message_search_attachments
 			SELECT NEW.id, json_extract(value,'$.id') FROM json_each(NEW.payload,'$.attachments')
 			WHERE json_extract(value,'$.id') IS NOT NULL;
 		END;
-		CREATE TRIGGER IF NOT EXISTS message_search_attachments_update AFTER UPDATE OF payload ON messages
+		CREATE TRIGGER message_search_attachments_update AFTER UPDATE OF payload ON messages
 		WHEN json_extract(OLD.payload,'$.attachments') IS NOT json_extract(NEW.payload,'$.attachments') BEGIN
 			DELETE FROM message_search_attachments WHERE message_id=NEW.id;
 			INSERT OR IGNORE INTO message_search_attachments
 			SELECT NEW.id, json_extract(value,'$.id') FROM json_each(NEW.payload,'$.attachments')
 			WHERE json_extract(value,'$.id') IS NOT NULL;
 		END;
-		CREATE TRIGGER IF NOT EXISTS attachment_search_delete AFTER DELETE ON attachments BEGIN
+		CREATE TRIGGER attachment_search_delete AFTER DELETE ON attachments BEGIN
 			DELETE FROM attachment_search WHERE rowid=OLD.rowid;
-		END;
-	`)
-	return err
-}
+		END;`
 
 func (s *Store) runAttachmentSearch(ctx context.Context, pdfWorker string) {
 	defer close(s.attachmentSearchDone)

@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	_ "modernc.org/sqlite"
 	"net/http"
 	"net/mail"
@@ -71,22 +70,6 @@ func OpenWithPDFWorker(path, worker string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	if err := s.initListViews(); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err := s.initAddressSuggestions(); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err := s.initRemoteImages(); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err := s.initAttachmentSearch(); err != nil {
-		db.Close()
-		return nil, err
-	}
 	// A search can read the last committed WAL snapshot during a sync batch.
 	absolute, err := filepath.Abs(path)
 	if err != nil {
@@ -124,61 +107,6 @@ func (s *Store) Close() error {
 		s.remoteImagesHTTP.CloseIdleConnections()
 	})
 	return errors.Join(s.searchDB.Close(), s.db.Close())
-}
-func (s *Store) init() error {
-	if _, e := s.db.Exec(`PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;`); e != nil {
-		return e
-	}
-	var v int
-	if e := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); e != nil {
-		return e
-	}
-	if v > 6 {
-		return fmt.Errorf("database schema %d is newer than supported version 6", v)
-	}
-	if v >= 4 {
-		return nil
-	}
-	if v == 3 {
-		return s.migrateSpam()
-	}
-	if v == 2 {
-		return s.migrateUndoSendAndSpam()
-	}
-	if v == 1 {
-		if e := s.migrateAttachments(); e != nil {
-			return e
-		}
-		return s.migrateUndoSendAndSpam()
-	}
-	tx, e := s.db.Begin()
-	if e != nil {
-		return e
-	}
-	defer tx.Rollback()
-	_, e = tx.Exec(`
- CREATE TABLE accounts(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT NOT NULL,provider TEXT NOT NULL);
- CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
- CREATE TABLE messages(id TEXT PRIMARY KEY,account_id TEXT NOT NULL REFERENCES accounts(id),remote_id TEXT,conversation_id TEXT NOT NULL,mailbox TEXT NOT NULL,date TEXT NOT NULL,payload BLOB NOT NULL,search_text TEXT NOT NULL,UNIQUE(account_id,remote_id));
- CREATE INDEX conversation_idx ON messages(account_id,conversation_id,date);
- CREATE INDEX mailbox_idx ON messages(account_id,mailbox,date);
- CREATE VIRTUAL TABLE search USING fts5(message_id UNINDEXED,content,tokenize='unicode61 remove_diacritics 2');
- CREATE TABLE cursors(account_id TEXT PRIMARY KEY REFERENCES accounts(id),cursor TEXT NOT NULL);
- CREATE TABLE outbox(id TEXT PRIMARY KEY,message_id TEXT NOT NULL REFERENCES messages(id),idempotency_key TEXT NOT NULL UNIQUE,state TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,last_error TEXT NOT NULL DEFAULT '',payload BLOB NOT NULL);
- CREATE TABLE mock_incoming(seq INTEGER PRIMARY KEY AUTOINCREMENT,account_id TEXT NOT NULL REFERENCES accounts(id),payload BLOB NOT NULL);
- CREATE TABLE mock_sent(idempotency_key TEXT PRIMARY KEY,payload BLOB NOT NULL,receipt BLOB NOT NULL);
- CREATE TABLE mock_failures(account_id TEXT PRIMARY KEY REFERENCES accounts(id),pending INTEGER NOT NULL);
- PRAGMA user_version=1;`)
-	if e != nil {
-		return e
-	}
-	if e = tx.Commit(); e != nil {
-		return e
-	}
-	if e := s.migrateAttachments(); e != nil {
-		return e
-	}
-	return s.migrateUndoSendAndSpam()
 }
 func mapped(e error) error {
 	if errors.Is(e, sql.ErrNoRows) {
@@ -461,10 +389,14 @@ func (s *Store) MailboxCounts(ctx context.Context) ([]MailboxCount, error) {
 				json_extract(payload, '$.flagged') AS flagged,
 				mailbox='Inbox' AND EXISTS (
 					SELECT 1 FROM json_each(payload, '$.gmail_labels') WHERE value='SENT'
-				) AS sent_from_inbox
+				) AS sent_from_inbox,
+				COALESCE(json_extract(payload, '$.to_self'), 0) AS to_self
 			FROM messages WHERE mailbox != 'Drafts' AND mailbox != 'Outbox' AND `+visibleMailAccount+`
 		), folders AS (
 			SELECT account_id, CASE WHEN sent_from_inbox THEN 'Sent' ELSE mailbox END AS folder, unread FROM cached
+			UNION ALL
+			-- Mail to oneself is sent and arrives: it counts in both.
+			SELECT account_id, 'Inbox', unread FROM cached WHERE sent_from_inbox AND to_self
 			UNION ALL
 			SELECT account_id, 'Starred', unread FROM cached WHERE flagged AND mailbox != 'Trash' AND mailbox != 'Starred'
 		)
@@ -675,42 +607,4 @@ func (s *Store) CacheBatch(ctx context.Context, account string, b Batch) (SyncRe
 		return r, e
 	}
 	return r, tx.Commit()
-}
-
-func (s *Store) migrateUndoSend() error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err = tx.Exec("ALTER TABLE outbox ADD COLUMN undo_until INTEGER NOT NULL DEFAULT 0; PRAGMA user_version=3"); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func (s *Store) migrateUndoSendAndSpam() error {
-	if err := s.migrateUndoSend(); err != nil {
-		return err
-	}
-	return s.migrateSpam()
-}
-
-func (s *Store) migrateSpam() error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	_, err = tx.Exec(`UPDATE messages SET mailbox='Spam' WHERE mailbox='Junk';
-        UPDATE messages SET payload=CAST(json_set(payload,'$.mailbox','Spam') AS BLOB)
-            WHERE json_extract(payload,'$.mailbox')='Junk';
-        UPDATE messages SET payload=CAST(json_set(payload,'$.trash_origin','Spam') AS BLOB)
-            WHERE json_extract(payload,'$.trash_origin')='Junk';
-        UPDATE metadata SET value=replace(value,'"Junk"','"Spam"') WHERE key LIKE 'trash-undo:%';
-        PRAGMA user_version=4;`)
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
 }

@@ -30,31 +30,10 @@ func TestSearchIndexesAttachmentContents(t *testing.T) {
 	if _, err := store.CacheBatch(ctx, "work", Batch{Messages: []Message{message}}); err != nil {
 		t.Fatal(err)
 	}
-	// Simulate opening a database created before attachment indexing existed.
-	store.attachmentSearchCancel()
-	<-store.attachmentSearchDone
-	if _, err := store.db.Exec(`DROP TRIGGER attachment_search_delete;
-		DROP TRIGGER attachment_search_enqueue;
-		DROP TRIGGER message_search_attachments_insert;
-		DROP TRIGGER message_search_attachments_update;
-		DROP TABLE attachment_search;
-		DROP TABLE attachment_search_pending;
-		DROP TABLE message_search_attachments;
-		DROP TABLE attachment_search_generation;`); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Close(); err != nil {
-		t.Fatal(err)
-	}
-	reopened, err := Open(store.path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reopened.Close()
 	for _, term := range []string{"ruckzahlung", "Orangenfalter"} {
 		deadline := time.Now().Add(5 * time.Second)
 		for {
-			page, err := reopened.ListView(ctx, ViewQuery{Query: Query{Search: term}, Filter: "With attachments"})
+			page, err := store.ListView(ctx, ViewQuery{Query: Query{Search: term}, Filter: "With attachments"})
 			if err != nil {
 				t.Fatal(err)
 			}

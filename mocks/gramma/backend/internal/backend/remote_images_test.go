@@ -192,32 +192,3 @@ func TestDeletedMailCannotRegainImagesFromInflightDownload(t *testing.T) {
 		t.Fatalf("orphaned images: %d, %v", images, err)
 	}
 }
-
-func TestOldAutomaticImageGrantsAreNotMigratedAsConsent(t *testing.T) {
-	store, _, _ := openTest(t)
-	m := imageTestMessage(t, store, "migration")
-	var calls atomic.Int32
-	installImageTestClient(store, &calls)
-	if _, err := store.CacheRemoteImage(ctx, m.ID, remoteImageTestURL); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.db.Exec("INSERT INTO remote_image_grants VALUES(?); PRAGMA user_version=5;", m.ID); err != nil {
-		t.Fatal(err)
-	}
-	path := store.path
-	store.Close()
-	reopened, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reopened.Close()
-	allowed, err := reopened.MessageImagesAllowed(ctx, m.ID)
-	if err != nil || allowed {
-		t.Fatalf("old automatic grant became consent: %v %v", allowed, err)
-	}
-	_, file, err := reopened.RemoteImageFile(ctx, m.ID, remoteImageTestURL)
-	if err != nil {
-		t.Fatal("migration lost cached image", err)
-	}
-	file.Close()
-}

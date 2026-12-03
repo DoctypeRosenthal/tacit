@@ -40,7 +40,7 @@ func (s *Store) prepareBodyParts(ctx context.Context, tx *sql.Tx, m Message) (*B
 }
 
 // upgradeBodyParts refreshes already-derived data from older algorithms before
-// serving any messages. Legacy messages without parts remain untouched; this
+// serving any messages. Drafts and the outbox have no parts and stay untouched; this
 // is not a whole-mailbox backfill and never changes provider or original data.
 func (s *Store) upgradeBodyParts() error {
 	ctx := context.Background()

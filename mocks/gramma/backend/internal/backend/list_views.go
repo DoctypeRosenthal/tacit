@@ -57,8 +57,8 @@ func init() {
 // Keep the small projection beside the authoritative message, transactionally.
 // List reads never decode HTML, remote-image manifests or full text bodies. The
 // triggers cover imports, flag changes, moves, drafts, deletion and account removal.
-func (s *Store) initListViews() error {
-	const projection = `SELECT id,account_id,conversation_id,mailbox,
+// listViewProjection turns a cached message into its list row.
+const listViewProjection = `SELECT id,account_id,conversation_id,mailbox,
         CAST(strftime('%s',substr(date,1,19)||'Z') AS INTEGER)*1000 +
             CAST(substr((CASE WHEN substr(date,20,1)='.' THEN substr(date,21) ELSE '' END)||'000',1,3) AS INTEGER),
         COALESCE(json_extract(payload,'$.unread'),0),
@@ -75,46 +75,37 @@ func (s *Store) initListViews() error {
                 CASE WHEN json_extract(value,'$.inline') OR instr(COALESCE(json_extract(payload,'$.body_html'),''),'cid:'||json_extract(value,'$.id'))>0
                 THEN 'true' ELSE 'false' END))) FROM json_each(payload,'$.attachments')),'[]')))
         FROM messages`
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	_, err = tx.Exec(`
-        CREATE TABLE IF NOT EXISTS message_list (
+
+// listViewSchema keeps message_list in step with messages.
+const listViewSchema = `
+        CREATE TABLE message_list (
             id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
             account_id TEXT NOT NULL, conversation_id TEXT NOT NULL, mailbox TEXT NOT NULL,
             date INTEGER NOT NULL, unread INTEGER NOT NULL, starred INTEGER NOT NULL,
             gmail_sent INTEGER NOT NULL, sender TEXT NOT NULL, attachments INTEGER NOT NULL,
             summary TEXT NOT NULL);
-        CREATE INDEX IF NOT EXISTS message_list_folder ON message_list(account_id,mailbox,date DESC,id DESC);
-        CREATE INDEX IF NOT EXISTS message_list_thread ON message_list(account_id,conversation_id,date DESC,id DESC);
-        CREATE TABLE IF NOT EXISTS message_list_generation (id INTEGER PRIMARY KEY CHECK(id=1), value INTEGER NOT NULL);
-        INSERT OR IGNORE INTO message_list_generation VALUES(1,0);
-        INSERT OR IGNORE INTO message_list ` + projection + ` WHERE id NOT IN (SELECT id FROM message_list);
-        CREATE TRIGGER IF NOT EXISTS message_list_account_update AFTER UPDATE OF provider ON accounts
+        CREATE INDEX message_list_folder ON message_list(account_id,mailbox,date DESC,id DESC);
+        CREATE INDEX message_list_thread ON message_list(account_id,conversation_id,date DESC,id DESC);
+        CREATE TABLE message_list_generation (id INTEGER PRIMARY KEY CHECK(id=1), value INTEGER NOT NULL);
+        INSERT INTO message_list_generation VALUES(1,0);
+        CREATE TRIGGER message_list_account_update AFTER UPDATE OF provider ON accounts
         WHEN OLD.provider != NEW.provider BEGIN
             UPDATE message_list_generation SET value=value+1 WHERE id=1;
         END;
-        CREATE TRIGGER IF NOT EXISTS message_list_insert AFTER INSERT ON messages BEGIN
+        CREATE TRIGGER message_list_insert AFTER INSERT ON messages BEGIN
             DELETE FROM message_list WHERE id=NEW.id;
-            INSERT INTO message_list ` + projection + ` WHERE id=NEW.id;
+            INSERT INTO message_list ` + listViewProjection + ` WHERE id=NEW.id;
             UPDATE message_list_generation SET value=value+1 WHERE id=1;
         END;
-        CREATE TRIGGER IF NOT EXISTS message_list_update AFTER UPDATE ON messages BEGIN
+        CREATE TRIGGER message_list_update AFTER UPDATE ON messages BEGIN
             DELETE FROM message_list WHERE id=NEW.id;
-            INSERT INTO message_list ` + projection + ` WHERE id=NEW.id;
+            INSERT INTO message_list ` + listViewProjection + ` WHERE id=NEW.id;
             UPDATE message_list_generation SET value=value+1 WHERE id=1;
         END;
-        CREATE TRIGGER IF NOT EXISTS message_list_delete AFTER DELETE ON messages BEGIN
+        CREATE TRIGGER message_list_delete AFTER DELETE ON messages BEGIN
             DELETE FROM message_list WHERE id=OLD.id;
             UPDATE message_list_generation SET value=value+1 WHERE id=1;
-        END;`)
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
-}
+        END;`
 
 func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 	p := ViewPage{Messages: []ViewMessage{}}
@@ -161,7 +152,8 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 		case "Sent":
 			where += ` AND (mailbox='Sent' OR gmail_sent)`
 		case "Inbox":
-			where += ` AND mailbox='Inbox' AND NOT gmail_sent`
+			// Gmail files a sent copy in the inbox when its thread moves there; mail to oneself arrives there too.
+			where += ` AND mailbox='Inbox' AND (NOT gmail_sent OR COALESCE(json_extract(summary,'$.to_self'),0))`
 		default:
 			where += ` AND mailbox=?`
 			args = append(args, q.Mailbox)

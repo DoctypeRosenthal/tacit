@@ -292,15 +292,10 @@ func TestListViewSenderUsesClientLocale(t *testing.T) {
 	}
 }
 
-func TestListViewBackfillsExistingCacheAndChecksSelection(t *testing.T) {
+func TestListViewChecksSelectionAfterReopen(t *testing.T) {
 	s, fixture := contractStore(t)
 	read := false
 	if _, err := s.Patch(ctx, "query-a-old", MessagePatch{Unread: &read}); err != nil {
-		t.Fatal(err)
-	}
-	// Simulate a pre-upgrade cache. The source messages/attachments are untouched.
-	if _, err := s.db.Exec(`DROP TRIGGER message_list_insert; DROP TRIGGER message_list_update;
-        DROP TRIGGER message_list_delete; DROP TABLE message_list; DROP TABLE message_list_generation;`); err != nil {
 		t.Fatal(err)
 	}
 	path := s.path
@@ -318,11 +313,11 @@ func TestListViewBackfillsExistingCacheAndChecksSelection(t *testing.T) {
 	want := fixture.Cases[0].Rows
 	for i, m := range p.Messages {
 		if m.ID != want[i].ID {
-			t.Fatal("upgrade changed cached list")
+			t.Fatal("reopening changed the cached list")
 		}
 	}
 	if len(p.Messages) != len(want) {
-		t.Fatal("upgrade lost cached messages")
+		t.Fatal("reopening lost cached messages")
 	}
 	if _, err = upgraded.db.Exec(`DELETE FROM messages WHERE id='query-a-old'`); err != nil {
 		t.Fatal(err)

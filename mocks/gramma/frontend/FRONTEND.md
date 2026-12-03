@@ -12,7 +12,7 @@ From `mocks/gramma/frontend`, with Xcode Command Line Tools, CMake, Python 3, de
 
 Pass `draft` to start in the draft view or `html` to open the sample newsletter. Set `QT_ROOT` if Qt is outside CMake's search path and `TACIT_KIT_DIR` if the Kit is elsewhere. For Qt Creator, open `mac-preview/CMakeLists.txt` with a desktop Qt kit.
 
-CMake fetches a pinned version of qlitehtml and its litehtml dependency on the first build. The launcher builds the versioned host and stages the Kit and its fonts in the ignored `mac-preview/build-local/` directory. The staged copy gets the patch in `kit-style/` and 90% typography. The Mac host draws the Tacit window ground over native blur. Free areas can be used to drag the window.
+CMake fetches a pinned version of litehtml on the first build. The launcher builds the versioned host and stages the Kit and its fonts in the ignored `mac-preview/build-local/` directory. The staged copy gets the patch in `kit-style/` and 90% typography. The Mac host draws the Tacit window ground over native blur. Free areas can be used to drag the window.
 
 Saving a mail QML or JavaScript file reloads the view in place and preserves the local mail model. A load error leaves the last working view open and is printed in the terminal. Restart with the launcher after changes to the native host or the staged Kit.
 
@@ -22,7 +22,7 @@ The **Preview** menu can simulate incoming mail, connectivity and sign-in, undo 
 
 - The reader and message list share the window at wider sizes. At narrow widths they become separate views, with the mailbox menu providing access to folders, accounts and settings.
 - Demo messages are seeded by grammad. SQLite stores message content and attachment references. The daemon streams attachment bytes from its blob directory.
-- Expanded HTML messages use litehtml with the Qt Project’s qlitehtml drawing backend. The reader draws bounded tiles and loads images through grammad. Mail scripts and embedded navigation are unavailable. Clicking an HTTP(S) link opens it in the default browser. Plain text remains the fallback if the HTML module or rendering is unavailable.
+- Expanded HTML messages use litehtml, pinned to an upstream commit and patched in `html-engine/litehtml.patch`. It draws with a QPainter backend taken from the Qt Project’s qlitehtml and kept in `html-engine/`. The reader draws bounded tiles and loads images through grammad. Mail scripts and embedded navigation are unavailable. Clicking an HTTP(S) link opens it in the default browser. Plain text remains the fallback if the HTML module or rendering is unavailable.
 - Quickshell starts through `gramma.qml` with the `Gramma.Mailbox` module on its QML import path. Set `GRAMMA_SOCKET` to use a separate daemon.
 
 

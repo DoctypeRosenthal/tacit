@@ -70,6 +70,13 @@ Column {
         renderedBody.bodyHtml ?? renderedBody.body_html ?? "")
     readonly property string preparedText: MailStore.quotedBodyText(bodyParts?.text,
         renderedBody.body ?? "", false)
+    // A plain-text mail shows its pictures where they were sent, between pieces of its own text.
+    readonly property var plainSegments: htmlBody.active && !htmlBody.failed ? []
+        : MailStore.textWithPictures(preparedText, renderedBody.body ?? "", renderedBody.files ?? [])
+    readonly property var placedPictures: plainSegments.filter(segment => segment.picture).map(segment => segment.picture.id)
+    // Pictures in the text that could not be loaded go back to the attachments, where they can still be opened or saved.
+    property var failedPictures: []
+    onRenderIdChanged: failedPictures = []
     readonly property bool previewWaitingToSend: entry.status === "queued" && !controller.mailboxClient
     readonly property bool hasQuotedHistory: (htmlBody.active && !htmlBody.failed
         ? bodyParts?.html : bodyParts?.text)?.some(part => part.kind === "quotedHistory") ?? false
@@ -423,6 +430,7 @@ Column {
                         background: message.controller.settings.htmlBackground ?? "none",
                         smartInk: message.controller.settings.bodyInk === "smart",
                         attachments: message.renderedBody.files ?? [], client: message.controller.mailboxClient,
+                        savePicture: file => message.controller.saveAttachment([file]),
                         sources: message.renderedBody.remoteImages ?? [], allowed: htmlPresentation.imagesAllowed,
                         historyExpanded: message.quotedHistoryExpanded, quoteInset: message.timelineTextGap})
                     property var cache: message.controller.htmlCache
@@ -492,13 +500,92 @@ Column {
 
             }
 
-            SelectableMailText {
-                objectName: visible ? "plainMailParagraph" : ""
-                width: message.textWidth
-                source: htmlBody.active && !htmlBody.failed ? "" : message.preparedText
-                query: message.controller.ui.searching ? message.controller.ui.query : ""
-                bodyWeight: message.controller.settings.bodyWeight ?? message.t.weight.regular
-                ink: message.plainBodyInk
+            Repeater {
+                model: message.plainSegments
+                delegate: Column {
+                    id: segment
+                    required property var modelData
+                    width: message.textWidth
+
+                    SelectableMailText {
+                        objectName: visible ? "plainMailParagraph" : ""
+                        width: parent.width
+                        source: segment.modelData.text ?? ""
+                        query: message.controller.ui.searching ? message.controller.ui.query : ""
+                        bodyWeight: message.controller.settings.bodyWeight ?? message.t.weight.regular
+                        ink: message.plainBodyInk
+                    }
+                    Loader {
+                        active: !!segment.modelData.picture
+                        width: parent.width
+                        sourceComponent: Item {
+                            id: pictureSlot
+                            readonly property var picture: segment.modelData.picture
+                            readonly property bool arrived: pictureView.ready
+                                && pictureView.resolvedImages.includes("cid:" + picture.id)
+                            readonly property bool failed: !arrived && pictureView.failedImages.includes("cid:" + picture.id)
+                            onFailedChanged: message.failedPictures = failed
+                                ? message.failedPictures.concat([picture.id])
+                                : message.failedPictures.filter(id => id !== picture.id)
+                            // The room the picture takes once it arrives, so the text below it never moves.
+                            readonly property real roomWidth: picture.width > 0 ? Math.min(picture.width, width) : width
+                            readonly property real roomHeight: picture.width > 0 && picture.height > 0
+                                ? Math.round(roomWidth * picture.height / picture.width) : roomWidth * 3 / 4
+                            width: segment.width
+                            height: arrived ? pictureView.implicitHeight : failed ? failure.implicitHeight : roomHeight
+
+                            LiteHtmlView {
+                                id: pictureView
+                                objectName: "plainMailPicture"
+                                width: parent.width
+                                opacity: pictureSlot.arrived ? 1 : 0
+                                documentData: ({html: '<img src="cid:' + pictureSlot.picture.id + '">',
+                                    messageId: message.renderId, client: message.controller.mailboxClient,
+                                    attachments: [Object.assign({}, pictureSlot.picture, {inline: true})],
+                                    savePicture: file => message.controller.saveAttachment([file])})
+                            }
+                            K.TacitText {
+                                id: failure
+                                objectName: "plainMailPictureFailure"
+                                visible: pictureSlot.failed
+                                width: parent.width
+                                text: qsTr("Could not load %1. It is with the attachments.").arg(pictureSlot.picture.name)
+                                size: "meta"
+                                ink: "sec"
+                                wrapMode: Text.Wrap
+                            }
+                            Rectangle {
+                                objectName: "plainMailPicturePlaceholder"
+                                visible: !pictureSlot.arrived && !pictureSlot.failed
+                                width: pictureSlot.roomWidth
+                                height: pictureSlot.roomHeight
+                                radius: message.t.radius.slab
+                                color: Qt.alpha(message.t.inkMain, message.t.wash.hover)
+                                clip: true
+
+                                Column {
+                                    anchors.centerIn: parent
+                                    width: Math.min(parent.width - 2 * message.t.space.m, 240)
+                                    spacing: message.t.space.s
+
+                                    K.TacitText {
+                                        width: parent.width
+                                        text: qsTr("Loading picture…")
+                                        size: "meta"
+                                        ink: "sec"
+                                        elide: Text.ElideRight
+                                        Accessible.ignored: true
+                                    }
+                                    K.Progress {
+                                        width: parent.width
+                                        going: true
+                                        label: qsTr("Loading picture")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             K.IconButton {
@@ -575,7 +662,8 @@ Column {
 
             AttachmentStrip {
                 width: parent.width
-                files: Array.from(message.entry.files ?? []).filter(file => !file.inline)
+                files: Array.from(message.entry.files ?? []).filter(file => !file.inline
+                    && (!message.placedPictures.includes(file.id) || message.failedPictures.includes(file.id)))
                 onPreviewRequested: file => message.controller.act("preview", {file: file})
                 onSaveRequested: files => message.controller.saveAttachment(files)
                 visible: !message.entry.context && files.length > 0

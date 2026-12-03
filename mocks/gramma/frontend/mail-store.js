@@ -182,6 +182,8 @@ function mailboxRows(accounts, messages, pendingSends = {}) {
             row.gmailLabels = entry.gmail_labels || [];
             row.gmail = String(entry.remote_id || "").startsWith("gmail:") || row.gmailLabels.length > 0;
             row.gmailSent = row.folder === "Inbox" && !!entry.gmail_labels?.includes("SENT");
+            // Mail to oneself is sent and arrives: it stays in the inbox as well.
+            row.toSelf = !!entry.to_self;
             row.trashOrigin = entry.trash_origin || "Inbox";
             row.starred = !!entry.flagged || !!entry.gmail_labels?.includes("STARRED");
             row.important = !!entry.important || !!entry.gmail_labels?.includes("IMPORTANT")
@@ -195,7 +197,7 @@ function mailboxRows(accounts, messages, pendingSends = {}) {
                 id: file.id, messageId: entry.id, backendId: file.id, name: file.filename, bytes: file.size,
                 kind: file.media_type.startsWith("image/") ? "image" : "document",
                 inline: file.inline || row.bodyHtml.includes('cid:' + file.id),
-                width: file.width, height: file.height, inlineSource: file.inlineSource
+                width: file.width, height: file.height, inlineSource: file.inlineSource, textOffset: file.text_offset || 0
             }));
             return row;
         });
@@ -211,7 +213,7 @@ function mailboxDrafts(accounts, messages, sourceRows) {
             to: addresses(entry.to), cc: addresses(entry.cc), bcc: addresses(entry.bcc),
             showCc: !!entry.cc?.length, showBcc: !!entry.bcc?.length, subject: entry.subject,
             body: entry.body_text || "", bodyHtml: entry.body_html || "",
-            files: (entry.attachments || []).map(file => ({id: file.id, messageId: entry.id, backendId: file.id, name: file.filename, inline: file.inline, inlineSource: file.inlineSource}))
+            files: (entry.attachments || []).map(file => ({id: file.id, messageId: entry.id, backendId: file.id, name: file.filename, inline: file.inline, inlineSource: file.inlineSource, textOffset: file.text_offset || 0}))
         };
     });
 }
@@ -222,7 +224,7 @@ function makeDraft(s,conversation,mode,agent,sourceId){
         || (!thread && s.ui.account === "All accounts" ? connected.find(item => item.id === "personal") || connected[0] : null);
     if (sender) account = sender.name;
     var signature=account==="Work"?s.settings.workSignature:s.settings.personalSignature;
-    return {id:"draft-"+(++s.sequence),conversation:conversation,sourceId:sourceId||"",mode:mode,account:account,backendAccount:sender?.id || thread?.backendAccount,to:m&&mode!=="Forward"?(m.replyAddress ?? m.address):"",cc:m&&mode==="Reply all"?(m.cc||""):"",bcc:"",showCc:mode==="Reply all",showBcc:false,subject:m?(mode==="Forward"?"Fwd: ":"Re: ")+thread.subject:"",body:agent&&m?(m.id==="mara"?"Hi Mara,\n\nThanks, this reads well. Two notes on the header: the sender and the date could share one line, and the attachment should sit right under the text it belongs to.\n\nI will send the rest by Wednesday, a day before your Thursday deadline.\n\n"+signature:"Hi "+m.from.split(" ")[0]+",\n\nThank you for your message. I will get back to you shortly.\n\n"+signature):mode==="Forward"&&m?"\n\n---------- Forwarded message ----------\nFrom: "+m.from+" <"+m.address+">\nSubject: "+thread.subject+"\n\n"+m.body:"",files:mode==="Forward"&&m?copy(m.files||[]):[],agent:!!agent,edited:false};
+    return {id:"draft-"+(++s.sequence),conversation:conversation,sourceId:sourceId||"",mode:mode,account:account,backendAccount:sender?.id || thread?.backendAccount,to:m&&mode!=="Forward"?(m.replyAddress ?? m.address):"",cc:m&&mode==="Reply all"?(m.cc||""):"",bcc:"",showCc:mode==="Reply all",showBcc:false,subject:m?(mode==="Forward"?"Fwd: ":"Re: ")+thread.subject:"",body:agent&&m?(m.id==="mara"?"Hi Mara,\n\nThanks, this reads well. Two notes on the header: the sender and the date could share one line, and the attachment should sit right under the text it belongs to.\n\nI will send the rest by Wednesday, a day before your Thursday deadline.\n\n"+signature:"Hi "+m.from.split(" ")[0]+",\n\nThank you for your message. I will get back to you shortly.\n\n"+signature):mode==="Forward"&&m?"\n\n"+forwardHeader(m,thread)+m.body:"",files:mode==="Forward"&&m?forwardedFiles(m,thread):[],agent:!!agent,edited:false};
 }
 function emails(value){return String(value||"").split(/[,;]/).map(function(v){return v.trim();}).filter(Boolean);}
 function validRecipients(value){var all=emails(value);return all.length>0&&all.every(function(v){return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v);});}
@@ -231,7 +233,7 @@ function matchesFolder(row, folder, account, filter) {
     if (account && account !== "All accounts" && accountKey(row) !== account) return false;
     if (folder === "Starred") { if (!row.starred || row.folder === "Trash") return false; }
     else if (folder === "Sent") { if (row.folder !== "Sent" && !row.gmailSent) return false; }
-    else if (row.folder !== folder || folder === "Inbox" && row.gmailSent) return false;
+    else if (row.folder !== folder || folder === "Inbox" && row.gmailSent && !row.toSelf) return false;
     return !(filter === "Unread" && !row.unread) && !(filter === "Starred" && !row.starred)
         && !(filter === "With attachments" && !row.files.length);
 }
@@ -455,6 +457,33 @@ function quotedBodyText(parts, fallback, expanded) {
     if (!parts?.length) return fallback;
     return parts.filter(part => expanded || part.kind !== "quotedHistory")
         .map(part => part.content).join("");
+}
+
+// Splits plain text at the places its pictures were sent, while the text before each place is the mail's own.
+function forwardHeader(message, thread) {
+    return "---------- Forwarded message ----------\nFrom: " + message.from + " <" + message.address + ">\nSubject: "
+        + thread.subject + "\n\n";
+}
+
+// A forwarded picture keeps its place in the text, counted from the forward header so text written above it does not move it.
+function forwardedFiles(message, thread) {
+    const header = forwardHeader(message, thread).length;
+    return copy(message.files || []).map(file => file.textOffset > 0
+        ? Object.assign(file, {textOffset: header + file.textOffset}) : file);
+}
+
+function textWithPictures(text, body, files) {
+    const pictures = (files || []).filter(file => file.kind === "image" && file.textOffset > 0
+        && file.textOffset <= text.length && body.slice(0, file.textOffset) === text.slice(0, file.textOffset))
+        .sort((a, b) => a.textOffset - b.textOffset);
+    const segments = [];
+    let start = 0;
+    for (const picture of pictures) {
+        segments.push({text: text.slice(start, picture.textOffset)}, {picture});
+        start = picture.textOffset;
+    }
+    segments.push({text: text.slice(start)});
+    return segments;
 }
 
 function visibleBodyParagraphs(text) {

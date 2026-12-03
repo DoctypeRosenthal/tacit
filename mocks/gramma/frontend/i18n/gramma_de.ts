@@ -845,6 +845,17 @@
         </message>
     </context>
     <context>
+        <name>LiteHtmlView</name>
+        <message>
+            <source>Save picture</source>
+            <translation>Bild speichern</translation>
+        </message>
+        <message>
+            <source>Save %1</source>
+            <translation>%1 speichern</translation>
+        </message>
+    </context>
+    <context>
         <name>MailLabels</name>
         <message>
             <source>Inbox</source>
@@ -1097,6 +1108,10 @@
     <context>
         <name>Reader</name>
         <message>
+            <source>No subject</source>
+            <translation>Ohne Betreff</translation>
+        </message>
+        <message>
             <source>You</source>
             <translation>Du</translation>
         </message>
@@ -1343,6 +1358,18 @@
         <message>
             <source>Loading images</source>
             <translation>Bilder werden geladen</translation>
+        </message>
+        <message>
+            <source>Loading picture…</source>
+            <translation>Bild wird geladen…</translation>
+        </message>
+        <message>
+            <source>Loading picture</source>
+            <translation>Bild wird geladen</translation>
+        </message>
+        <message>
+            <source>Could not load %1. It is with the attachments.</source>
+            <translation>%1 konnte nicht geladen werden. Es liegt bei den Anhängen.</translation>
         </message>
         <message>
             <source>Hide expanded content</source>

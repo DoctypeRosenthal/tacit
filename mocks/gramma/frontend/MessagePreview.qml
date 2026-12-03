@@ -7,7 +7,8 @@ K.ListRow {
     id: preview
     required property var modelData
     required property var controller
-    readonly property string displaySubject: modelData.draft && !modelData.subject ? qsTr("No subject") : modelData.subject
+    readonly property bool noSubject: !(modelData.subject ?? "").trim()
+    readonly property string displaySubject: noSubject ? qsTr("No subject") : modelData.subject
     readonly property var t: K.Kit.tokens
     function dateLabel(timestamp, now = new Date(), locale = Qt.locale(Qt.uiLanguage || Qt.locale().name)) {
         if (timestamp === undefined || timestamp === null) return preview.modelData.draft ? Labels.display(preview.modelData.time) : preview.modelData.time;
@@ -114,7 +115,7 @@ K.ListRow {
                 objectName: "messageListSubject"
                 text: preview.controller.highlight(preview.displaySubject)
                 textFormat: Text.StyledText
-                ink: preview.modelData.unread ? "main" : "faint"
+                ink: preview.noSubject ? "quiet" : preview.modelData.unread ? "main" : "faint"
                 elide: Text.ElideRight
             }
             K.TacitText {

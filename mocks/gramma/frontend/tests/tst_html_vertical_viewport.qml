@@ -77,9 +77,9 @@ Item {
             scroll.flickDeceleration = 12000;
             scroll.flick(0, -9000);
             verify(scroll.flicking);
-            const flickDeadline = Date.now() + 3000;
-            while (scroll.flicking) {
-                verify(Date.now() < flickDeadline, "The reader flick must settle");
+            // Counted in steps, not seconds: a busy machine only makes the flick take longer.
+            for (let steps = 0; scroll.flicking; ++steps) {
+                verify(steps < 1000, "The reader flick must settle");
                 wait(16);
                 verify(coversViewport(), "Rendered tiles must cover the viewport during a fast flick");
             }

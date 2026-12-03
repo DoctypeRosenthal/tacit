@@ -1008,9 +1008,12 @@ private:
             for (auto &entry : files) {
                 auto file = entry.toMap();
                 const auto id = file.value("id").toString();
-                if (!file.value("media_type").toString().startsWith("image/") || !html.contains("cid:" + id))
+                // A picture of a plain-text mail has a place in the text instead of a cid reference.
+                const bool placed = file.value("text_offset").toInt() > 0;
+                if (!file.value("media_type").toString().startsWith("image/") || (!html.contains("cid:" + id) && !placed))
                     continue;
-                file.insert("inline", true);
+                if (!placed)
+                    file.insert("inline", true);
                 file.insert("inlineSource", QStringLiteral("gramma-image://mail/v1/messages/%1/attachments/%2")
                     .arg(encode(message.value("id").toString()), encode(id)));
                 entry = file;

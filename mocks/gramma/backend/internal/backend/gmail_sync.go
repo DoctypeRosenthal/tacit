@@ -14,10 +14,9 @@ import (
 )
 
 type gmailImportState struct {
-	ForegroundYears int
-	Cutoff          time.Time
-	Started         string
-	Refresh         bool
+	Cutoff  time.Time
+	Started string
+	Refresh bool
 }
 
 type gmailFetch struct {
@@ -77,9 +76,6 @@ func (s *Store) syncGmail(ctx context.Context, account Account, client gmailClie
 			if err := s.fetchGmail(ctx, client, account.ID, ids, known, true, true, nil, &result); err != nil {
 				return result, err
 			}
-			if err := s.repairGmailReplyBodies(ctx, client, account.ID, &result); err != nil {
-				return result, err
-			}
 			return result, s.finishGmailSync(ctx, account.ID, next, &result)
 		}
 		if !errors.Is(err, gmailHTTPError(http.StatusNotFound)) {
@@ -97,7 +93,6 @@ func (s *Store) syncGmail(ctx context.Context, account Account, client gmailClie
 		if err != nil {
 			return result, err
 		}
-		state.ForegroundYears = initialImportYears
 		state.Cutoff = time.Now().AddDate(-initialImportYears, 0, 0).Truncate(time.Second)
 		state.Refresh = cursor != ""
 		if err := s.beginGmailImport(ctx, account.ID, state); err != nil {
@@ -109,18 +104,6 @@ func (s *Store) syncGmail(ctx context.Context, account Account, client gmailClie
 		account.RecentImportReady = false
 	} else if err := json.Unmarshal([]byte(rawState), &state); err != nil {
 		return result, err
-	} else if !account.RecentImportReady && state.ForegroundYears == 0 {
-		// Upgrade a five-year import before the mailbox opens. Existing cached
-		// messages and the original history cursor remain valid.
-		state.ForegroundYears = initialImportYears
-		state.Cutoff = time.Now().AddDate(-initialImportYears, 0, 0).Truncate(time.Second)
-		raw, err := json.Marshal(state)
-		if err != nil {
-			return result, err
-		}
-		if _, err := s.db.ExecContext(ctx, "UPDATE metadata SET value=? WHERE key=?", string(raw), gmailImportKey+account.ID); err != nil {
-			return result, err
-		}
 	}
 
 	if !account.RecentImportReady {
