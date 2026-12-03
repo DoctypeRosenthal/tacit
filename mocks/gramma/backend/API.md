@@ -33,6 +33,8 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | GET / PUT | `/v1/messages/{id}/image-policy` | Remote-image policy for the message's sender; PUT takes `policy`: `always` or `never` |
 | POST | `/v1/messages/{id}/image-consent` | Allow this message's remote images once; returns `{ok}` |
 | GET | `/v1/messages/{id}/image-state` | `{cached_images, origin_allowed}`; never fetches |
+| GET | `/v1/messages/{id}/headers` | `{headers: [{name, value}]}`: the header fields as the mail arrived, in order; mail without a kept header gets its main fields |
+| POST | `/v1/messages/{id}/unsubscribe` | Leaves the list that sent the mail: one-click HTTPS (RFC 8058) or a mail to its address; returns `{done}`, or `{done: false, open}` with the page to open when the list offers nothing else |
 | GET | `/v1/messages/{id}/remote-image?url=…` | Image bytes from the cache, fetched first if policy allows. `Cache-Control: only-if-cached` never fetches; an uncached image the policy blocks returns 504 |
 | POST | `/v1/accounts/{account_id}/attachments?filename=report.pdf` | Raw binary upload; Content-Type identifies the file; returns metadata, 201 |
 | GET / HEAD | `/v1/messages/{id}/attachments/{attachment_id}` | Stream original bytes; supports HTTP Range (206) |

@@ -564,9 +564,27 @@ Item {
             const first = button("attachment-prototype-1");
             const saves = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "saveRequested" }', first);
             saves.target = state;
+            // A click only focuses the attachment.
+            mouseClick(first, first.width / 2, first.height / 2);
+            verify(first.activeFocus);
+            compare(saves.count, 0);
+            verify(!state.ui.attachment);
+            // Its menu opens by the menu key or a right-click; tst_attachment_strip.qml checks what it does.
+            let menu = null;
+            for (let item = first; item && !menu; item = item.parent)
+                menu = findChild(item, "attachmentMenu");
+            keyClick(Qt.Key_Menu);
+            tryVerify(() => menu.opened);
+            keyClick(Qt.Key_Escape);
+            tryVerify(() => !menu.visible);
+            mouseClick(first, first.width / 2, first.height / 2, Qt.RightButton);
+            tryVerify(() => menu.opened);
+            compare(menu.items.map(item => item.label), ["Download"]);
+            keyClick(Qt.Key_Escape);
+            tryVerify(() => !menu.visible);
+            // A double-click opens it.
             mouseDoubleClickSequence(first, first.width / 2, first.height / 2);
             tryVerify(() => state.ui.attachment?.id === state.selected.files[0].id);
-            wait(500);
             compare(saves.count, 0);
             saves.destroy();
         }
@@ -793,7 +811,8 @@ Item {
         function test_menuDismissClickDoesNotReachPage(row) {
             if (row.tag === "filter") state.act("search", {text: "palettes"});
             click(row.trigger);
-            wait(200);
+            const menu = row.tag === "filter" ? button("searchFilter") : findChild(workspace, "messageMoreMenu");
+            tryVerify(() => row.tag === "filter" ? menu.menuOpen : menu.opened);
             const newMessage = button(row.tag === "filter" ? "closeSearch" : "newMessage");
             mouseClick(newMessage, newMessage.width / 2, newMessage.height / 2);
             wait(30);
@@ -813,7 +832,7 @@ Item {
             const trigger = createTemporaryObject(row.component, workspace, {x: 900, y: 100});
             verify(trigger);
             mouseClick(trigger, trigger.width / 2, trigger.height / 2);
-            wait(200);
+            tryVerify(() => trigger.menuOpen);
             const newMessage = button("newMessage");
             mouseClick(newMessage, newMessage.width / 2, newMessage.height / 2);
             wait(30);
@@ -838,7 +857,7 @@ Item {
             }
         }
 
-        function test_filterMenuKeyboard(){state.act("search",{text:"palettes"});click("searchFilter");wait(200);keyClick(Qt.Key_Down);keyClick(Qt.Key_Down);keyClick(Qt.Key_Return);wait(30);compare(state.ui.searchFilter,"Unread");compare(state.ui.sort,"Newest first");compare(button("searchFilter").items.length,4);}
+        function test_filterMenuKeyboard(){state.act("search",{text:"palettes"});click("searchFilter");tryVerify(()=>button("searchFilter").menuOpen);keyClick(Qt.Key_Down);keyClick(Qt.Key_Down);keyClick(Qt.Key_Return);wait(30);compare(state.ui.searchFilter,"Unread");compare(state.ui.sort,"Newest first");compare(button("searchFilter").items.length,4);}
 
         function test_editorFooterFollowsBody(){
             click("replyAll");

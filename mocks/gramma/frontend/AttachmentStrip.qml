@@ -10,7 +10,7 @@ ColumnLayout {
     signal saveRequested(var files)
 
     readonly property var t: K.Kit.tokens
-    readonly property string attachmentHelp: qsTr("Click or press Space to download. Double-click or press Enter to preview.")
+    readonly property string attachmentHelp: qsTr("Double-click or press Enter to open. Right-click to download.")
     spacing: chips.spacing
 
     RowLayout {
@@ -107,14 +107,14 @@ ColumnLayout {
                 Accessible.role: Accessible.Button
                 Accessible.name: fileName
                 Accessible.description: strip.attachmentHelp
-                Accessible.onPressAction: strip.saveRequested([modelData])
+                Accessible.onPressAction: strip.previewRequested(modelData)
 
                 transform: Translate {
                     x: chips.rowOffsets[chip.index] ?? 0
                 }
 
                 K.Tooltip {
-                    shown: !pointer.pressed && !downloadDelay.running
+                    shown: !pointer.pressed && !attachmentMenu.opened
                         && (pointer.containsMouse || (chip.activeFocus && K.Kit.focusVisible))
                     text: strip.attachmentHelp
                 }
@@ -140,25 +140,22 @@ ColumnLayout {
                     Accessible.ignored: true
                 }
 
-                Timer {
-                    id: downloadDelay
-                    interval: Qt.styleHints.mouseDoubleClickInterval
-                    onTriggered: strip.saveRequested([chip.modelData])
-                }
-
                 MouseArea {
                     id: pointer
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    // A click only focuses the attachment; it will select it once attachments can be selected.
+                    onClicked: mouse => {
                         K.Kit.focusVisible = false;
                         chip.forceActiveFocus(Qt.MouseFocusReason);
-                        downloadDelay.restart();
+                        if (mouse.button === Qt.RightButton)
+                            strip.openMenu(chip, mouse.x, mouse.y);
                     }
-                    onDoubleClicked: {
-                        downloadDelay.stop();
-                        strip.previewRequested(chip.modelData);
+                    onDoubleClicked: mouse => {
+                        if (mouse.button === Qt.LeftButton)
+                            strip.previewRequested(chip.modelData);
                     }
                 }
 
@@ -166,13 +163,26 @@ ColumnLayout {
                     K.Kit.focusVisible = true;
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                         strip.previewRequested(chip.modelData);
-                    else if (event.key === Qt.Key_Space)
-                        strip.saveRequested([chip.modelData]);
+                    else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier))
+                        strip.openMenu(chip, strip.t.space.m, chip.height);
                     else
                         return;
                     event.accepted = true;
                 }
             }
         }
+    }
+
+    function openMenu(chip, x, y) {
+        attachmentMenu.file = chip.modelData;
+        attachmentMenu.openAt(chip, x, y);
+    }
+
+    GrammaMenu {
+        id: attachmentMenu
+        objectName: "attachmentMenu"
+        property var file: null
+        items: [{label: qsTr("Download")}]
+        onPicked: strip.saveRequested([attachmentMenu.file])
     }
 }

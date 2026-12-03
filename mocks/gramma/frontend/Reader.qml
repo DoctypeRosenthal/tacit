@@ -38,6 +38,12 @@ Item {
         font: bodyTypography.font
     }
     readonly property bool queued: !!message?.replies.some(reply => reply.status === "queued")
+    // The newest mail in the conversation from a list that can be left, unless it was left already.
+    readonly property var listMail: {
+        const mail = [message].concat(message?.history ?? []).filter(entry => entry?.unsubscribe && !entry.outgoing)
+            .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))[0];
+        return mail && !mail.unsubscribed && !controller.leftLists?.[controller.listKey(mail)] ? mail : null;
+    }
     readonly property var entries: {
         if (!message)
             return [];
@@ -360,6 +366,12 @@ Item {
                     onActivated: reader.backRequested()
                 }
                 Item { Layout.fillWidth: true }
+                GrammaAction {
+                    objectName: "unsubscribe"
+                    visible: !reader.restrictedFolder && !!reader.listMail && !reader.controller.ui.attachment
+                    text: qsTr("Unsubscribe")
+                    onActivated: reader.controller.unsubscribe(reader.listMail, reader.listMail.from)
+                }
                 GrammaAction {id:archiveAction;objectName:"archive";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:qsTr("Archive");onActivated:reader.controller.act("move",{folder:"Archive"})}
                 GrammaAction {objectName:"messageMore";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:qsTr("More");onActivated:more.openAt(this,width-more.implicitWidth,height)}
                 GrammaAction {
@@ -764,6 +776,7 @@ Item {
     }
     GrammaMenu {
         id: more
+        objectName: "messageMoreMenu"
         items: [
             {label: reader.message?.unread ? qsTr("Mark read") : qsTr("Mark unread"), action: "unread"},
             {label: reader.message?.starred ? qsTr("Remove star") : qsTr("Star"), action: "star"},

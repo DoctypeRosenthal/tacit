@@ -183,6 +183,24 @@ public:
             });
     }
 
+    // Leaves the list that sent a mail; `open` is the list's page when it offers nothing grammad can do itself.
+    Q_INVOKABLE void unsubscribe(const QString &messageId)
+    {
+        requestJson("POST", "/v1/messages/" + encode(messageId) + "/unsubscribe", {},
+            [this, messageId](const QJsonObject &result, bool ok) {
+                emit unsubscribeFinished(messageId, result.value("done").toBool(), result.value("open").toString(), ok);
+            });
+    }
+
+    // The header fields a mail arrived with, for the header details beside its sender.
+    Q_INVOKABLE void loadHeaders(const QString &messageId)
+    {
+        requestJson("GET", "/v1/messages/" + encode(messageId) + "/headers", {},
+            [this, messageId](const QJsonObject &result, bool ok) {
+                emit headersLoaded(messageId, result.value("headers").toArray().toVariantList(), ok);
+            });
+    }
+
     Q_INVOKABLE void allowMessageImages(const QString &messageId)
     {
         requestJson("POST", "/v1/messages/" + encode(messageId) + "/image-consent", {},
@@ -897,6 +915,8 @@ signals:
     void outboxChanged(const QVariantMap &job);
     void sendRejected(const QString &draftId);
     void messageImagesAllowed(const QString &messageId, bool ok);
+    void headersLoaded(const QString &messageId, const QVariantList &headers, bool ok);
+    void unsubscribeFinished(const QString &messageId, bool done, const QString &open, bool ok);
     void imagePolicyLoaded(const QString &messageId, int revision, const QVariantMap &result, bool ok);
     void imagePoliciesChanged();
     void mailboxInvalidated();

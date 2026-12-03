@@ -188,6 +188,10 @@ function mailboxRows(accounts, messages, pendingSends = {}) {
             row.starred = !!entry.flagged || !!entry.gmail_labels?.includes("STARRED");
             row.important = !!entry.important || !!entry.gmail_labels?.includes("IMPORTANT")
                 || String(entry.importance || "").trim().toLowerCase() === "high";
+            // How the list that sent it can be left, and whether it was left here already.
+            row.unsubscribe = entry.unsubscribe ? {list: entry.unsubscribe.list,
+                page: !entry.unsubscribe.one_click && !entry.unsubscribe.mail ? entry.unsubscribe.url : ""} : null;
+            row.unsubscribed = !!entry.unsubscribed;
             row.remoteImages = entry.remote_images || [];
             row.remoteImagesAllowed = !!entry.remote_images_allowed;
             row.bodyHtml = entry.body_html || "";
@@ -500,4 +504,53 @@ function inboxCategoryProvider(state) {
         && (state.ui.account === "All accounts" || account.id === state.ui.account));
     const provider = accounts[0]?.categoryProvider;
     return provider && accounts.every(account => account.categoryProvider === provider) ? provider : "";
+}
+
+// The fields that name people, in the order the header details list them.
+var addressHeaderNames = ["From", "Reply-To", "Sender", "To", "Cc", "Bcc"];
+
+// Splits an address field ('Mara Klein <mara@example.com>, "Doe, Jane" <jane@example.com>') into people. A comma
+// inside quotes or angle brackets belongs to the name or the address.
+function headerAddresses(value) {
+    const parts = [];
+    let current = "", quoted = false, angle = 0;
+    for (const ch of String(value || "")) {
+        if (ch === '"') quoted = !quoted;
+        else if (!quoted && ch === "<") angle++;
+        else if (!quoted && ch === ">") angle = Math.max(0, angle - 1);
+        if (ch === "," && !quoted && angle === 0) {
+            parts.push(current);
+            current = "";
+        } else {
+            current += ch;
+        }
+    }
+    parts.push(current);
+    return parts.map(part => part.trim()).filter(Boolean).map(part => {
+        const match = part.match(/^(.*?)\s*<([^<>]*)>\s*$/);
+        if (!match)
+            return {name: "", email: part};
+        return {name: match[1].trim().replace(/^"(.*)"$/, "$1").replace(/\\(.)/g, "$1"), email: match[2].trim()};
+    });
+}
+
+// The header details: who the mail names, then when and what, then every other field as it was sent.
+function headerDetails(fields) {
+    const all = Array.from(fields || []).map(field => ({name: String(field.name), value: String(field.value)}));
+    const named = name => all.filter(field => field.name.toLowerCase() === name.toLowerCase());
+    const people = addressHeaderNames.map(name => ({name: name,
+        people: named(name).reduce((found, field) => found.concat(headerAddresses(field.value)), [])}))
+        .filter(group => group.people.length);
+    const facts = ["Date", "Subject"].map(name => named(name)[0]).filter(Boolean);
+    const shown = addressHeaderNames.concat(["Date", "Subject"]).map(name => name.toLowerCase());
+    return {people: people, facts: facts, rest: all.filter(field => !shown.includes(field.name.toLowerCase()))};
+}
+
+// The main fields of a mail that has no header of its own to show (the preview's mail).
+function entryHeaderFields(entry) {
+    const fields = [{name: "From", value: entry.address ? (entry.from ? entry.from + " <" + entry.address + ">" : entry.address) : entry.from}];
+    if (entry.to) fields.push({name: "To", value: entry.to});
+    if (entry.cc) fields.push({name: "Cc", value: entry.cc});
+    if (entry.subject) fields.push({name: "Subject", value: entry.subject});
+    return fields.filter(field => field.value);
 }

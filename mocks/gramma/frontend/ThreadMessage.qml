@@ -175,6 +175,15 @@ Column {
                 }
             }
 
+            HeaderDetails {
+                objectName: "headerDetails-" + message.entry.id
+                visible: message.expanded && !message.entry.excerpt
+                Layout.preferredHeight: message.senderRowHeight
+                Layout.leftMargin: -message.t.space.s
+                client: message.controller.mailboxClient
+                entry: message.entry
+            }
+
             K.TacitText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0

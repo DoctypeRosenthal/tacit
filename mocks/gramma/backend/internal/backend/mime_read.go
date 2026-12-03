@@ -27,6 +27,8 @@ func ReadMIME(r io.Reader) (Message, error) {
 	m.MessageID = strings.TrimSpace(wire.Header.Get("Message-ID"))
 	m.InReplyTo = strings.TrimSpace(wire.Header.Get("In-Reply-To"))
 	m.References = strings.Fields(wire.Header.Get("References"))
+	m.Headers = headerFields(wire.Header)
+	m.Unsubscribe = listUnsubscribe(wire.Header)
 	header := mail.Header{Header: wire.Header}
 	m.Subject, err = header.Subject()
 	if err != nil {
@@ -172,6 +174,33 @@ func ReadMIME(r io.Reader) (Message, error) {
 
 // sameMailbox compares addresses as Gmail delivers them: googlemail.com is gmail.com, and Gmail ignores dots and
 // a +tag in the name.
+// maxHeaderBytes bounds the header kept for one mail; a header longer than this is cut after its last whole field.
+const maxHeaderBytes = 64 << 10
+
+// headerFields lists the top-level header fields in the order they arrived, under the names they were sent with.
+func headerFields(h message.Header) []HeaderField {
+	var result []HeaderField
+	total := 0
+	for fields := h.Fields(); fields.Next(); {
+		name := fields.Key()
+		if raw, err := fields.Raw(); err == nil {
+			if colon := bytes.IndexByte(raw, ':'); colon > 0 {
+				name = strings.TrimSpace(string(raw[:colon]))
+			}
+		}
+		value, err := fields.Text()
+		if err != nil {
+			value = fields.Value()
+		}
+		value = strings.Join(strings.Fields(value), " ")
+		if total += len(name) + len(value); total > maxHeaderBytes {
+			break
+		}
+		result = append(result, HeaderField{Name: name, Value: value})
+	}
+	return result
+}
+
 func sameMailbox(a, b string) bool {
 	canonical := func(address string) string {
 		name, domain, ok := strings.Cut(strings.ToLower(strings.TrimSpace(address)), "@")

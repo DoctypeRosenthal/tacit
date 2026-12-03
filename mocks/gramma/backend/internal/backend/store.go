@@ -238,6 +238,15 @@ func (s *Store) write(ctx context.Context, tx *sql.Tx, m Message) error {
 	if e != nil {
 		return e
 	}
+	if len(m.Headers) > 0 {
+		fields, e := json.Marshal(m.Headers)
+		if e != nil {
+			return e
+		}
+		if _, e = tx.ExecContext(ctx, `INSERT INTO message_headers(id,fields) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET fields=excluded.fields`, m.ID, fields); e != nil {
+			return e
+		}
+	}
 	if _, e = tx.ExecContext(ctx, `DELETE FROM search WHERE message_id=?`, m.ID); e != nil {
 		return e
 	}
@@ -257,6 +266,54 @@ func read(ctx context.Context, q interface {
 	return m, e
 }
 func (s *Store) Get(ctx context.Context, id string) (Message, error) { return read(ctx, s.db, id) }
+
+// Headers returns the header fields a mail arrived with. Mail written here (drafts, sent mail) and mail imported
+// before headers were kept has no stored header: it gets the main fields rebuilt from the message itself.
+func (s *Store) Headers(ctx context.Context, id string) ([]HeaderField, error) {
+	m, e := s.Get(ctx, id)
+	if e != nil {
+		return nil, e
+	}
+	var b []byte
+	e = s.db.QueryRowContext(ctx, `SELECT fields FROM message_headers WHERE id=?`, id).Scan(&b)
+	if errors.Is(e, sql.ErrNoRows) {
+		return mainHeaderFields(m), nil
+	}
+	if e != nil {
+		return nil, e
+	}
+	fields := []HeaderField{}
+	return fields, json.Unmarshal(b, &fields)
+}
+
+func mainHeaderFields(m Message) []HeaderField {
+	address := func(a Address) string {
+		if a.Name == "" {
+			return a.Email
+		}
+		return a.Name + " <" + a.Email + ">"
+	}
+	list := func(addresses []Address) string {
+		var parts []string
+		for _, a := range addresses {
+			parts = append(parts, address(a))
+		}
+		return strings.Join(parts, ", ")
+	}
+	fields := []HeaderField{}
+	for _, field := range []HeaderField{
+		{"From", address(m.From)}, {"To", list(m.To)}, {"Cc", list(m.Cc)}, {"Bcc", list(m.Bcc)},
+		{"Subject", m.Subject}, {"Message-ID", m.MessageID}, {"In-Reply-To", m.InReplyTo},
+	} {
+		if field.Value != "" {
+			fields = append(fields, field)
+		}
+	}
+	if !m.Date.IsZero() {
+		fields = append(fields, HeaderField{"Date", m.Date.Format(time.RFC1123Z)})
+	}
+	return fields
+}
 func (s *Store) SaveDraft(ctx context.Context, m Message) (Message, error) {
 	a, e := s.Account(ctx, m.AccountID)
 	if e != nil {

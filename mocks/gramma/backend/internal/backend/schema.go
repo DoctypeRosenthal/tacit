@@ -2,9 +2,19 @@ package backend
 
 import "fmt"
 
-// schemaVersion is the one database layout grammad knows. A cache with any other layout is not converted: grammad
-// refuses it, and deleting it lets grammad build a new one and import the mail again.
-const schemaVersion = 6
+// baseSchemaVersion is the oldest database layout grammad knows. A cache with an older or unknown layout is not
+// converted: grammad refuses it, and deleting it lets grammad build a new one and import the mail again.
+const baseSchemaVersion = 6
+
+// migrations are the steps from the base layout to the current one, in order; each raises the layout by one. A new
+// cache takes the same steps. Before release they are folded into the base schema.
+var migrations = []string{
+	// 7: the header fields each mail arrived with, read only when someone asks to see them.
+	`CREATE TABLE message_headers(id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,fields BLOB NOT NULL);`,
+}
+
+// schemaVersion is the layout after every migration.
+var schemaVersion = baseSchemaVersion + len(migrations)
 
 const coreSchema = `
 	CREATE TABLE accounts(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT NOT NULL,provider TEXT NOT NULL);
@@ -32,7 +42,7 @@ func (s *Store) init() error {
 	if v == schemaVersion {
 		return nil
 	}
-	if v != 0 {
+	if v != 0 && (v < baseSchemaVersion || v > schemaVersion) {
 		return fmt.Errorf("the mail cache %s has layout %d, this grammad needs %d: delete it to build a new one", s.path, v, schemaVersion)
 	}
 	tx, e := s.db.Begin()
@@ -40,8 +50,18 @@ func (s *Store) init() error {
 		return e
 	}
 	defer tx.Rollback()
-	if _, e = tx.Exec(coreSchema + listViewSchema + addressSchema + remoteImageSchema + attachmentSearchSchema +
-		fmt.Sprintf("\n\tPRAGMA user_version=%d;", schemaVersion)); e != nil {
+	if v == 0 {
+		if _, e = tx.Exec(coreSchema + listViewSchema + addressSchema + remoteImageSchema + attachmentSearchSchema); e != nil {
+			return e
+		}
+		v = baseSchemaVersion
+	}
+	for ; v < schemaVersion; v++ {
+		if _, e = tx.Exec(migrations[v-baseSchemaVersion]); e != nil {
+			return e
+		}
+	}
+	if _, e = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", schemaVersion)); e != nil {
 		return e
 	}
 	return tx.Commit()

@@ -1174,15 +1174,20 @@ FocusScope {
         id: notice
         objectName: "mailNotice"
         onActivated: workspace.controller.act("undo")
-        onClosed: if (workspace.noticeText === text)
-            workspace.controller.act("clearNotice")
+        onClosed: {
+            // Undo was not pressed while it was offered: unsubscribing goes ahead.
+            workspace.controller.commitUnsubscribe?.();
+            if (workspace.noticeText === text)
+                workspace.controller.act("clearNotice");
+        }
     }
     Connections {
         target: workspace.controller
 
         function onDataChanged() {
             if (workspace.controller.ui.notice && workspace.noticeText !== notice.text)
-                notice.show(workspace.noticeText, (workspace.controller.ui.undo || workspace.controller.undoAvailable || workspace.controller.conversationUndoToken) ? qsTr("Undo") : "");
+                notice.show(workspace.noticeText, (workspace.controller.ui.undo || workspace.controller.undoAvailable
+                    || workspace.controller.conversationUndoToken || workspace.controller.pendingUnsubscribe) ? qsTr("Undo") : "");
         }
     }
 }

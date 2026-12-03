@@ -320,6 +320,14 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 		v, e := store.Get(r.Context(), r.PathValue("id"))
 		respond(w, metadata(v), e)
 	})
+	mux.HandleFunc("POST /v1/messages/{id}/unsubscribe", func(w http.ResponseWriter, r *http.Request) {
+		v, e := s.Unsubscribe(r.Context(), r.PathValue("id"))
+		respond(w, v, e)
+	})
+	mux.HandleFunc("GET /v1/messages/{id}/headers", func(w http.ResponseWriter, r *http.Request) {
+		v, e := store.Headers(r.Context(), r.PathValue("id"))
+		respond(w, map[string]any{"headers": v}, e)
+	})
 	mux.HandleFunc("POST /v1/messages/{id}/restore-trash-thread", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, map[string]bool{"ok": true}, store.RestoreTrashedThread(r.Context(), r.PathValue("id")))
 	})
@@ -364,6 +372,10 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 		for i := range v {
 			v[i] = metadata(v[i])
 			store.InlineDimensions(r.Context(), &v[i])
+			if err := store.MarkUnsubscribed(r.Context(), &v[i]); err != nil {
+				respond(w, nil, err)
+				return
+			}
 			if err := store.ResolveRemoteImages(r.Context(), &v[i]); err != nil {
 				respond(w, nil, err)
 				return

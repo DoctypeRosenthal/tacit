@@ -29,6 +29,21 @@ type Attachment struct {
 	Data []byte `json:"-"`
 }
 
+// HeaderField is one field of a mail's header as it arrived, with encoded words decoded and folded lines joined.
+type HeaderField struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// Unsubscribe holds the ways a mailing list offers to leave it: a one-click HTTPS address (RFC 8058) that grammad
+// can call, an address to write to, or a page to open.
+type Unsubscribe struct {
+	List     string `json:"list"`
+	URL      string `json:"url,omitempty"`
+	Mail     string `json:"mail,omitempty"`
+	OneClick bool   `json:"one_click,omitempty"`
+}
+
 // BodyParts is persisted derived data; the original bodies remain authoritative.
 // Source identifies their bytes, so flag-only writes can reuse the split.
 type BodyParts struct {
@@ -70,6 +85,12 @@ type Message struct {
 	Flagged        bool         `json:"flagged"`
 	Date           time.Time    `json:"date"`
 	Attachments    []Attachment `json:"attachments"`
+	// Unsubscribe is how the list that sent this mail takes people off it (List-Unsubscribe).
+	Unsubscribe *Unsubscribe `json:"unsubscribe,omitempty"`
+	// Unsubscribed marks mail from a list someone left here; it is looked up when a conversation is read.
+	Unsubscribed bool `json:"unsubscribed,omitempty"`
+	// Headers are kept beside the message, not in it: lists and sync never read them.
+	Headers []HeaderField `json:"-"`
 }
 type Account struct {
 	CategoryProvider  string      `json:"category_provider,omitempty"`

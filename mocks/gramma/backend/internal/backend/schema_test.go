@@ -23,3 +23,27 @@ func TestCacheWithAnotherLayoutIsRefused(t *testing.T) {
 		t.Fatalf("the error does not say what to do: %v", err)
 	}
 }
+
+func TestCacheWithTheBaseLayoutIsMigrated(t *testing.T) {
+	s, _, _ := openTest(t)
+	path := s.path
+	if _, err := s.db.Exec("DROP TABLE message_headers; PRAGMA user_version=6"); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	var version, tables int
+	if err := reopened.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != schemaVersion {
+		t.Fatalf("migrated cache has layout %d, %v", version, err)
+	}
+	if err := reopened.db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name='message_headers'").Scan(&tables); err != nil || tables != 1 {
+		t.Fatalf("message_headers missing: %d, %v", tables, err)
+	}
+	if page, err := reopened.List(ctx, Query{Limit: 1}); err != nil || page.Total == 0 {
+		t.Fatalf("mail lost in the migration: %v", err)
+	}
+}

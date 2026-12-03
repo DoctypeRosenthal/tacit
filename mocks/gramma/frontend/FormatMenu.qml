@@ -8,6 +8,7 @@ Item {
     required property var formats
     required property string text
     readonly property bool hasFormat: formats.some(format => format.current === true)
+    readonly property bool menuOpen: choices.opened
     signal formatPicked(var format)
     readonly property var t: K.Kit.tokens
     implicitWidth: caption.implicitWidth + 2 * t.space.m

@@ -141,6 +141,43 @@ QtObject {
     }
     property string conversationUndoToken: ""
     property bool conversationTrashBusy: false
+    // Unsubscribing waits while its notice offers Undo; the lists left here, by account and list.
+    property var pendingUnsubscribe: null
+    property var leftLists: ({})
+    property var unsubscribing: ({})
+    function listKey(entry) { return (entry.backendAccount ?? entry.account) + ":" + entry.unsubscribe.list; }
+    function unsubscribe(entry, name) {
+        if (!entry?.unsubscribe)
+            return;
+        // A list that offers only a page is left there: open it now, nothing to undo.
+        if (entry.unsubscribe.page) {
+            Qt.openUrlExternally(entry.unsubscribe.page);
+            return;
+        }
+        commitUnsubscribe();
+        pendingUnsubscribe = {id: entry.id, key: listKey(entry), name: name};
+        leftLists = Object.assign({}, leftLists, {[pendingUnsubscribe.key]: true});
+        act("notice", {text: qsTr("Unsubscribing from %1").arg(name)});
+    }
+    // The notice has gone without Undo, or another took its place: leave the list now.
+    function commitUnsubscribe() {
+        const pending = pendingUnsubscribe;
+        if (!pending)
+            return;
+        pendingUnsubscribe = null;
+        if (mailboxClient) {
+            unsubscribing[pending.id] = pending.key;
+            mailboxClient.unsubscribe(pending.id);
+        }
+    }
+    function undoUnsubscribe() {
+        const pending = pendingUnsubscribe;
+        pendingUnsubscribe = null;
+        const lists = Object.assign({}, leftLists);
+        delete lists[pending.key];
+        leftLists = lists;
+        act("notice", {text: qsTr("Still subscribed to %1").arg(pending.name)});
+    }
     property var outbox: ({})
     property var optimisticReplies: ({})
     property var confirmedReplyPresentations: ({})
@@ -520,6 +557,18 @@ QtObject {
                 state.act("notice", {text: qsTr("Could not move the conversation to Trash.")});
             }
         }
+        function onUnsubscribeFinished(messageId, done, open, ok) {
+            if (ok && open)
+                Qt.openUrlExternally(open);
+            const key = state.unsubscribing[messageId];
+            delete state.unsubscribing[messageId];
+            if (!ok && key) {
+                const lists = Object.assign({}, state.leftLists);
+                delete lists[key];
+                state.leftLists = lists;
+                state.act("notice", {text: qsTr("Could not unsubscribe. The list did not answer.")});
+            }
+        }
         function onConversationTrashUndone(ok) {
             state.conversationTrashBusy = false;
             if (ok) {
@@ -827,6 +876,13 @@ QtObject {
                 conversationTrashBusy = true;
                 mailboxClient.trashConversation(selected.backendAccount, selected.backendConversation);
             }
+            return;
+        }
+        // Another notice takes the place of the one offering Undo: unsubscribing goes ahead.
+        if (action === "notice" && pendingUnsubscribe && p.text !== qsTr("Unsubscribing from %1").arg(pendingUnsubscribe.name))
+            commitUnsubscribe();
+        if (action === "undo" && pendingUnsubscribe) {
+            undoUnsubscribe();
             return;
         }
         if (mailboxClient && action === "undo" && conversationUndoToken) {
