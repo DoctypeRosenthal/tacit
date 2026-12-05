@@ -1,4 +1,6 @@
 import QtQuick
+import QtCore
+import "mail-labels.js" as Labels
 import "mail-store.js" as Store
 
 QtObject {
@@ -27,6 +29,56 @@ QtObject {
     property var reduceAction: Store.reduce
     property var queryRows: Store.results
     property var data: Store.emptyMailbox()
+    // Where the person's settings are kept between starts; the app sets it, tests leave it empty and keep nothing.
+    // The reading settings keep themselves (ReadingState) and Pictures from the web is kept by grammad.
+    property string settingsFile: ""
+    readonly property var keptSettings: ["undoSeconds", "agentDrafts", "agentScope", "notifications", "reducedMotion", "signatures",
+        "providerSignatures"]
+    property Settings kept: null
+    property Component keptComponent: Component { Settings {} }
+    onSettingsFileChanged: openKeptSettings()
+    function openKeptSettings() {
+        if (!settingsFile || kept)
+            return;
+        kept = keptComponent.createObject(state, {location: settingsFile});
+        const loaded = {};
+        for (const key of keptSettings) {
+            const raw = kept.value(key, "");
+            try {
+                if (raw !== "")
+                    loaded[key] = JSON.parse(raw);
+            } catch (error) {}
+        }
+        data = Object.assign({}, data, {settings: Object.assign({}, data.settings, loaded)});
+    }
+    // The signature set up at the provider is taken for an account while the person has written none of their own
+    // there (or kept the one taken before, which then follows the provider's). Asked once a session, and whenever
+    // Settings opens; only where the provider tells it (Fastmail, over JMAP; Gmail's API does not show signatures made
+    // in Gmail, and IMAP has none).
+    property var askedSignatures: ({})
+    function readsProviderSignature(account) { return !!account?.providerSignature; }
+    function askProviderSignatures(again) {
+        if (typeof mailboxClient?.loadProviderSignature !== "function")
+            return;
+        for (const account of connectedAccounts.filter(readsProviderSignature)) {
+            if (!again && askedSignatures[account.id])
+                continue;
+            askedSignatures[account.id] = true;
+            mailboxClient.loadProviderSignature(account.id);
+        }
+    }
+    function takeProviderSignature(account, signature) {
+        const own = (data.settings.signatures ?? {})[account];
+        const taken = (data.settings.providerSignatures ?? {})[account];
+        if (!signature || signature === own || (own && own !== taken))
+            return;
+        act("setting", {key: "signatures", value: Object.assign({}, data.settings.signatures ?? {}, {[account]: signature})});
+        act("setting", {key: "providerSignatures", value: Object.assign({}, data.settings.providerSignatures ?? {}, {[account]: signature})});
+    }
+    function keepSetting(key, value) {
+        if (kept && keptSettings.includes(key))
+            kept.setValue(key, JSON.stringify(value));
+    }
     onMailboxClientChanged: {
         hasLoadedAccounts = false;
         if (mailboxClient) {
@@ -178,6 +230,13 @@ QtObject {
         leftLists = lists;
         act("notice", {text: qsTr("Still subscribed to %1").arg(pending.name)});
     }
+    // Removing an account: its credential and its local copy go; the page shows the progress until it is gone.
+    function removeAccount(account) {
+        if (!mailboxClient)
+            return;
+        startLocalMailRemoval(account);
+        mailboxClient.disconnectInternetAccount(account, true);
+    }
     property var outbox: ({})
     property var optimisticReplies: ({})
     property var confirmedReplyPresentations: ({})
@@ -194,7 +253,7 @@ QtObject {
             const sent = threadMessages.find(message => message.id === savedId
                     && message.backendAccount === reply.draft.backendAccount
                     && message.backendConversation === reply.conversation
-                    && (message.folder === "Sent" || message.gmailSent));
+                    && (message.folder === "Sent" || message.sentCopy));
             if (!sent)
                 continue;
             presentations[savedId] = {id, draft: reply.draft, startedAt: reply.startedAt,
@@ -248,8 +307,7 @@ QtObject {
             act("notice", {text: qsTr("Add a recipient first.")});
             return;
         }
-        const scope = settings.agentScope;
-        if (scope !== "All accounts" && scope !== current.account + " only") {
+        if (!Store.inAgentScope(settings, current.backendAccount || current.account)) {
             act("notice", {text: qsTr("This account is outside the agent’s allowed mail. Check Settings.")});
             return;
         }
@@ -260,7 +318,7 @@ QtObject {
         pendingDraftSuggestion = {id: current.id, body: current.body, to: current.to, subject: current.subject,
             account: current.backendAccount};
         mailboxClient.requestDraftSuggestion(current.backendAccount, current.sourceId || current.conversation || "",
-            current.body, current.subject, Store.emails(current.to), scope === "All accounts");
+            current.body, current.subject, Store.emails(current.to), (settings.agentScope || "All accounts") === "All accounts");
     }
     function showFirstImport(account) {
         if (ui.view !== "settings" && (ui.folder !== "Inbox" || ui.account !== "All accounts" || ui.searching))
@@ -309,8 +367,9 @@ QtObject {
             const status = ok ? {
                 failed: false, lastSynced: result.last_synced || Date.now(), folders: result.synced_folders || {},
                 sentCopyPending: !!result.sent_copy_pending
-            } : Object.assign({}, previous, {failed: true, googleSignInAgain: !!result.google_sign_in_again,
-                fastmailSignInAgain: !!result.fastmail_sign_in_again});
+            } : Object.assign({}, previous, {failed: true, signInAgain: !!result.sign_in_again,
+                // Failures in a row, retried on their own; Settings speaks of them only after many (stalled).
+                failures: (previous.failures || 0) + 1});
             state.syncStatusByAccount = Object.assign({}, state.syncStatusByAccount, {[account]: status});
         }
         function onMessageImagesAllowed(messageId, ok) {
@@ -327,6 +386,10 @@ QtObject {
             state.data = Object.assign({}, state.data, {
                 settings: Object.assign({}, state.data.settings, {pictures: labels[result.policy]})
             });
+        }
+        function onProviderSignatureLoaded(account, signature, ok) {
+            if (ok)
+                state.takeProviderSignature(account, signature);
         }
         function onAccountsLoaded(accounts, ok) {
             state.loadingAccounts = false;
@@ -346,8 +409,12 @@ QtObject {
                 name: Store.accountLabel([], account.id) !== account.id
                     ? Store.accountLabel([], account.id) : account.name || account.email,
                 email: account.email,
-                provider: account.provider,
-                categoryProvider: account.category_provider || "",
+                // What the account can do and where it stands, as the backend says; never its provider.
+                signIn: account.sign_in || "",
+                state: account.state || "",
+                atProvider: !!account.at_provider,
+                providerSignature: !!account.provider_signature,
+                categories: account.categories || [],
                 importPending: !!account.import_pending,
                 recentImportReady: !!account.recent_import_ready
             }));
@@ -373,6 +440,8 @@ QtObject {
                 accounts: mapped,
                 drafts: state.data.drafts.filter(visible).map(labelRow)
             });
+            // A new account's signature at its provider, once a session.
+            state.askProviderSignatures(false);
             if (hidden.has(state.ui.account) || hiddenIds.includes(state.ui.selected)
                     || (state.ui.draftId && !visible(Store.draft(updated) || {}))) {
                 reader.invalidate();
@@ -384,7 +453,7 @@ QtObject {
             }
             if (state.signedInAccountCount === 0 && state.ui.view !== "setup" && !state.waitingForRemovalAccounts)
                 state.act("setup");
-            const remoteAccounts = mapped.filter(account => ["imap-smtp", "managed-imap", "managed-jmap"].includes(account.provider));
+            const remoteAccounts = mapped.filter(account => account.atProvider && !account.state);
             if (state.firstImportAccount && !remoteAccounts.some(account => account.id === state.firstImportAccount))
                 state.finishFirstImport();
             const older = {};
@@ -415,8 +484,10 @@ QtObject {
         function onInternetAccountDisconnected(id, removed, ok) {
             if (removed && id === state.removingLocalMailAccount) {
                 state.waitingForRemovalAccounts = ok;
-                if (!ok)
+                if (!ok) {
                     state.removingLocalMailAccount = "";
+                    state.act("notice", {text: qsTr("Could not remove the account. Try again.")});
+                }
             }
             if (!ok)
                 return;
@@ -635,6 +706,7 @@ QtObject {
                     ui: Object.assign({}, state.ui, {view: "read", draftId: ""})
                 });
             }
+            const known = job.id in state.outbox;
             const next = Object.assign({}, state.outbox);
             if (["sent", "cancelled"].includes(job.state)) {
                 state.railQuery.refresh();
@@ -705,22 +777,18 @@ QtObject {
             state.applySearchResults(messages, true);
         }
     }
-    readonly property var categoriesByProvider: ({
-        gmail: [
-            {id: "CATEGORY_PERSONAL", label: qsTr("Primary")},
-            {id: "CATEGORY_PROMOTIONS", label: qsTr("Promotions")},
-            {id: "CATEGORY_SOCIAL", label: qsTr("Social")},
-            {id: "CATEGORY_UPDATES", label: qsTr("Updates")}
-        ]
+    // The words for the inbox categories a provider sorts mail into.
+    readonly property var categoryLabels: ({
+        personal: qsTr("Primary"), promotions: qsTr("Promotions"), social: qsTr("Social"), updates: qsTr("Updates")
     })
     readonly property var inboxCategories: categoriesFor(data)
     function categoriesFor(snapshot) {
         return snapshot.ui.folder === "Inbox"
-            ? categoriesByProvider[Store.inboxCategoryProvider(snapshot)] ?? [] : [];
+            ? Store.inboxCategories(snapshot).map(id => ({id, label: categoryLabels[id] ?? id})) : [];
     }
     function categoryFor(snapshot) {
         const categories = categoriesFor(snapshot);
-        const selected = snapshot.ui.gmailCategory;
+        const selected = snapshot.ui.category;
         return categories.some(category => category.id === selected) ? selected : categories[0]?.id ?? "";
     }
     function projectedRows(snapshot) {
@@ -730,15 +798,15 @@ QtObject {
         if (!snapshot.ui.searching && Store.current(snapshot)?.backendAccount && snapshot.ui.folder === "Inbox"
                 && category
                 && !snapshot.backendViews?.[key]) return [];
-        return queryRows(category === (snapshot.ui.gmailCategory || "") ? snapshot
-            : Object.assign({}, snapshot, {ui: Object.assign({}, snapshot.ui, {gmailCategory: category})}));
+        return queryRows(category === (snapshot.ui.category || "") ? snapshot
+            : Object.assign({}, snapshot, {ui: Object.assign({}, snapshot.ui, {category: category})}));
     }
-    readonly property string activeGmailCategory: categoryFor(data)
+    readonly property string activeCategory: categoryFor(data)
     property MailboxQuery folderQuery: MailboxQuery {
         client: state.mailboxClient
         account: state.ui.account === "All accounts" ? "" : state.ui.account
         selectedId: state.selectedRow?.backendAccount ? state.ui.selected : ""
-        gmailCategory: state.activeGmailCategory
+        category: state.activeCategory
         filter: state.ui.filter
         sort: state.ui.sort
         folder: ["Inbox", "Archive", "Trash", "Spam", "Sent", "Starred"].includes(state.ui.folder)
@@ -747,12 +815,13 @@ QtObject {
         onRefreshed: messages => {
             if (!folder)
                 return;
-            const fresh = Store.mailboxRows(state.data.accounts, messages);
-            const updated = Store.replaceBackendView(state.data, fresh, Store.backendViewKey(folder, account, filter, sort, gmailCategory));
-            const gmailAccounts = new Set(fresh.filter(row => row.gmail).map(row => row.backendAccount));
-            if (updated.accounts.some(entry => gmailAccounts.has(entry.id) && entry.categoryProvider !== "gmail"))
-                updated.accounts = updated.accounts.map(entry => gmailAccounts.has(entry.id)
-                    ? Object.assign({}, entry, {categoryProvider: "gmail"}) : entry);
+            const fresh = Store.mailboxRows(state.data.accounts, messages, state.pendingThreadSends);
+            const updated = Store.replaceBackendView(state.data, fresh, Store.backendViewKey(folder, account, filter, sort, category));
+            // Mail sorted into categories before its account said so (a first import): the account has the tabs now.
+            const sorted = new Set(fresh.filter(row => row.category).map(row => row.backendAccount));
+            if (updated.accounts.some(entry => sorted.has(entry.id) && !entry.categories?.length))
+                updated.accounts = updated.accounts.map(entry => sorted.has(entry.id) && !entry.categories?.length
+                    ? Object.assign({}, entry, {categories: Store.inboxCategoryIds}) : entry);
             if (!updated.ui.selected && fresh.length && updated.ui.view === "read")
                 updated.ui = Object.assign({}, updated.ui, {selected: fresh[0].id});
             if (updated.ui.selected && !Store.find(updated, updated.ui.selected))
@@ -840,6 +909,8 @@ QtObject {
     function saveAttachment(file){saveRequested(file);}
     function act(action, payload) {
         var p=payload || {};
+        if (action === "settings")
+            askProviderSignatures(true);
         if (action === "sort") p = Object.assign({}, p, {value: "Newest first"});
         if (action === "filter" && p.value === "All") p = Object.assign({}, p, {value: "All mail"});
         if (mailboxClient && selected?.backendAccount) {
@@ -857,6 +928,8 @@ QtObject {
             return;
         }
         if(action==="setting"&&data.settings[p.key]===p.value)return;
+        if (action === "setting")
+            keepSetting(p.key, p.value);
         if (mailboxClient && selected?.folder === "Trash" && ["restoreTrash", "deleteTrash"].includes(action)) {
             if (action === "restoreTrash")
                 mailboxClient.restoreTrashedThread(selected.id);
@@ -1032,6 +1105,7 @@ QtObject {
     }
     property Timer clock: Timer { interval: 500; repeat: true; running: (!state.mailboxClient && state.hasPending) || state.ui.view === "importing"; onTriggered: state.act("tick") }
     Component.onCompleted: {
+        openKeptSettings();
         const now = Date.now();
         data = Object.assign({}, data, {now, jobs: data.jobs.map(job =>
             Object.assign({}, job, {expires: now + data.settings.undoSeconds * 1000}))});

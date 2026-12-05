@@ -11,6 +11,20 @@ const baseSchemaVersion = 6
 var migrations = []string{
 	// 7: the header fields each mail arrived with, read only when someone asks to see them.
 	`CREATE TABLE message_headers(id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,fields BLOB NOT NULL);`,
+	// 8: mail scheduled to go later waits in the outbox until its time, which undo_until holds.
+	`ALTER TABLE outbox ADD COLUMN scheduled INTEGER NOT NULL DEFAULT 0;`,
+	// 9: conversations put off until later, and the mail that came back from later: its list row sorts by the time
+	// it came back, so it stands on top of the inbox like new mail.
+	`CREATE TABLE snoozes(account_id TEXT NOT NULL,conversation_id TEXT NOT NULL,until INTEGER NOT NULL,messages TEXT NOT NULL,PRIMARY KEY(account_id,conversation_id));
+	CREATE TABLE woken(id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,at INTEGER NOT NULL);
+	CREATE TRIGGER message_list_woken AFTER INSERT ON message_list WHEN EXISTS(SELECT 1 FROM woken WHERE id=NEW.id) BEGIN
+		UPDATE message_list SET date=MAX(date,(SELECT at FROM woken WHERE id=NEW.id)) WHERE id=NEW.id;
+	END;`,
+	// 10: Later and Send later are gone; mail already scheduled still goes at its time, from the outbox.
+	`DROP TRIGGER message_list_woken;
+	DROP TABLE woken;
+	DROP TABLE snoozes;
+	ALTER TABLE outbox DROP COLUMN scheduled;`,
 }
 
 // schemaVersion is the layout after every migration.

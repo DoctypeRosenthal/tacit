@@ -157,6 +157,7 @@ func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
 				return nil, e
 			}
 		}
+		describe(&x)
 		a = append(a, x)
 	}
 	return a, rows.Err()

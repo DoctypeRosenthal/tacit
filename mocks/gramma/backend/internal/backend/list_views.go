@@ -16,7 +16,7 @@ import (
 // of rows after grouping; message counters continue to count individual messages.
 type ViewQuery struct {
 	Query
-	Filter, Sort, Generation, Locale, SelectedID, GmailCategory string
+	Filter, Sort, Generation, Locale, SelectedID, Category string
 	SearchMode, Snapshot                                        bool
 }
 type ViewMessage struct {
@@ -130,10 +130,11 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 	if q.Sort != "" && q.Sort != "Newest first" && q.Sort != "Oldest first" && q.Sort != "Sender" && q.Sort != "Unread first" {
 		return p, ErrInvalid
 	}
-	switch q.GmailCategory {
-	case "", "CATEGORY_PERSONAL", "CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES", "CATEGORY_FORUMS":
-	default:
-		return p, ErrInvalid
+	label := ""
+	if q.Category != "" {
+		if label = categoryLabels[q.Category]; label == "" {
+			return p, ErrInvalid
+		}
 	}
 	where := ` WHERE mailbox NOT IN ('Drafts','Outbox') AND ` + visibleMailAccount
 	args := []any{}
@@ -158,15 +159,15 @@ func (s *Store) ListView(ctx context.Context, q ViewQuery) (ViewPage, error) {
 			where += ` AND mailbox=?`
 			args = append(args, q.Mailbox)
 		}
-		if q.GmailCategory != "" && q.Mailbox == "Inbox" {
+		if label != "" && q.Mailbox == "Inbox" {
 			where += ` AND (json_extract(summary,'$.remote_id') LIKE 'gmail:%' OR COALESCE(json_array_length(summary,'$.gmail_labels'),0)>0)`
-			if q.GmailCategory == "CATEGORY_PERSONAL" {
+			if label == "CATEGORY_PERSONAL" {
 				// Gmail can omit PERSONAL on otherwise uncategorized mail.
 				where += ` AND (EXISTS(SELECT 1 FROM json_each(summary,'$.gmail_labels') WHERE value='CATEGORY_PERSONAL')
                     OR NOT EXISTS(SELECT 1 FROM json_each(summary,'$.gmail_labels') WHERE value IN ('CATEGORY_PROMOTIONS','CATEGORY_SOCIAL','CATEGORY_UPDATES','CATEGORY_FORUMS')))`
 			} else {
 				where += ` AND EXISTS(SELECT 1 FROM json_each(summary,'$.gmail_labels') WHERE value=?)`
-				args = append(args, q.GmailCategory)
+				args = append(args, label)
 			}
 		}
 	} else if strings.TrimSpace(q.Search) != "" {

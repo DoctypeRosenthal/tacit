@@ -441,7 +441,8 @@ Column {
                         attachments: message.renderedBody.files ?? [], client: message.controller.mailboxClient,
                         savePicture: file => message.controller.saveAttachment([file]),
                         sources: message.renderedBody.remoteImages ?? [], allowed: htmlPresentation.imagesAllowed,
-                        historyExpanded: message.quotedHistoryExpanded, quoteInset: message.timelineTextGap})
+                        historyExpanded: message.quotedHistoryExpanded, quoteInset: message.timelineTextGap,
+                        quoteEndGap: message.t.height.action + message.t.space.m - Math.round(quotedHistoryAction.height / 2)})
                     property var cache: message.controller.htmlCache
                     property bool initialized: false
                     implicitHeight: item?.implicitHeight ?? 0
@@ -651,7 +652,9 @@ Column {
 
                 Item {
                     width: parent.width
-                    height: plainQuoteContent.height
+                    // As much room under the quote, to the end of its line, as above it from the start of its line.
+                    height: plainQuoteContent.height + (plainQuoteContent.source === "" ? 0
+                        : Math.max(0, quotedTextBody.y - quotedHistoryAction.y - Math.round(quotedHistoryAction.height / 2)))
 
                     SelectableMailText {
                         id: plainQuoteContent

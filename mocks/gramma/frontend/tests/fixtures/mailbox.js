@@ -58,6 +58,8 @@ function initial(surface) {
     messages[7].category="Receipts";messages[5].category="Family";messages[1].category="Clients";messages[9].folder="Archive";messages[10].folder="Archive";
     var s = Store.emptyMailbox();
     s.accounts = [{name:"Personal",email:"lorenz@example.com",provider:"Google"},{name:"Work",email:"lorenz@moss.example",provider:"Fastmail"}];
+    // The preview's agent reads Work's mail only.
+    s.settings.agentScope = "Work";
     s = Responses.replaceMailboxRows(s, messages);
     s.ui.selected = "mara";
     var d=Store.makeDraft(s,"mara","Reply all",true);s.drafts.push(d);
@@ -143,7 +145,7 @@ function reduce(previous, action, p) {
         if(!s.accounts.some(function(a){return a.email===u.providerEmail;}))s.accounts.push({name:u.providerEmail.split("@")[0],email:u.providerEmail,provider:u.provider||"Another provider"});u.provider="";u.view="importing";u.imported=0;u.notice="Connecting locally · no sign-in or network request";break;
     case "removeAccount":
         if(s.accounts.length<=1){u.notice="Keep one account in this preview.";break;}var account=s.accounts.find(function(a){return a.email===p.email;});if(account){Store.remember(s);s.accounts=s.accounts.filter(function(a){return a.email!==p.email;});removeFixtureMessages(s,Store.mailboxMessages(s).filter(function(x){return x.account===account.name;}).map(function(x){return x.id;}));s.drafts=s.drafts.filter(function(x){return x.account!==account.name;});u.notice="Account removed from this preview";}break;
-    case "notify":u.notification=s.settings.notifications!=="Off";if(!Store.find(s,"anna-notification")){var incoming=Store.message("anna-notification","Anna Richter","A small question about Tuesday","Hi Lorenz,\n\nWould Tuesday still work for you? I can make either 11:00 or 14:30.\n\nAnna","Personal","Today","Now",true);if(s.settings.agentSort)incoming.category="Family";s.records[incoming.id]=incoming;s.mailboxIds.unshift(incoming.id);if(s.settings.agentDrafts&&(s.settings.agentScope==="All accounts"||s.settings.agentScope==="Personal only"))s.drafts.push(Store.makeDraft(s,incoming.id,"Reply",true));}else Store.find(s,"anna-notification").unread=true;break;
+    case "notify":u.notification=s.settings.notifications!=="Off";if(!Store.find(s,"anna-notification")){var incoming=Store.message("anna-notification","Anna Richter","A small question about Tuesday","Hi Lorenz,\n\nWould Tuesday still work for you? I can make either 11:00 or 14:30.\n\nAnna","Personal","Today","Now",true);if(s.settings.agentSort)incoming.category="Family";s.records[incoming.id]=incoming;s.mailboxIds.unshift(incoming.id);if(s.settings.agentDrafts&&Store.inAgentScope(s.settings,"Personal"))s.drafts.push(Store.makeDraft(s,incoming.id,"Reply",true));}else Store.find(s,"anna-notification").unread=true;break;
     case "openNotification":u.notification=false;u.view="read";u.folder="Inbox";u.account="All accounts";u.selected=Store.find(s,"anna-notification")?"anna-notification":"anna";Store.find(s,u.selected).unread=false;if(p.reply||p.agent)return reduce(s,"reply",{mode:"Reply",agent:!!p.agent});break;
     case "readNotification":var n=Store.find(s,"anna-notification")||Store.find(s,"anna");n.unread=false;u.notification=false;break;
     case "dismissNotification":u.notification=false;if(u.view==="notification")u.view="read";break;

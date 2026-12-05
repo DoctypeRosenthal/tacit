@@ -50,6 +50,14 @@ func (s *Store) QueueDelayed(ctx context.Context, draft, key string, seconds int
 	if seconds < 0 || seconds > 60 {
 		return Job{}, ErrInvalid
 	}
+	var until time.Time
+	if seconds > 0 {
+		until = time.Now().Add(time.Duration(seconds) * time.Second)
+	}
+	return s.queue(ctx, draft, key, until)
+}
+
+func (s *Store) queue(ctx context.Context, draft, key string, until time.Time) (Job, error) {
 	if strings.TrimSpace(key) == "" || len(key) > 200 {
 		return Job{}, ErrInvalid
 	}
@@ -89,8 +97,8 @@ func (s *Store) QueueDelayed(ctx context.Context, draft, key string, seconds int
 		m.MessageID = "<" + id() + "@" + strings.SplitN(m.From.Email, "@", 2)[1] + ">"
 	}
 	j := Job{ID: id(), MessageID: m.ID, Key: key, State: "queued", Message: m}
-	if seconds > 0 {
-		j.UndoUntil = time.Now().Add(time.Duration(seconds) * time.Second).UnixMilli()
+	if !until.IsZero() {
+		j.UndoUntil = until.UnixMilli()
 	}
 	b, e := json.Marshal(m)
 	if e != nil {

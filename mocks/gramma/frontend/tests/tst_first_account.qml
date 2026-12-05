@@ -111,7 +111,7 @@ Item {
         }
 
         function test_mailboxCounterSurvivesPendingAndFailedCounts() {
-            client.accountsLoaded([{id: "first", email: "returning@example.test", provider: "managed-imap"}], true);
+            client.accountsLoaded([{id: "first", email: "returning@example.test", sign_in: "password", at_provider: true}], true);
             const entries = [];
             for (let i = 0; i < 6; ++i) entries.push({id: "count-" + i, account_id: "first",
                 conversation_id: "count-thread-" + i, mailbox: "Inbox", from: {email: "sender@example.test"},
@@ -138,7 +138,7 @@ Item {
         }
 
         function test_removalWaitsForConfirmedAccountList() {
-            client.accountsLoaded([{id: "first", email: "first@example.test", provider: "offline-imap"}], true);
+            client.accountsLoaded([{id: "first", email: "first@example.test", sign_in: "password", at_provider: true, state: "signed_out"}], true);
             session.act("settings");
             session.startLocalMailRemoval("first");
             client.internetAccountRemovalProgress("other", 10, 20);
@@ -165,19 +165,19 @@ Item {
             verify(workspace);
             const google = findChild(workspace, "provider-Google");
             verify(google);
-            const account = {id: "first", email: "first@example.test", provider: "managed-imap"};
-            const other = {id: "other", email: "other@example.test", provider: "managed-jmap"};
+            const account = {id: "first", email: "first@example.test", sign_in: "password", at_provider: true};
+            const other = {id: "other", email: "other@example.test", sign_in: "fastmail", at_provider: true, provider_signature: true};
             client.accountsLoaded(row.another ? [account, other] : [account], true);
             session.act("settings");
             client.internetAccountDisconnected(account.id, false, true);
             compare(google.visible, false);
 
-            const retained = Object.assign({}, account, {provider: "offline-imap"});
+            const retained = Object.assign({}, account, {state: "signed_out"});
             client.accountsLoaded(row.another ? [retained, other] : [retained], true);
             compare(google.visible, !row.another);
             compare(session.ui.view, row.another ? "settings" : "setup");
             compare(session.accounts[0].id, account.id);
-            compare(session.accounts[0].provider, "offline-imap");
+            compare(session.accounts[0].state, "signed_out");
             if (row.another) {
                 session.act("back");
                 session.act("new");
@@ -219,7 +219,7 @@ Item {
             const google = findChild(workspace, "provider-Google");
             verify(inbox && google);
             verify(!inbox.visible && !google.visible);
-            client.accountsLoaded([{id: "offline", email: "offline@example.test", provider: "offline-imap"}], true);
+            client.accountsLoaded([{id: "offline", email: "offline@example.test", sign_in: "password", at_provider: true, state: "signed_out"}], true);
             verify(!inbox.visible);
             verify(google.visible);
             compare(session.connectedAccounts.length, 0);
@@ -228,20 +228,20 @@ Item {
         function test_googleSignInRequiredKeepsAccountVisible() {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
-            const account = {id: "google", email: "google@example.test", provider: "managed-imap"};
+            const account = {id: "google", email: "google@example.test", sign_in: "google", at_provider: true};
             client.accountsLoaded([account], true);
-            client.accountSyncStatus(account.id, {google_sign_in_again: true}, false);
+            client.accountSyncStatus(account.id, {sign_in_again: true}, false);
             verify(findChild(workspace, "inboxPane").visible);
             verify(!findChild(workspace, "provider-Google").visible);
-            verify(session.syncStatusByAccount[account.id].googleSignInAgain);
+            verify(session.syncStatusByAccount[account.id].signInAgain);
             compare(session.connectedAccounts.length, 1);
         }
 
         function test_disconnectedGoogleAccountCanSignInAgain() {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
-            const fastmail = {id: "fastmail", email: "mail@fastmail.com", provider: "managed-jmap"};
-            const google = {id: "google", email: "mail@googlemail.com", provider: "offline-imap"};
+            const fastmail = {id: "fastmail", email: "mail@fastmail.com", sign_in: "fastmail", at_provider: true, provider_signature: true};
+            const google = {id: "google", email: "mail@googlemail.com", sign_in: "google", at_provider: true, state: "signed_out"};
             client.accountsLoaded([fastmail, google], true);
             session.act("settings");
             const signIn = findChild(workspace, "googleSignInAgain");
@@ -267,8 +267,7 @@ Item {
         function test_googleReconnectActionFollowsSignInStatus() {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
-            const account = {id: "google", email: "google@example.test", provider: "managed-imap",
-                category_provider: "gmail"};
+            const account = {id: "google", email: "google@example.test", sign_in: "google", at_provider: true, categories: ["personal", "promotions", "social", "updates"]};
             client.accountsLoaded([account], true);
             session.act("settings");
             const signIn = findChild(workspace, "googleSignInAgain");
@@ -280,13 +279,37 @@ Item {
             verify(!signIn.visible);
             verify(!findChild(workspace, "passwordReconnect-google"));
 
-            client.accountSyncStatus(account.id, {google_sign_in_again: true}, false);
+            client.accountSyncStatus(account.id, {sign_in_again: true}, false);
             verify(signIn.visible);
             verify(!findChild(workspace, "passwordReconnect-google"));
 
             client.accountSyncStatus(account.id, {}, true);
             verify(!signIn.visible);
             verify(!findChild(workspace, "passwordReconnect-google"));
+        }
+
+        // A failed sync is retried without a word; only a refused password, or ten failures in a row, asks for the app
+        // password again.
+        function test_appPasswordIsAskedForOnlyWhenRefusedOrStalled() {
+            const workspace = createTemporaryObject(workspaceComponent, fixture);
+            verify(workspace);
+            const account = {id: "imap", email: "mail@example.test", sign_in: "password", at_provider: true};
+            client.accountsLoaded([account], true);
+            session.act("settings");
+            const reconnect = () => findChild(workspace, "passwordReconnect-imap");
+
+            client.accountSyncStatus(account.id, {}, false);
+            verify(!reconnect() || !reconnect().visible);
+            client.accountSyncStatus(account.id, {sign_in_again: true}, false);
+            tryVerify(() => reconnect() && reconnect().visible);
+
+            client.accountSyncStatus(account.id, {}, true);
+            verify(!reconnect() || !reconnect().visible);
+            for (let attempt = 1; attempt < 10; ++attempt)
+                client.accountSyncStatus(account.id, {}, false);
+            verify(!reconnect() || !reconnect().visible);
+            client.accountSyncStatus(account.id, {}, false);
+            tryVerify(() => reconnect() && reconnect().visible);
         }
 
         function test_unfinishedImportKeepsMailboxHiddenAfterRestart() {
@@ -296,7 +319,7 @@ Item {
             const progress = findChild(workspace, "firstMailImport");
             verify(inbox && progress);
             client.accountsLoaded([{id: "first", email: "resume@example.test",
-                provider: "managed-imap", import_pending: true}], true);
+                sign_in: "password", at_provider: true, import_pending: true}], true);
             compare(client.lastSyncAccount, "first");
             compare(session.firstImportAccount, "first");
             compare(inbox.visible, false);
@@ -309,14 +332,14 @@ Item {
             const inbox = findChild(workspace, "inboxPane");
             const progress = findChild(workspace, "firstMailImport");
             client.accountsLoaded([{id: "first", email: "new@example.test",
-                provider: "managed-imap", import_pending: true}], true);
+                sign_in: "google", at_provider: true, import_pending: true}], true);
             client.inboxSyncFinished("first", false);
             compare(session.firstImportInterrupted, true);
             compare(inbox.visible, false);
             compare(progress.visible, true);
             const detail = findChild(workspace, "mailProgressDetail");
             compare(detail.text, "Mail import paused. Tacit will retry automatically.");
-            client.accountSyncStatus("first", {google_sign_in_again: true}, false);
+            client.accountSyncStatus("first", {sign_in_again: true}, false);
             compare(detail.text, "Sign in to Google again to continue importing mail.");
             client.inboxImportProgress("first", 25, 100);
             compare(session.firstImportInterrupted, false);
@@ -326,7 +349,7 @@ Item {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
             client.accountsLoaded([{id: "first", email: "new@example.test",
-                provider: "managed-imap", import_pending: true}], true);
+                sign_in: "password", at_provider: true, import_pending: true}], true);
             const progress = findChild(workspace, "firstMailImport");
             const detail = findChild(workspace, "mailProgressDetail");
             client.inboxImportProgress("first", 25, 100);
@@ -350,7 +373,7 @@ Item {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
             client.accountsLoaded([{id: "first", email: "new@example.test",
-                provider: "managed-imap", import_pending: true}], true);
+                sign_in: "password", at_provider: true, import_pending: true}], true);
             const hint = findChild(workspace, "waitingForMailProvider");
             verify(hint);
             client.inboxImportProgress("first", 25, 100);
@@ -366,7 +389,7 @@ Item {
 
         function test_completedAccountSyncsInBackground() {
             client.accountsLoaded([{id: "first", email: "returning@example.test",
-                provider: "managed-imap"}], true);
+                sign_in: "password", at_provider: true}], true);
             compare(session.firstImportAccount, "");
         }
 
@@ -374,7 +397,7 @@ Item {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
             client.accountsLoaded([{id: "first", email: "returning@example.test",
-                provider: "managed-imap", import_pending: true}], true);
+                sign_in: "password", at_provider: true, import_pending: true}], true);
             const detail = findChild(workspace, "mailProgressDetail");
             verify(detail);
             client.inboxImportProgress("first", -3, 1);
@@ -399,7 +422,7 @@ Item {
 
         function test_cleanGmailImportStartsForegroundForAnExistingAccount() {
             client.accountsLoaded([{id: "gmail", email: "returning@example.test",
-                provider: "managed-imap"}], true);
+                sign_in: "password", at_provider: true}], true);
             compare(session.firstImportAccount, "");
             client.inboxImportProgress("gmail", -4, 0);
             compare(session.firstImportAccount, "gmail");
@@ -430,7 +453,7 @@ Item {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
             client.accountsLoaded([{id: "first", email: "returning@example.test",
-                provider: "managed-imap", import_pending: true, recent_import_ready: true}], true);
+                sign_in: "password", at_provider: true, import_pending: true, recent_import_ready: true}], true);
             session.act("search", {text: "fixture"});
             client.inboxImportProgress("first", 20, 80);
             const footer = findChild(workspace, "olderMailFooter");
@@ -450,14 +473,14 @@ Item {
 
         function test_restartDuringOlderImportOpensMailbox() {
             client.accountsLoaded([{id: "first", email: "returning@example.test",
-                provider: "managed-imap", import_pending: true, recent_import_ready: true}], true);
+                sign_in: "password", at_provider: true, import_pending: true, recent_import_ready: true}], true);
             compare(session.firstImportAccount, "");
             verify(session.loadingOlderMail);
         }
 
         function test_backgroundRefreshKeepsHtmlAndScrollPosition() {
             client.accountsLoaded([{id: "first", email: "returning@example.test",
-                provider: "managed-imap"}], true);
+                sign_in: "password", at_provider: true}], true);
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             const cached = {id: "cached", account_id: "first", mailbox: "Inbox",
                 conversation_id: "thread", from: {email: "sender@example.test"},
@@ -503,7 +526,7 @@ Item {
 
         function test_backgroundRefreshKeepsResolvedInlineImages() {
             client.accountsLoaded([{id: "first", email: "returning@example.test",
-                provider: "managed-imap"}], true);
+                sign_in: "password", at_provider: true}], true);
             const cached = {id: "cached", account_id: "first", mailbox: "Inbox",
                 conversation_id: "thread", from: {email: "sender@example.test"},
                 subject: "Local image", body_html: '<img src="cid:picture">',
@@ -528,7 +551,7 @@ Item {
 
         function test_cachedHtmlWaitsForCompleteThread() {
             client.accountsLoaded([{id: "first", email: "returning@example.test",
-                provider: "managed-imap"}], true);
+                sign_in: "password", at_provider: true}], true);
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
             const cached = {id: "cached", account_id: "first", mailbox: "Inbox",
@@ -552,7 +575,7 @@ Item {
 
         function test_prefetchedThreadIsAvailableOnSelection(row) {
             client.accountsLoaded([{id: "first", email: "returning@example.test",
-                provider: "managed-imap"}], true);
+                sign_in: "password", at_provider: true}], true);
             const current = {id: "current", account_id: "first", mailbox: "Inbox",
                 conversation_id: "current-thread", from: {email: "sender@example.test"},
                 subject: "Current", date: "2026-11-16T12:00:00Z"};
@@ -590,7 +613,7 @@ Item {
         }
 
         function test_backgroundSyncKeepsRecentThreadImmediatelyAvailable() {
-            client.accountsLoaded([{id: "first", email: "returning@example.test", provider: "managed-imap"}], true);
+            client.accountsLoaded([{id: "first", email: "returning@example.test", sign_in: "password", at_provider: true}], true);
             const first = {id: "first-mail", account_id: "first", mailbox: "Inbox", conversation_id: "first-thread",
                 from: {email: "sender@example.test"}, subject: "First", body_text: "Full local body",
                 date: "2026-11-16T12:00:00Z"};
@@ -611,7 +634,7 @@ Item {
 
         function test_threadImagesArriveIndependentlyWithoutReorderingMessages() {
             client.accountsLoaded([{id: "first", email: "returning@example.test",
-                provider: "managed-imap"}], true);
+                sign_in: "password", at_provider: true}], true);
             const cached = {id: "current", account_id: "first", mailbox: "Inbox",
                 conversation_id: "thread", from: {email: "sender@example.test"},
                 subject: "Thread", body_html: "<p>Current</p>", date: "2026-11-16T12:00:00Z"};
@@ -635,7 +658,7 @@ Item {
 
         function test_cachedInboxOpensDuringFailingOlderImport() {
             client.accountsLoaded([{id: "first", email: "returning@example.test",
-                provider: "managed-imap", import_pending: true, recent_import_ready: true}], true);
+                sign_in: "password", at_provider: true, import_pending: true, recent_import_ready: true}], true);
             client.enabled = true;
             session.folderQuery.refresh();
             const revision = session.folderQuery.revision;

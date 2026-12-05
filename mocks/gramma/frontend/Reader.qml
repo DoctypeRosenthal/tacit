@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import Tacit.Kit as K
+import "mail-labels.js" as Labels
+import "mail-store.js" as MailStore
 
 Item {
     id:reader
@@ -55,7 +57,7 @@ Item {
         const history = [];
         for (const entry of message.history ?? []) {
             const pending = pendingById.get(entry.id);
-            const sent = entry.folder === "Sent" || entry.gmailSent;
+            const sent = entry.folder === "Sent" || entry.sentCopy;
             if (pending && !sent)
                 continue;
             const presentation = sent ? pending ?? confirmed[entry.id] : null;
@@ -373,7 +375,7 @@ Item {
                     onActivated: reader.controller.unsubscribe(reader.listMail, reader.listMail.from)
                 }
                 GrammaAction {id:archiveAction;objectName:"archive";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:qsTr("Archive");onActivated:reader.controller.act("move",{folder:"Archive"})}
-                GrammaAction {objectName:"messageMore";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:qsTr("More");onActivated:more.openAt(this,width-more.implicitWidth,height)}
+                GrammaAction {objectName:"messageMore";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:qsTr("More");onActivated:more.openAt(this,reach-more.implicitWidth,height)}
                 GrammaAction {
                     visible: reader.inTrash
                     text: qsTr("Restore thread")
@@ -691,12 +693,23 @@ Item {
             objectName:"editorFooter"
             readonly property real availableWidth: Math.max(0, (reader.editor?.width ?? reader.textWidth)
                 - 2 * (reader.editor?.panelPadding ?? 0))
-            readonly property bool shortLabels: availableWidth < reader.t.width.panel + reader.t.space.page * 3
-            readonly property real actionSpacing: shortLabels ? reader.t.space.m : reader.t.space.xxl
+            // The long words while they all fit on one line beside each other ("Move draft to Trash"); the short ones
+            // before the actions break onto two lines. Measured apart from the labels shown, which depend on it.
+            readonly property real longRow: reader.t.space.m + longWords.advanceWidth(qsTr("Attach a file"))
+                + (agentDraftAction.visible ? agentDraftAction.implicitWidth + reader.t.space.xxl + reader.t.space.xs : 0)
+                + longWords.advanceWidth(qsTr("Move draft to Trash"))
+                + reader.t.space.xxl + sendDraftSlab.implicitWidth + 2 * reader.t.space.xxl
+            readonly property bool narrow: availableWidth < reader.t.width.panel + reader.t.space.page * 3
+            readonly property bool shortLabels: narrow || availableWidth < longRow
+            K.TacitText { id: actionWords; visible: false }        // the face a WordAction sets its words in
+            FontMetrics { id: longWords; font: actionWords.font }
+            readonly property real actionSpacing: narrow ? reader.t.space.m : reader.t.space.xxl
             spacing:reader.t.space.s
             GridLayout {
+                objectName: "editorFooterActions"
                 Layout.fillWidth:true;Layout.minimumWidth:0
-                columns: editorFooter.availableWidth >= attachActions.Layout.leftMargin + attachFileAction.implicitWidth + (agentDraftAction.visible ? agentDraftAction.implicitWidth + attachActions.spacing : 0) + sendActions.implicitWidth + columnSpacing * 2 ? 3 : 1
+                // One line while both groups fit beside each other, as wide as they are.
+                columns: editorFooter.availableWidth >= attachActions.Layout.leftMargin + attachActions.implicitWidth + sendActions.implicitWidth + columnSpacing * 2 ? 3 : 1
                 columnSpacing:editorFooter.actionSpacing;rowSpacing:reader.t.space.s
                 RowLayout {id: attachActions; Layout.leftMargin: reader.t.space.m; spacing:editorFooter.actionSpacing + reader.t.space.xs
                 GrammaAction {id: attachFileAction; objectName:"attachFile";text:editorFooter.shortLabels ? qsTr("Attach file") : qsTr("Attach a file");onActivated:reader.attachRequested()}
@@ -710,9 +723,11 @@ Item {
                 }
                 }
                 Item {visible:parent.columns===3;Layout.fillWidth:true}
-                RowLayout {id: sendActions; Layout.alignment:Qt.AlignRight;spacing:editorFooter.actionSpacing
+                // On a line of its own it takes the whole width and keeps the actions at its right end.
+                RowLayout {id: sendActions; Layout.alignment:Qt.AlignRight;Layout.fillWidth:parent.columns===1;spacing:editorFooter.actionSpacing
+                Item {Layout.fillWidth:true}
                 GrammaAction {objectName:"discardDraft";text:editorFooter.shortLabels ? qsTr("Move to trash") : qsTr("Move draft to Trash");onActivated:reader.discardDraft()}
-                K.Slab {tone:"default";objectName:"sendDraft";text:qsTr("Send");waiting:!reader.controller.canSend;opacity:waiting ? 0.62 : 1;onActivated: reader.editor?.sendDraft()}
+                K.Slab {id:sendDraftSlab;tone:"default";objectName:"sendDraft";text:qsTr("Send");waiting:!reader.controller.canSend;opacity:waiting ? 0.62 : 1;onActivated: reader.editor?.sendDraft()}
                 }
             }
         }

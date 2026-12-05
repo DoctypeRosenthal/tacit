@@ -7,9 +7,10 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | Method | Path | Behaviour |
 | --- | --- | --- |
 | GET | `/v1/health` | Status and API version |
-| GET | `/v1/accounts` | Accounts as an array; with `--seed` the synthetic `work` and `personal` |
+| GET | `/v1/accounts` | Accounts as an array; with `--seed` the synthetic `work` and `personal`. Besides `id`, `name`, `email`, each says what it can do: `sign_in` (`google`, `fastmail` or `password`: how the person signs in again), `state` (`signed_out`, `stopping` or `removing` while it does not sync), `at_provider` (its mail lives at a provider), `provider_signature` (the provider tells its signature) and `categories` (the inbox categories its mail is sorted into). `provider` is the transport, for diagnostics; the UI does not read it |
 | POST | `/v1/accounts/imap` | Connect an IMAP/SMTP account: `email`, `username`, `imap`, `smtp`, `password`; returns `{account}` or `{error}` |
 | POST | `/v1/accounts/{id}/reconnect` | `password`; store a new password for a managed account; returns `{ok}` or `{error}` |
+| GET | `/v1/accounts/{id}/signature` | `{signature}`: the signature set up at the provider (a Fastmail identity, over JMAP) as plain text; empty for every other account |
 | GET | `/v1/accounts/{id}/disconnect` | `{drafts, waiting, uncertain}`: unsent work that disconnecting would affect |
 | POST | `/v1/accounts/{id}/disconnect` | `remove_local_copy` (required); returns `{ok}`. With `?progress=1` and removal, streams NDJSON: `{started}`, `{removed,total}`…, `{done,ok}` |
 | GET | `/v1/accounts/{id}/folders` | `{available, assigned, manual}`: provider folders and which one serves each mailbox |
@@ -19,7 +20,7 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | GET | `/v1/oauth/{provider}/{id}` | State of a browser sign-in |
 | DELETE | `/v1/oauth/{provider}/{id}` | Cancel a browser sign-in; returns `{ok}` |
 | GET | `/v1/mailboxes/counts` | Array of `{account_id, mailbox, unread, total}` |
-| GET | `/v1/messages` | `account_id`, `mailbox`, `q`, `limit` (default 50, max 100), `offset`. `summary=1` omits HTML and shortens bodies. `view=1` returns a list view instead, with `search`, `snapshot`, `gmail_category`, `filter`, `sort`, `generation`, `locale`, `selected_id` |
+| GET | `/v1/messages` | `account_id`, `mailbox`, `q`, `limit` (default 50, max 100), `offset`. `summary=1` omits HTML and shortens bodies. `view=1` returns a list view instead, with `search`, `snapshot`, `category` (`personal`, `promotions`, `social`, `updates` or `forums`), `filter`, `sort`, `generation`, `locale`, `selected_id` |
 | GET | `/v1/messages/{id}` | Message with attachment metadata |
 | PATCH | `/v1/messages/{id}` | Optional `unread`, `flagged`, `mailbox` |
 | DELETE | `/v1/messages/{id}` | Delete a message in Trash for good; returns `{ok}` |
@@ -46,7 +47,7 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | GET | `/v1/outbox/{id}` | Job state, attempts and last error |
 | POST | `/v1/outbox/{id}/undo` | `{}`; restore a queued message to Drafts before its undo deadline |
 | POST | `/v1/outbox/{id}/retry` | `{}`; retry `failed` or `uncertain` job |
-| POST | `/v1/sync` | `account_id`; receive one batch (up to 100 events). Returns `{google_sign_in_again}` or `{fastmail_sign_in_again}` when the provider needs a new sign-in |
+| POST | `/v1/sync` | `account_id`; receive one batch (up to 100 events). Returns `{sign_in_again}` when the provider needs a new sign-in (an expired Google or Fastmail sign-in, or a password the IMAP server refused; the account's `sign_in` says how); any other failure is an error to retry |
 | POST | `/v1/sync/wait` | `account_id`; wait until the account's Inbox is ready, returns `{ready}` |
 | POST | `/v1/sync/import` | `account_id`; first import, streamed as NDJSON: `{started}`, `{downloaded,total}`…, `{done,ok,result}` |
 | POST | `/v1/mock/incoming` | `account_id`, `message`; append a mock remote event, 201 |
@@ -59,7 +60,7 @@ Errors: 400 invalid input, 404 unknown resource, 409 incompatible state/key reus
 
 Job states: `queued` → `sending` → `sent` or `failed`. Restart changes interrupted `sending` jobs to `uncertain`. Only explicit retry requeues a failed/uncertain job. “Sent” is mock delivery only.
 
-`Message` uses snake_case fields. Core fields: `id`, `account_id`, `remote_id`, `conversation_id`, `from:{name,email}`, `to`, `cc`, `bcc`, `subject`, `body_text`, `body_html`, `mailbox`, `unread`, `flagged`, `date` (RFC3339), `attachments`. Optional threading fields: `message_id`, `in_reply_to`, `references`. Attachment response fields: `id`, `filename`, `media_type`, `size`. IDs are opaque. Upload a file first, then use `attachments:[{"id":"RETURNED_ATTACHMENT_ID"}]` in a draft or mock incoming message. References must belong to the same account. Supplied metadata is resolved from the stored reference. For draft updates provide the whole draft with the IDs to retain; omitted attachments are detached. Inline `data` in JSON is rejected. Attachment references and their bytes are immutable, so replacing a file means uploading a new reference. From defaults to the account identity; sending as another identity is rejected. Empty draft bodies/recipients are allowed while editing, but sending requires a recipient.
+`Message` uses snake_case fields. Core fields: `id`, `account_id`, `remote_id`, `conversation_id`, `from:{name,email}`, `to`, `cc`, `bcc`, `subject`, `body_text`, `body_html`, `mailbox`, `unread`, `flagged`, `date` (RFC3339), `attachments`. Derived for the UI from the provider's own marks: `flagged` and `important` include Gmail's star and importance, `category` is the inbox category, and `sent_copy` marks a copy of sent mail the provider filed in the Inbox; provider labels are not returned. Optional threading fields: `message_id`, `in_reply_to`, `references`. Attachment response fields: `id`, `filename`, `media_type`, `size`. IDs are opaque. Upload a file first, then use `attachments:[{"id":"RETURNED_ATTACHMENT_ID"}]` in a draft or mock incoming message. References must belong to the same account. Supplied metadata is resolved from the stored reference. For draft updates provide the whole draft with the IDs to retain; omitted attachments are detached. Inline `data` in JSON is rejected. Attachment references and their bytes are immutable, so replacing a file means uploading a new reference. From defaults to the account identity; sending as another identity is rejected. Empty draft bodies/recipients are allowed while editing, but sending requires a recipient.
 
 Folder patches accept `Inbox`, `Archive`, `Trash`, `Spam`; queued drafts cannot be moved. Incoming events require a stable non-empty `remote_id` and valid sender. Their supplied local ID is ignored. Updates to an existing remote ID replace cached content while retaining local read/flag/folder state.
 

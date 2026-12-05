@@ -1,4 +1,5 @@
 // gràmma workspace backed by the local mail daemon.
+import QtCore
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -41,7 +42,7 @@ ShellRoot {
                     layer.effect:MultiEffect {maskEnabled:true;maskSource:mask}
                     K.WindowGround {}
                 }
-                Workspace {id:workspace;anchors.fill:parent;mailboxClient:mailbox;prewarmHtml:true}
+                Workspace {id:workspace;anchors.fill:parent;mailboxClient:mailbox;prewarmHtml:true;settingsFile:StandardPaths.writableLocation(StandardPaths.GenericConfigLocation)+"/tacit/gramma-settings.ini"}
             }
 
         }

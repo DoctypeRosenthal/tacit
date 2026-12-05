@@ -18,10 +18,10 @@ Item {
         function init() {
             K.Kit.reducedMotion = true;
             let data = Fixture.initial("read");
-            const rows = Fixture.results(data).map(row => Object.assign({}, row, {gmail: true, gmailLabels: ["INBOX", "CATEGORY_PERSONAL"]}));
-            data.accounts = data.accounts.map(account => Object.assign({}, account, {categoryProvider: "gmail"}));
+            const rows = Fixture.results(data).map(row => Object.assign({}, row, {category: "personal"}));
+            data.accounts = data.accounts.map(account => Object.assign({}, account, {categories: ["personal", "promotions", "social", "updates"]}));
             data.ui.rail = true;
-            session.data = Store.replaceBackendView(data, rows, Store.backendViewKey("Inbox", "All accounts", "All mail", "Newest first", "CATEGORY_PERSONAL"));
+            session.data = Store.replaceBackendView(data, rows, Store.backendViewKey("Inbox", "All accounts", "All mail", "Newest first", "personal"));
             wait(40);
         }
         function test_switchLanguageDuringSearch() {
@@ -65,7 +65,7 @@ Item {
             compare(caption.text, qsTr("%L1 unread · %L2 total").arg(session.count("Inbox", "All accounts")).arg(total));
             verify(caption.text.endsWith(total + " total"));
             verify(!caption.truncated);
-            session.act("gmailCategory", {value: "CATEGORY_PROMOTIONS"});
+            session.act("category", {value: "promotions"});
             compare(caption.text, qsTr("%L1 unread · %L2 total").arg(session.count("Inbox", "All accounts")).arg(total));
             verify(caption.text.endsWith(total + " total"));
             compare(session.count("Inbox", "All accounts", false), total);

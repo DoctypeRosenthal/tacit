@@ -16,10 +16,6 @@
             <translation>Mailanbieter wird kontaktiert…</translation>
         </message>
         <message>
-            <source>Choose where Tacit should find these folders. Changes take effect on the next sync.</source>
-            <translation>Lege fest, wo Tacit diese Ordner findet. Änderungen gelten ab der nächsten Synchronisierung.</translation>
-        </message>
-        <message>
             <source>Archive</source>
             <translation>Archiv</translation>
         </message>
@@ -36,32 +32,36 @@
             <translation>Papierkorb</translation>
         </message>
         <message>
-            <source>%1 · %2</source>
-            <translation>%1 · %2</translation>
-        </message>
-        <message>
             <source>Folder unavailable</source>
             <translation>Ordner nicht verfügbar</translation>
         </message>
         <message>
             <source>Choose a folder</source>
-            <translation>Ordner auswählen</translation>
-        </message>
-        <message>
-            <source>Automatic</source>
-            <translation>Automatisch</translation>
-        </message>
-        <message>
-            <source>Save folder choices</source>
-            <translation>Ordnerauswahl speichern</translation>
+            <translation>Ordner wählen</translation>
         </message>
         <message>
             <source>Try again</source>
             <translation>Erneut versuchen</translation>
         </message>
         <message>
-            <source>Close</source>
-            <translation>Schließen</translation>
+            <source>%1 folder</source>
+            <translation>%1-Ordner</translation>
+        </message>
+        <message>
+            <source>Mail you archive goes here.</source>
+            <translation>Hierhin kommen E-Mails, die du archivierst.</translation>
+        </message>
+        <message>
+            <source>Mail you mark as spam goes here.</source>
+            <translation>Hierhin kommen E-Mails, die du als Spam markierst.</translation>
+        </message>
+        <message>
+            <source>A copy of mail you send is kept here.</source>
+            <translation>Hier liegt eine Kopie der E-Mails, die du sendest.</translation>
+        </message>
+        <message>
+            <source>Mail you delete goes here.</source>
+            <translation>Hierhin kommen E-Mails, die du löschst.</translation>
         </message>
     </context>
     <context>
@@ -180,10 +180,6 @@
     <context>
         <name>AttachmentStrip</name>
         <message>
-            <source>Click or press Space to download. Double-click or press Enter to preview.</source>
-            <translation>Zum Laden klicken oder die Leertaste drücken. Für die Vorschau doppelklicken oder die Eingabetaste drücken.</translation>
-        </message>
-        <message>
             <source>1 attachment</source>
             <translation>1 Anhang</translation>
         </message>
@@ -195,60 +191,13 @@
             <source>Download all</source>
             <translation>Alle herunterladen</translation>
         </message>
-    </context>
-    <context>
-        <name>DisconnectPrompt</name>
         <message>
-            <source>Could not check for unsent mail.</source>
-            <translation>Postausgang konnte nicht geprüft werden.</translation>
+            <source>Double-click or press Enter to open. Right-click to download.</source>
+            <translation>Zum Öffnen doppelklicken oder die Eingabetaste drücken. Zum Herunterladen rechtsklicken.</translation>
         </message>
         <message>
-            <source>Could not finish. Try again.</source>
-            <translation>Vorgang konnte nicht abgeschlossen werden. Versuche es erneut.</translation>
-        </message>
-        <message>
-            <source>Remove local mail for %1?</source>
-            <translation>Lokale E-Mails für %1 entfernen?</translation>
-        </message>
-        <message>
-            <source>Disconnect %1?</source>
-            <translation>Verbindung zu %1 trennen?</translation>
-        </message>
-        <message>
-            <source>This removes the local copy. Mail at your provider will stay as it is.</source>
-            <translation>Die lokale Kopie wird entfernt. E-Mails beim Anbieter bleiben erhalten.</translation>
-        </message>
-        <message>
-            <source>Mail will stop syncing. If you keep the local copy, it will be available when you reconnect this account. Mail at your provider will stay as it is.</source>
-            <translation>Die Synchronisierung endet. Wenn du die lokale Kopie behältst, ist sie nach dem erneuten Verbinden verfügbar. E-Mails beim Anbieter bleiben erhalten.</translation>
-        </message>
-        <message>
-            <source>Local drafts: %1. Waiting or failed sends: %2. Unconfirmed deliveries: %3.</source>
-            <translation>Lokale Entwürfe: %1. Wartende oder fehlgeschlagene Sendungen: %2. Unbestätigte Zustellungen: %3.</translation>
-        </message>
-        <message>
-            <source>Checking for unsent mail…</source>
-            <translation>Postausgang wird geprüft…</translation>
-        </message>
-        <message>
-            <source>If you keep mail, waiting and failed sends return to Drafts. If you remove mail, local drafts and outbox records are deleted too. Mail already handed to your provider can still arrive.</source>
-            <translation>Wenn du die E-Mails behältst, kommen wartende und fehlgeschlagene Sendungen zurück in die Entwürfe. Beim Entfernen werden auch lokale Entwürfe und der Postausgang gelöscht. Bereits an den Anbieter übergebene E-Mails können noch zugestellt werden.</translation>
-        </message>
-        <message>
-            <source>Cancel</source>
-            <translation>Abbrechen</translation>
-        </message>
-        <message>
-            <source>Try again</source>
-            <translation>Erneut versuchen</translation>
-        </message>
-        <message>
-            <source>Keep local mail for reconnecting</source>
-            <translation>Lokale E-Mails für erneute Verbindung behalten</translation>
-        </message>
-        <message>
-            <source>Remove mail from this computer</source>
-            <translation>E-Mails von diesem Computer entfernen</translation>
+            <source>Download</source>
+            <translation>Herunterladen</translation>
         </message>
     </context>
     <context>
@@ -505,32 +454,16 @@
             <translation>Konten</translation>
         </message>
         <message>
-            <source>Disconnected · local copy kept</source>
-            <translation>Getrennt · Lokale Kopie behalten</translation>
-        </message>
-        <message>
             <source>Cleanup incomplete</source>
             <translation>Bereinigung unvollständig</translation>
-        </message>
-        <message>
-            <source>Sign in again</source>
-            <translation>Erneut anmelden</translation>
         </message>
         <message>
             <source>Signed in</source>
             <translation>Angemeldet</translation>
         </message>
         <message>
-            <source>Remove local mail</source>
-            <translation>Lokale E-Mails entfernen</translation>
-        </message>
-        <message>
-            <source>Disconnect</source>
-            <translation>Trennen</translation>
-        </message>
-        <message>
             <source>Sign in to Google again</source>
-            <translation>Erneut bei Google anmelden</translation>
+            <translation>Wieder bei Google anmelden</translation>
         </message>
         <message>
             <source>Finish signing in to Google in your browser.</source>
@@ -542,39 +475,19 @@
         </message>
         <message>
             <source>Sign in to Fastmail again</source>
-            <translation>Erneut bei Fastmail anmelden</translation>
-        </message>
-        <message>
-            <source>Folders for %1</source>
-            <translation>Ordner für %1</translation>
+            <translation>Wieder bei Fastmail anmelden</translation>
         </message>
         <message>
             <source>Sync interrupted</source>
             <translation>Synchronisierung unterbrochen</translation>
         </message>
         <message>
-            <source>Check folders</source>
-            <translation>Ordner prüfen</translation>
-        </message>
-        <message>
-            <source>Synced</source>
-            <translation>Synchronisiert</translation>
-        </message>
-        <message>
-            <source>Checking</source>
-            <translation>Wird geprüft</translation>
-        </message>
-        <message>
             <source>Last synced %1</source>
-            <translation>Zuletzt synchronisiert: %1</translation>
+            <translation>Zuletzt synchronisiert %1</translation>
         </message>
         <message>
             <source>Mail sent. Copy in Sent pending.</source>
             <translation>E-Mail gesendet. Kopie in „Gesendet“ steht noch aus.</translation>
-        </message>
-        <message>
-            <source>Reconnect %1</source>
-            <translation>%1 erneut verbinden</translation>
         </message>
         <message>
             <source>Add account</source>
@@ -613,28 +526,12 @@
             <translation>Versand</translation>
         </message>
         <message>
-            <source>Never on its own</source>
-            <translation>Nie eigenständig</translation>
-        </message>
-        <message>
-            <source>Your agent can prepare mail. Only you send it.</source>
-            <translation>Dein Agent kann E-Mails vorbereiten. Nur du kannst sie senden.</translation>
-        </message>
-        <message>
             <source>Undo after sending</source>
             <translation>Rückgängig nach dem Senden</translation>
         </message>
         <message>
             <source>%1 seconds</source>
             <translation>%1 Sekunden</translation>
-        </message>
-        <message>
-            <source>Signature for Work</source>
-            <translation>Geschäftliche Signatur</translation>
-        </message>
-        <message>
-            <source>Signature for Personal</source>
-            <translation>Private Signatur</translation>
         </message>
         <message>
             <source>Reading</source>
@@ -711,6 +608,133 @@
         <message>
             <source>Mail text weight</source>
             <translation>Schriftstärke im Mailtext</translation>
+        </message>
+        <message>
+            <source>Signed out</source>
+            <translation>Abgemeldet</translation>
+        </message>
+        <message>
+            <source>Enter a new app password</source>
+            <translation>Neues App-Passwort eingeben</translation>
+        </message>
+        <message>
+            <source>Done</source>
+            <translation>Fertig</translation>
+        </message>
+        <message>
+            <source>Synced %1</source>
+            <translation>Synchronisiert %1</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>Leicht</translation>
+        </message>
+        <message>
+            <source>Regular</source>
+            <translation>Normal</translation>
+        </message>
+        <message>
+            <source>Medium</source>
+            <translation>Mittel</translation>
+        </message>
+        <message>
+            <source>Semibold</source>
+            <translation>Halbfett</translation>
+        </message>
+        <message>
+            <source>Semilight</source>
+            <translation>Halbleicht</translation>
+        </message>
+        <message>
+            <source>Book</source>
+            <translation>Schlank</translation>
+        </message>
+        <message>
+            <source>Bold</source>
+            <translation>Fett</translation>
+        </message>
+        <message>
+            <source>Archive</source>
+            <translation>Archiv</translation>
+        </message>
+        <message>
+            <source>Spam</source>
+            <translation>Spam</translation>
+        </message>
+        <message>
+            <source>Sent</source>
+            <translation>Gesendet</translation>
+        </message>
+        <message>
+            <source>Trash</source>
+            <translation>Papierkorb</translation>
+        </message>
+        <message>
+            <source>Your agent prepares replies from this mail only. Only you send them.</source>
+            <translation>Dein Agent bereitet Antworten nur aus diesen E-Mails vor. Senden kannst nur du.</translation>
+        </message>
+        <message>
+            <source>%1 folder not found</source>
+            <translation>%1-Ordner nicht gefunden</translation>
+        </message>
+        <message>
+            <source>Folders not found</source>
+            <translation>Ordner nicht gefunden</translation>
+        </message>
+        <message>
+            <source>Mail and drafts are saved on this computer.</source>
+            <translation>E-Mails und Entwürfe sind auf diesem Computer gespeichert.</translation>
+        </message>
+        <message>
+            <source>Sign-in expired</source>
+            <translation>Anmeldung abgelaufen</translation>
+        </message>
+        <message>
+            <source>Sign in again</source>
+            <translation>Wieder anmelden</translation>
+        </message>
+        <message>
+            <source>Remove account</source>
+            <translation>Konto entfernen</translation>
+        </message>
+        <message numerus="yes">
+            <source>Remove account, %n draft(s) lost</source>
+            <translation>
+                <numerusform>Konto entfernen, %n Entwurf geht verloren</numerusform>
+                <numerusform>Konto entfernen, %n Entwürfe gehen verloren</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Remove account and its local mail</source>
+            <translation>Konto und lokale E-Mails entfernen</translation>
+        </message>
+        <message>
+            <source>All local mail is deleted. Mail at your provider stays.</source>
+            <translation>Alle lokalen E-Mails werden gelöscht. E-Mails bei deinem Anbieter bleiben.</translation>
+        </message>
+        <message>
+            <source>Signature for %1</source>
+            <translation>Signatur für %1</translation>
+        </message>
+        <message>
+            <source>No account</source>
+            <translation>Kein Konto</translation>
+        </message>
+        <message>
+            <source>Gmail does not share signatures made in its settings. Copy yours here.</source>
+            <translation>Gmail gibt in den Einstellungen erstellte Signaturen nicht weiter. Kopier deine hierher.</translation>
+        </message>
+        <message>
+            <source>Fastmail shares its signature only when you sign in with Fastmail. Enter it here.</source>
+            <translation>Fastmail gibt die Signatur nur weiter, wenn du dich mit Fastmail anmeldest. Trag sie hier ein.</translation>
+        </message>
+        <message>
+            <source>%1 does not share its signature with mail apps. Enter it here.</source>
+            <translation>%1 gibt die Signatur nicht an Mail-Apps weiter. Trag sie hier ein.</translation>
+        </message>
+        <message>
+            <source>Your provider does not share its signature with mail apps. Enter it here.</source>
+            <translation>Dein Anbieter gibt die Signatur nicht an Mail-Apps weiter. Trag sie hier ein.</translation>
         </message>
     </context>
     <context>
@@ -892,14 +916,6 @@
         <message>
             <source>Off</source>
             <translation>Aus</translation>
-        </message>
-        <message>
-            <source>Work only</source>
-            <translation>Nur geschäftlich</translation>
-        </message>
-        <message>
-            <source>Personal only</source>
-            <translation>Nur privat</translation>
         </message>
         <message>
             <source>All accounts</source>
@@ -1246,6 +1262,10 @@
             <source>Move conversation to Trash</source>
             <translation>Unterhaltung in den Papierkorb verschieben</translation>
         </message>
+        <message>
+            <source>Unsubscribe</source>
+            <translation>Abbestellen</translation>
+        </message>
     </context>
     <context>
         <name>ReconnectPrompt</name>
@@ -1258,10 +1278,6 @@
             <translation>Erneute Verbindung fehlgeschlagen. Prüfe das neue App-Passwort und versuche es erneut.</translation>
         </message>
         <message>
-            <source>Enter a new app password for %1. Mail and drafts on this computer will be kept.</source>
-            <translation>Gib ein neues App-Passwort für %1 ein. E-Mails und Entwürfe auf diesem Computer bleiben erhalten.</translation>
-        </message>
-        <message>
             <source>New app password</source>
             <translation>Neues App-Passwort</translation>
         </message>
@@ -1270,12 +1286,16 @@
             <translation>Verbindung wird geprüft…</translation>
         </message>
         <message>
-            <source>Reconnect</source>
-            <translation>Erneut verbinden</translation>
-        </message>
-        <message>
             <source>Cancel</source>
             <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>Sign in again</source>
+            <translation>Erneut anmelden</translation>
+        </message>
+        <message>
+            <source>Mail and drafts are saved on this computer.</source>
+            <translation>E-Mails und Entwürfe sind auf diesem Computer gespeichert.</translation>
         </message>
     </context>
     <context>
@@ -1869,6 +1889,189 @@
         <message>
             <source>This folder is not assigned. Choose a server folder in Settings.</source>
             <translation>Dieser Ordner ist nicht zugewiesen. Wähle in den Einstellungen einen Serverordner.</translation>
+        </message>
+        <message>
+            <source>Could not unsubscribe. The list did not answer.</source>
+            <translation>Abbestellen nicht möglich. Die Liste hat nicht geantwortet.</translation>
+        </message>
+        <message>
+            <source>Still subscribed to %1</source>
+            <translation>Weiterhin abonniert: %1</translation>
+        </message>
+        <message>
+            <source>Unsubscribing from %1</source>
+            <translation>%1 wird abbestellt</translation>
+        </message>
+        <message>
+            <source>Could not remove the account. Try again.</source>
+            <translation>Das Konto konnte nicht entfernt werden. Versuche es erneut.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HeaderDetails</name>
+        <message>
+            <source>Header details</source>
+            <translation>Kopfzeilen</translation>
+        </message>
+    </context>
+    <context>
+        <name>MailTimes</name>
+        <message>
+            <source>ddd</source>
+            <translation>ddd</translation>
+        </message>
+        <message>
+            <source>d MMM</source>
+            <translation>d. MMM</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM</source>
+            <translation>dddd, d. MMMM</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM yyyy</source>
+            <translation>dddd, d. MMMM yyyy</translation>
+        </message>
+        <message>
+            <source>1 minute</source>
+            <translation>1 Minute</translation>
+        </message>
+        <message>
+            <source>%1 minutes</source>
+            <translation>%1 Minuten</translation>
+        </message>
+        <message>
+            <source>1 hour</source>
+            <translation>1 Stunde</translation>
+        </message>
+        <message>
+            <source>%1 hours</source>
+            <translation>%1 Stunden</translation>
+        </message>
+        <message>
+            <source>1 day</source>
+            <translation>1 Tag</translation>
+        </message>
+        <message>
+            <source>%1 days</source>
+            <translation>%1 Tagen</translation>
+        </message>
+        <message>
+            <source>today at %1</source>
+            <translation>heute um %1</translation>
+        </message>
+        <message>
+            <source>tomorrow at %1</source>
+            <translation>morgen um %1</translation>
+        </message>
+        <message>
+            <source>%1 at %2</source>
+            <translation>%1 um %2</translation>
+        </message>
+        <message>
+            <source>%1, in %2</source>
+            <translation>%1, in %2</translation>
+        </message>
+        <message>
+            <source>There is no such day. Check the day and the month.</source>
+            <translation>Diesen Tag gibt es nicht. Prüfe Tag und Monat.</translation>
+        </message>
+        <message>
+            <source>Finish the date</source>
+            <translation>Datum vervollständigen</translation>
+        </message>
+        <message>
+            <source>Finish the time</source>
+            <translation>Uhrzeit vervollständigen</translation>
+        </message>
+        <message>
+            <source>Type the day and the time</source>
+            <translation>Tag und Uhrzeit eingeben</translation>
+        </message>
+        <message>
+            <source>That day has passed. Pick today or later.</source>
+            <translation>Dieser Tag ist vorbei. Wähle heute oder später.</translation>
+        </message>
+        <message>
+            <source>That time has passed. Pick a later time.</source>
+            <translation>Diese Uhrzeit ist vorbei. Wähle eine spätere.</translation>
+        </message>
+        <message>
+            <source>That is more than a year away. Pick an earlier day.</source>
+            <translation>Das ist mehr als ein Jahr entfernt. Wähle einen früheren Tag.</translation>
+        </message>
+        <message>
+            <source>yesterday at %1</source>
+            <translation>gestern um %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>SegmentedField</name>
+        <message>
+            <source>day</source>
+            <translation>Tag</translation>
+        </message>
+        <message>
+            <source>month</source>
+            <translation>Monat</translation>
+        </message>
+        <message>
+            <source>year</source>
+            <translation>Jahr</translation>
+        </message>
+        <message>
+            <source>hours</source>
+            <translation>Stunden</translation>
+        </message>
+        <message>
+            <source>minutes</source>
+            <translation>Minuten</translation>
+        </message>
+        <message>
+            <source>%1, %2 and %3</source>
+            <translation>%1, %2 und %3</translation>
+        </message>
+        <message>
+            <source>%1 and %2</source>
+            <translation>%1 und %2</translation>
+        </message>
+        <message>
+            <source>Error: the entry is not valid</source>
+            <translation>Fehler: Die Eingabe ist ungültig</translation>
+        </message>
+    </context>
+    <context>
+        <name>DateField</name>
+        <message>
+            <source>dd</source>
+            <translation>TT</translation>
+        </message>
+        <message>
+            <source>mm</source>
+            <translation>MM</translation>
+        </message>
+        <message>
+            <source>yy</source>
+            <translation>JJ</translation>
+        </message>
+        <message>
+            <source>Date</source>
+            <translation>Datum</translation>
+        </message>
+    </context>
+    <context>
+        <name>TimeField</name>
+        <message>
+            <source>hh</source>
+            <translation>hh</translation>
+        </message>
+        <message>
+            <source>mm</source>
+            <translation>mm</translation>
+        </message>
+        <message>
+            <source>Time</source>
+            <translation>Uhrzeit</translation>
         </message>
     </context>
 </TS>

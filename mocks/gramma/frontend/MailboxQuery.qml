@@ -9,10 +9,10 @@ QueryState {
     property bool allFolders: false
     property string selectedId: ""
     property string filter: "All mail"
-    property string gmailCategory: ""
+    property string category: ""
     property string sort: "Newest first"
     property string displayedKey: ""
-    readonly property string key: client && (folder || allFolders) ? JSON.stringify([account, folder, filter, sort, gmailCategory]) : ""
+    readonly property string key: client && (folder || allFolders) ? JSON.stringify([account, folder, filter, sort, category]) : ""
     onKeyChanged: if (key) refresh()
     property var messages: []
     property bool initialLoadFinished: false
@@ -27,7 +27,7 @@ QueryState {
         if (allFolders)
             client.loadMailboxCounts(revision);
         else
-            client.loadMailboxView(account, folder, filter, sort, revision, selectedId, gmailCategory);
+            client.loadMailboxView(account, folder, filter, sort, revision, selectedId, category);
     }
 
     property Connections responses: Connections {

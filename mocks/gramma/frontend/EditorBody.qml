@@ -102,13 +102,17 @@ Item {
             return;
         syncing = true;
         typingStart = -1;
-        if (loadedDraftId !== draftId)
+        const opened = loadedDraftId !== draftId;
+        if (opened)
             editingLink = false;
         loadedDraftId = draftId;
         if (documentTools.item)
             documentTools.item.load(draftText, draftHtml);
         else
             input.text = draftText;
+        // A draft that opens with room left above its signature (or a forwarded message) is written from the top.
+        if (opened && draftText.startsWith("\n"))
+            input.cursorPosition = 0;
         syncing = false;
         ++formatRevision;
     }

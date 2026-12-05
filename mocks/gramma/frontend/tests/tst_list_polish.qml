@@ -16,10 +16,10 @@ Item {
         function init() {
             K.Kit.reducedMotion = true;
             let data = Fixture.initial("read");
-            const rows = Fixture.results(data).map(row => Object.assign({}, row, {gmail: true, gmailLabels: ["INBOX", "CATEGORY_PERSONAL"]}));
-            data.accounts = data.accounts.map(account => Object.assign({}, account, {categoryProvider: "gmail"}));
+            const rows = Fixture.results(data).map(row => Object.assign({}, row, {category: "personal"}));
+            data.accounts = data.accounts.map(account => Object.assign({}, account, {categories: ["personal", "promotions", "social", "updates"]}));
             data.ui.rail = true;
-            session.data = Store.replaceBackendView(data, rows, Store.backendViewKey("Inbox", "All accounts", "All mail", "Newest first", "CATEGORY_PERSONAL"));
+            session.data = Store.replaceBackendView(data, rows, Store.backendViewKey("Inbox", "All accounts", "All mail", "Newest first", "personal"));
             wait(0);
             wait(40);
         }
@@ -45,7 +45,7 @@ Item {
             compare(session.ui.searchFilter, "All mail");
             session.act("closeSearch");
             compare(session.rows.length, originalCount);
-            compare(session.activeGmailCategory, "CATEGORY_PERSONAL");
+            compare(session.activeCategory, "personal");
             const list = findChild(workspace, "messageList");
             tryCompare(list.displayedRows, "count", originalCount);
             list.view.forceLayout();
@@ -59,7 +59,7 @@ Item {
             compare(session.rows.length, originalCount);
         }
         function test_tabAndMessageTextShareAnAxisAndSelectionUsesKitWash() {
-            const list = findChild(workspace, "messageList"), tabs = findChild(workspace, "gmailCategoryTabs");
+            const list = findChild(workspace, "messageList"), tabs = findChild(workspace, "categoryTabs");
             verify(!!list); verify(!!tabs);
             list.view.forceLayout();
             const row = list.view.itemAtIndex(0);

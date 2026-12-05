@@ -80,7 +80,7 @@ Item {
             session.hasLoadedAccounts = false;
             session.folderQuery.loading = false; session.folderQuery.refreshPending = false;
             session.htmlCache.invalidate();
-            client.accountsLoaded([{id: "first", email: "user@example.test", provider: "managed-imap"}], true);
+            client.accountsLoaded([{id: "first", email: "user@example.test", sign_in: "password", at_provider: true}], true);
             wait(10);
         }
         function message(id, folder = "Inbox") {

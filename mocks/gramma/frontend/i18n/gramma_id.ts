@@ -16,10 +16,6 @@
             <translation>Menghubungi penyedia email Anda…</translation>
         </message>
         <message>
-            <source>Choose where Tacit should find these folders. Changes take effect on the next sync.</source>
-            <translation>Pilih lokasi folder ini untuk Tacit. Perubahan berlaku saat sinkronisasi berikutnya.</translation>
-        </message>
-        <message>
             <source>Archive</source>
             <translation>Arsip</translation>
         </message>
@@ -36,10 +32,6 @@
             <translation>Sampah</translation>
         </message>
         <message>
-            <source>%1 · %2</source>
-            <translation>%1 · %2</translation>
-        </message>
-        <message>
             <source>Folder unavailable</source>
             <translation>Folder tidak tersedia</translation>
         </message>
@@ -48,20 +40,28 @@
             <translation>Pilih folder</translation>
         </message>
         <message>
-            <source>Automatic</source>
-            <translation>Otomatis</translation>
-        </message>
-        <message>
-            <source>Save folder choices</source>
-            <translation>Simpan pilihan folder</translation>
-        </message>
-        <message>
             <source>Try again</source>
             <translation>Coba lagi</translation>
         </message>
         <message>
-            <source>Close</source>
-            <translation>Tutup</translation>
+            <source>%1 folder</source>
+            <translation>Folder %1</translation>
+        </message>
+        <message>
+            <source>Mail you archive goes here.</source>
+            <translation>Email yang Anda arsipkan masuk ke sini.</translation>
+        </message>
+        <message>
+            <source>Mail you mark as spam goes here.</source>
+            <translation>Email yang Anda tandai sebagai spam masuk ke sini.</translation>
+        </message>
+        <message>
+            <source>A copy of mail you send is kept here.</source>
+            <translation>Salinan email yang Anda kirim disimpan di sini.</translation>
+        </message>
+        <message>
+            <source>Mail you delete goes here.</source>
+            <translation>Email yang Anda hapus masuk ke sini.</translation>
         </message>
     </context>
     <context>
@@ -180,10 +180,6 @@
     <context>
         <name>AttachmentStrip</name>
         <message>
-            <source>Click or press Space to download. Double-click or press Enter to preview.</source>
-            <translation>Klik atau tekan Spasi untuk mengunduh. Klik dua kali atau tekan Enter untuk pratinjau.</translation>
-        </message>
-        <message>
             <source>1 attachment</source>
             <translation>1 lampiran</translation>
         </message>
@@ -195,60 +191,13 @@
             <source>Download all</source>
             <translation>Unduh semua</translation>
         </message>
-    </context>
-    <context>
-        <name>DisconnectPrompt</name>
         <message>
-            <source>Could not check for unsent mail.</source>
-            <translation>Gagal memeriksa pesan yang belum terkirim.</translation>
+            <source>Double-click or press Enter to open. Right-click to download.</source>
+            <translation>Klik dua kali atau tekan Enter untuk membuka. Klik kanan untuk mengunduh.</translation>
         </message>
         <message>
-            <source>Could not finish. Try again.</source>
-            <translation>Proses gagal diselesaikan. Coba lagi.</translation>
-        </message>
-        <message>
-            <source>Remove local mail for %1?</source>
-            <translation>Hapus email lokal untuk %1?</translation>
-        </message>
-        <message>
-            <source>Disconnect %1?</source>
-            <translation>Putuskan koneksi ke %1?</translation>
-        </message>
-        <message>
-            <source>This removes the local copy. Mail at your provider will stay as it is.</source>
-            <translation>Salinan lokal akan dihapus. Email di penyedia Anda tidak berubah.</translation>
-        </message>
-        <message>
-            <source>Mail will stop syncing. If you keep the local copy, it will be available when you reconnect this account. Mail at your provider will stay as it is.</source>
-            <translation>Sinkronisasi email akan berhenti. Jika salinan lokal disimpan, email tersedia lagi saat akun ini dihubungkan kembali. Email di penyedia tidak berubah.</translation>
-        </message>
-        <message>
-            <source>Local drafts: %1. Waiting or failed sends: %2. Unconfirmed deliveries: %3.</source>
-            <translation>Draf lokal: %1. Pengiriman tertunda atau gagal: %2. Pengiriman belum terkonfirmasi: %3.</translation>
-        </message>
-        <message>
-            <source>Checking for unsent mail…</source>
-            <translation>Memeriksa pesan yang belum terkirim…</translation>
-        </message>
-        <message>
-            <source>If you keep mail, waiting and failed sends return to Drafts. If you remove mail, local drafts and outbox records are deleted too. Mail already handed to your provider can still arrive.</source>
-            <translation>Jika email disimpan, pesan yang menunggu atau gagal dikirim kembali ke Draf. Jika email dihapus, draf lokal dan catatan kotak keluar juga dihapus. Pesan yang sudah diserahkan ke penyedia masih bisa sampai.</translation>
-        </message>
-        <message>
-            <source>Cancel</source>
-            <translation>Batal</translation>
-        </message>
-        <message>
-            <source>Try again</source>
-            <translation>Coba lagi</translation>
-        </message>
-        <message>
-            <source>Keep local mail for reconnecting</source>
-            <translation>Simpan email lokal untuk penyambungan kembali</translation>
-        </message>
-        <message>
-            <source>Remove mail from this computer</source>
-            <translation>Hapus email dari komputer ini</translation>
+            <source>Download</source>
+            <translation>Unduh</translation>
         </message>
     </context>
     <context>
@@ -505,32 +454,16 @@
             <translation>Akun</translation>
         </message>
         <message>
-            <source>Disconnected · local copy kept</source>
-            <translation>Terputus · Salinan lokal disimpan</translation>
-        </message>
-        <message>
             <source>Cleanup incomplete</source>
             <translation>Pembersihan belum selesai</translation>
-        </message>
-        <message>
-            <source>Sign in again</source>
-            <translation>Masuk kembali</translation>
         </message>
         <message>
             <source>Signed in</source>
             <translation>Sudah masuk</translation>
         </message>
         <message>
-            <source>Remove local mail</source>
-            <translation>Hapus email lokal</translation>
-        </message>
-        <message>
-            <source>Disconnect</source>
-            <translation>Putuskan koneksi</translation>
-        </message>
-        <message>
             <source>Sign in to Google again</source>
-            <translation>Masuk kembali ke Google</translation>
+            <translation>Masuk lagi ke Google</translation>
         </message>
         <message>
             <source>Finish signing in to Google in your browser.</source>
@@ -542,27 +475,11 @@
         </message>
         <message>
             <source>Sign in to Fastmail again</source>
-            <translation>Masuk kembali ke Fastmail</translation>
-        </message>
-        <message>
-            <source>Folders for %1</source>
-            <translation>Folder untuk %1</translation>
+            <translation>Masuk lagi ke Fastmail</translation>
         </message>
         <message>
             <source>Sync interrupted</source>
             <translation>Sinkronisasi terhenti</translation>
-        </message>
-        <message>
-            <source>Check folders</source>
-            <translation>Periksa folder</translation>
-        </message>
-        <message>
-            <source>Synced</source>
-            <translation>Tersinkron</translation>
-        </message>
-        <message>
-            <source>Checking</source>
-            <translation>Memeriksa</translation>
         </message>
         <message>
             <source>Last synced %1</source>
@@ -571,10 +488,6 @@
         <message>
             <source>Mail sent. Copy in Sent pending.</source>
             <translation>Email terkirim. Salinan di folder Terkirim masih tertunda.</translation>
-        </message>
-        <message>
-            <source>Reconnect %1</source>
-            <translation>Hubungkan kembali %1</translation>
         </message>
         <message>
             <source>Add account</source>
@@ -613,28 +526,12 @@
             <translation>Pengiriman</translation>
         </message>
         <message>
-            <source>Never on its own</source>
-            <translation>Tidak pernah secara mandiri</translation>
-        </message>
-        <message>
-            <source>Your agent can prepare mail. Only you send it.</source>
-            <translation>Agen Anda dapat menyiapkan email. Hanya Anda yang mengirimnya.</translation>
-        </message>
-        <message>
             <source>Undo after sending</source>
             <translation>Urungkan setelah mengirim</translation>
         </message>
         <message>
             <source>%1 seconds</source>
             <translation>%1 detik</translation>
-        </message>
-        <message>
-            <source>Signature for Work</source>
-            <translation>Tanda tangan kerja</translation>
-        </message>
-        <message>
-            <source>Signature for Personal</source>
-            <translation>Tanda tangan pribadi</translation>
         </message>
         <message>
             <source>Reading</source>
@@ -711,6 +608,132 @@
         <message>
             <source>Mail text weight</source>
             <translation>Ketebalan teks email</translation>
+        </message>
+        <message>
+            <source>Signed out</source>
+            <translation>Sudah keluar</translation>
+        </message>
+        <message>
+            <source>Enter a new app password</source>
+            <translation>Masukkan sandi aplikasi baru</translation>
+        </message>
+        <message>
+            <source>Done</source>
+            <translation>Selesai</translation>
+        </message>
+        <message>
+            <source>Synced %1</source>
+            <translation>Disinkronkan %1</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>Tipis</translation>
+        </message>
+        <message>
+            <source>Regular</source>
+            <translation>Normal</translation>
+        </message>
+        <message>
+            <source>Medium</source>
+            <translation>Sedang</translation>
+        </message>
+        <message>
+            <source>Semibold</source>
+            <translation>Agak tebal</translation>
+        </message>
+        <message>
+            <source>Semilight</source>
+            <translation>Agak tipis</translation>
+        </message>
+        <message>
+            <source>Book</source>
+            <translation>Buku</translation>
+        </message>
+        <message>
+            <source>Bold</source>
+            <translation>Tebal</translation>
+        </message>
+        <message>
+            <source>Archive</source>
+            <translation>Arsip</translation>
+        </message>
+        <message>
+            <source>Spam</source>
+            <translation>Spam</translation>
+        </message>
+        <message>
+            <source>Sent</source>
+            <translation>Terkirim</translation>
+        </message>
+        <message>
+            <source>Trash</source>
+            <translation>Sampah</translation>
+        </message>
+        <message>
+            <source>Your agent prepares replies from this mail only. Only you send them.</source>
+            <translation>Agen Anda menyiapkan balasan hanya dari email ini. Hanya Anda yang mengirimnya.</translation>
+        </message>
+        <message>
+            <source>%1 folder not found</source>
+            <translation>Folder %1 tidak ditemukan</translation>
+        </message>
+        <message>
+            <source>Folders not found</source>
+            <translation>Folder tidak ditemukan</translation>
+        </message>
+        <message>
+            <source>Mail and drafts are saved on this computer.</source>
+            <translation>Email dan draf tersimpan di komputer ini.</translation>
+        </message>
+        <message>
+            <source>Sign-in expired</source>
+            <translation>Masa masuk berakhir</translation>
+        </message>
+        <message>
+            <source>Sign in again</source>
+            <translation>Masuk lagi</translation>
+        </message>
+        <message>
+            <source>Remove account</source>
+            <translation>Hapus akun</translation>
+        </message>
+        <message numerus="yes">
+            <source>Remove account, %n draft(s) lost</source>
+            <translation>
+                <numerusform>Hapus akun, %n draf hilang</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Remove account and its local mail</source>
+            <translation>Hapus akun dan email lokalnya</translation>
+        </message>
+        <message>
+            <source>All local mail is deleted. Mail at your provider stays.</source>
+            <translation>Semua email lokal dihapus. Email di penyedia Anda tetap ada.</translation>
+        </message>
+        <message>
+            <source>Signature for %1</source>
+            <translation>Tanda tangan untuk %1</translation>
+        </message>
+        <message>
+            <source>No account</source>
+            <translation>Tidak ada akun</translation>
+        </message>
+        <message>
+            <source>Gmail does not share signatures made in its settings. Copy yours here.</source>
+            <translation>Gmail tidak membagikan tanda tangan yang dibuat di pengaturannya. Salin milik Anda ke sini.</translation>
+        </message>
+        <message>
+            <source>Fastmail shares its signature only when you sign in with Fastmail. Enter it here.</source>
+            <translation>Fastmail membagikan tanda tangannya hanya jika Anda masuk dengan Fastmail. Masukkan di sini.</translation>
+        </message>
+        <message>
+            <source>%1 does not share its signature with mail apps. Enter it here.</source>
+            <translation>%1 tidak membagikan tanda tangan ke aplikasi email. Masukkan di sini.</translation>
+        </message>
+        <message>
+            <source>Your provider does not share its signature with mail apps. Enter it here.</source>
+            <translation>Penyedia Anda tidak membagikan tanda tangan ke aplikasi email. Masukkan di sini.</translation>
         </message>
     </context>
     <context>
@@ -892,14 +915,6 @@
         <message>
             <source>Off</source>
             <translation>Nonaktif</translation>
-        </message>
-        <message>
-            <source>Work only</source>
-            <translation>Hanya kerja</translation>
-        </message>
-        <message>
-            <source>Personal only</source>
-            <translation>Hanya pribadi</translation>
         </message>
         <message>
             <source>All accounts</source>
@@ -1244,6 +1259,10 @@
             <source>Move conversation to Trash</source>
             <translation>Pindahkan percakapan ke sampah</translation>
         </message>
+        <message>
+            <source>Unsubscribe</source>
+            <translation>Berhenti berlangganan</translation>
+        </message>
     </context>
     <context>
         <name>ReconnectPrompt</name>
@@ -1256,10 +1275,6 @@
             <translation>Gagal terhubung kembali. Periksa kata sandi aplikasi yang baru dan coba lagi.</translation>
         </message>
         <message>
-            <source>Enter a new app password for %1. Mail and drafts on this computer will be kept.</source>
-            <translation>Masukkan kata sandi aplikasi baru untuk %1. Email dan draf di komputer ini tetap tersimpan.</translation>
-        </message>
-        <message>
             <source>New app password</source>
             <translation>Kata sandi aplikasi baru</translation>
         </message>
@@ -1268,12 +1283,16 @@
             <translation>Memeriksa koneksi Anda…</translation>
         </message>
         <message>
-            <source>Reconnect</source>
-            <translation>Hubungkan kembali</translation>
-        </message>
-        <message>
             <source>Cancel</source>
             <translation>Batal</translation>
+        </message>
+        <message>
+            <source>Sign in again</source>
+            <translation>Masuk lagi</translation>
+        </message>
+        <message>
+            <source>Mail and drafts are saved on this computer.</source>
+            <translation>Email dan draf tersimpan di komputer ini.</translation>
         </message>
     </context>
     <context>
@@ -1865,6 +1884,189 @@
         <message>
             <source>This folder is not assigned. Choose a server folder in Settings.</source>
             <translation>Folder ini belum ditetapkan. Pilih folder server di Pengaturan.</translation>
+        </message>
+        <message>
+            <source>Could not unsubscribe. The list did not answer.</source>
+            <translation>Tidak dapat berhenti berlangganan. Milis tidak menjawab.</translation>
+        </message>
+        <message>
+            <source>Still subscribed to %1</source>
+            <translation>Masih berlangganan %1</translation>
+        </message>
+        <message>
+            <source>Unsubscribing from %1</source>
+            <translation>Berhenti berlangganan %1</translation>
+        </message>
+        <message>
+            <source>Could not remove the account. Try again.</source>
+            <translation>Akun tidak dapat dihapus. Coba lagi.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HeaderDetails</name>
+        <message>
+            <source>Header details</source>
+            <translation>Detail header</translation>
+        </message>
+    </context>
+    <context>
+        <name>MailTimes</name>
+        <message>
+            <source>ddd</source>
+            <translation>ddd</translation>
+        </message>
+        <message>
+            <source>d MMM</source>
+            <translation>d MMM</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM</source>
+            <translation>dddd, d MMMM</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM yyyy</source>
+            <translation>dddd, d MMMM yyyy</translation>
+        </message>
+        <message>
+            <source>1 minute</source>
+            <translation>1 menit</translation>
+        </message>
+        <message>
+            <source>%1 minutes</source>
+            <translation>%1 menit</translation>
+        </message>
+        <message>
+            <source>1 hour</source>
+            <translation>1 jam</translation>
+        </message>
+        <message>
+            <source>%1 hours</source>
+            <translation>%1 jam</translation>
+        </message>
+        <message>
+            <source>1 day</source>
+            <translation>1 hari</translation>
+        </message>
+        <message>
+            <source>%1 days</source>
+            <translation>%1 hari</translation>
+        </message>
+        <message>
+            <source>today at %1</source>
+            <translation>hari ini pukul %1</translation>
+        </message>
+        <message>
+            <source>tomorrow at %1</source>
+            <translation>besok pukul %1</translation>
+        </message>
+        <message>
+            <source>%1 at %2</source>
+            <translation>%1 pukul %2</translation>
+        </message>
+        <message>
+            <source>%1, in %2</source>
+            <translation>%1, %2 lagi</translation>
+        </message>
+        <message>
+            <source>There is no such day. Check the day and the month.</source>
+            <translation>Tanggal itu tidak ada. Periksa hari dan bulannya.</translation>
+        </message>
+        <message>
+            <source>Finish the date</source>
+            <translation>Lengkapi tanggal</translation>
+        </message>
+        <message>
+            <source>Finish the time</source>
+            <translation>Lengkapi waktu</translation>
+        </message>
+        <message>
+            <source>Type the day and the time</source>
+            <translation>Ketik hari dan waktunya</translation>
+        </message>
+        <message>
+            <source>That day has passed. Pick today or later.</source>
+            <translation>Hari itu sudah lewat. Pilih hari ini atau setelahnya.</translation>
+        </message>
+        <message>
+            <source>That time has passed. Pick a later time.</source>
+            <translation>Waktu itu sudah lewat. Pilih waktu yang lebih lambat.</translation>
+        </message>
+        <message>
+            <source>That is more than a year away. Pick an earlier day.</source>
+            <translation>Itu lebih dari setahun lagi. Pilih hari yang lebih awal.</translation>
+        </message>
+        <message>
+            <source>yesterday at %1</source>
+            <translation>kemarin pukul %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>SegmentedField</name>
+        <message>
+            <source>day</source>
+            <translation>hari</translation>
+        </message>
+        <message>
+            <source>month</source>
+            <translation>bulan</translation>
+        </message>
+        <message>
+            <source>year</source>
+            <translation>tahun</translation>
+        </message>
+        <message>
+            <source>hours</source>
+            <translation>jam</translation>
+        </message>
+        <message>
+            <source>minutes</source>
+            <translation>menit</translation>
+        </message>
+        <message>
+            <source>%1, %2 and %3</source>
+            <translation>%1, %2, dan %3</translation>
+        </message>
+        <message>
+            <source>%1 and %2</source>
+            <translation>%1 dan %2</translation>
+        </message>
+        <message>
+            <source>Error: the entry is not valid</source>
+            <translation>Galat: isian tidak valid</translation>
+        </message>
+    </context>
+    <context>
+        <name>DateField</name>
+        <message>
+            <source>dd</source>
+            <translation>hh</translation>
+        </message>
+        <message>
+            <source>mm</source>
+            <translation>bb</translation>
+        </message>
+        <message>
+            <source>yy</source>
+            <translation>tt</translation>
+        </message>
+        <message>
+            <source>Date</source>
+            <translation>Tanggal</translation>
+        </message>
+    </context>
+    <context>
+        <name>TimeField</name>
+        <message>
+            <source>hh</source>
+            <translation>jj</translation>
+        </message>
+        <message>
+            <source>mm</source>
+            <translation>mm</translation>
+        </message>
+        <message>
+            <source>Time</source>
+            <translation>Waktu</translation>
         </message>
     </context>
 </TS>

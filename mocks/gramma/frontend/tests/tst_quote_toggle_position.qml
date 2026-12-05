@@ -84,6 +84,13 @@ Item {
                 const content = findChild(workspace, "quotedHistoryBlock-studio");
                 verify(content.mapToItem(action, 0, 0).y - action.height >= K.Kit.tokens.space.m);
             }
+            if (!row.html) {
+                // The line leaves as much room under the quote as above it.
+                const quote = findChild(findChild(workspace, "quotedHistoryBlock-studio"), "plainMailParagraph");
+                const top = quote.mapToItem(workspace, 0, 0).y - start.mapToItem(workspace, 0, 0).y;
+                const bottom = end.mapToItem(workspace, 0, end.height).y - quote.mapToItem(workspace, 0, quote.height).y;
+                verify(Math.abs(top - bottom) <= 1, "above " + top + ", below " + bottom);
+            }
             mouseClick(action);
             tryCompare(body, "height", collapsedHeight);
             verify(!end.visible);

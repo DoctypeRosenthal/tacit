@@ -52,6 +52,22 @@ for (const action of ["new", "reply"]) {
     assert.equal(context.makeDraft(loaded, "incoming", "Reply", false).backendAccount, accountId);
     loaded.ui.account = accountId;
     assert.equal(context.makeDraft(loaded, "", "New message", false).backendAccount, accountId);
+    // Each account its own signature, by its id.
+    loaded.settings.signatures = {[accountId]: "From the shared account", other: "From the other"};
+    assert(context.makeDraft(loaded, "incoming", "Reply", true).body.endsWith("From the shared account"));
+    // In the person's own mail too, under the room for their words; another sender brings its own.
+    assert.equal(context.makeDraft(loaded, "", "New message", false).body, "\n\nFrom the shared account");
+    let own = reduce(loaded, "new");
+    own = reduce(own, "draft", {account: "Shared name", backendAccount: "other", edited: false});
+    assert.equal(draft(own).body, "\n\nFrom the other");
+    own = reduce(own, "draft", {body: "Hello\n\nFrom the other"});
+    own = reduce(own, "draft", {account: "Shared name", backendAccount: accountId});
+    assert.equal(draft(own).body, "Hello\n\nFrom the shared account");
+    // The agent reads all accounts, or the one chosen; a choice kept the old way still counts.
+    assert(context.inAgentScope({agentScope: "All accounts"}, accountId));
+    assert(context.inAgentScope({agentScope: accountId}, accountId));
+    assert(!context.inAgentScope({agentScope: "other"}, accountId));
+    assert(context.inAgentScope({agentScope: "Work only"}, "Work"));
 }
 
 {
@@ -64,6 +80,6 @@ for (const action of ["new", "reply"]) {
  assert.equal(rows.length,1);assert.equal(rows[0].id,'latest');assert.equal(rows[0].starred,true);
  loaded=fixtures.fromMailbox(state,[Object.assign({},latest,{folder_message_count:2,folder_other_starred:false})]);
  assert.equal(context.Store.results(loaded)[0].starred,false);
- loaded=fixtures.fromMailbox(state,[entry('gmail-label','2026-11-19T10:00:00Z',{gmail_labels:['STARRED']})]);
+ loaded=fixtures.fromMailbox(state,[entry('gmail-label','2026-11-19T10:00:00Z',{flagged:true})]);
  assert.equal(context.Store.results(loaded)[0].starred,true);
 }

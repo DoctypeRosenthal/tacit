@@ -23,3 +23,9 @@ function settings(name, address) {
     const domain = address.slice(address.lastIndexOf("@") + 1).toLowerCase();
     return Object.values(providers).find(provider => provider.domains.includes(domain)) ?? null;
 }
+
+// The provider's name for an address on one of its domains; empty for any other.
+function nameFor(address) {
+    const domain = String(address ?? "").slice(String(address ?? "").lastIndexOf("@") + 1).toLowerCase();
+    return Object.keys(providers).find(name => providers[name].domains.includes(domain)) ?? "";
+}

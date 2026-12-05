@@ -43,6 +43,9 @@ func TestCacheWithTheBaseLayoutIsMigrated(t *testing.T) {
 	if err := reopened.db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name='message_headers'").Scan(&tables); err != nil || tables != 1 {
 		t.Fatalf("message_headers missing: %d, %v", tables, err)
 	}
+	if err := reopened.db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name IN ('snoozes','woken')").Scan(&tables); err != nil || tables != 0 {
+		t.Fatalf("Later's tables are left: %d, %v", tables, err)
+	}
 	if page, err := reopened.List(ctx, Query{Limit: 1}); err != nil || page.Total == 0 {
 		t.Fatalf("mail lost in the migration: %v", err)
 	}

@@ -39,7 +39,10 @@ Column {
     K.TacitText {
         width: panel.width
         wrapMode: Text.Wrap
-        text: qsTr("Enter a new app password for %1. Mail and drafts on this computer will be kept.").arg(panel.account.email)
+        // An explanation, as Settings words its help; the field says what to enter, the row whose account it is.
+        size: "meta"
+        ink: "meta"
+        text: qsTr("Mail and drafts are saved on this computer.")
     }
     K.Field {
         id: password
@@ -57,15 +60,23 @@ Column {
         wrapMode: Text.Wrap
         ink: "risk"
     }
-    K.Slab {
-        tone: "default"
-        text: panel.waiting ? qsTr("Checking your connection…") : qsTr("Reconnect")
-        waiting: panel.waiting || !password.text
-        onActivated: panel.reconnect()
-    }
-    GrammaAction {
-        enabled: !panel.waiting
-        text: qsTr("Cancel")
-        onActivated: panel.closed()
+    // The answers on one line, as every question in Settings has them: the safe one first, the way out as a word.
+    Flow {
+        width: panel.width
+        spacing: K.Kit.tokens.space.m
+        topPadding: K.Kit.tokens.space.s
+        K.Slab {
+            id: reconnectSlab
+            tone: "default"
+            text: panel.waiting ? qsTr("Checking your connection…") : qsTr("Sign in again")
+            waiting: panel.waiting
+            onActivated: panel.reconnect()
+        }
+        GrammaAction {
+            height: reconnectSlab.height
+            enabled: !panel.waiting
+            text: qsTr("Cancel")
+            onActivated: panel.closed()
+        }
     }
 }

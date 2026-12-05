@@ -16,10 +16,6 @@
             <translation>आपके ईमेल प्रदाता से संपर्क हो रहा है…</translation>
         </message>
         <message>
-            <source>Choose where Tacit should find these folders. Changes take effect on the next sync.</source>
-            <translation>चुनें कि Tacit को ये फ़ोल्डर कहाँ मिलेंगे। बदलाव अगले सिंक से लागू होंगे।</translation>
-        </message>
-        <message>
             <source>Archive</source>
             <translation>संग्रह</translation>
         </message>
@@ -36,10 +32,6 @@
             <translation>ट्रैश</translation>
         </message>
         <message>
-            <source>%1 · %2</source>
-            <translation>%1 · %2</translation>
-        </message>
-        <message>
             <source>Folder unavailable</source>
             <translation>फ़ोल्डर उपलब्ध नहीं है</translation>
         </message>
@@ -48,20 +40,28 @@
             <translation>फ़ोल्डर चुनें</translation>
         </message>
         <message>
-            <source>Automatic</source>
-            <translation>स्वचालित</translation>
-        </message>
-        <message>
-            <source>Save folder choices</source>
-            <translation>फ़ोल्डर चयन सहेजें</translation>
-        </message>
-        <message>
             <source>Try again</source>
             <translation>फिर कोशिश करें</translation>
         </message>
         <message>
-            <source>Close</source>
-            <translation>बंद करें</translation>
+            <source>%1 folder</source>
+            <translation>%1 फ़ोल्डर</translation>
+        </message>
+        <message>
+            <source>Mail you archive goes here.</source>
+            <translation>आप जो मेल संग्रहित करते हैं, वह यहाँ आता है।</translation>
+        </message>
+        <message>
+            <source>Mail you mark as spam goes here.</source>
+            <translation>आप जो मेल स्पैम चिह्नित करते हैं, वह यहाँ आता है।</translation>
+        </message>
+        <message>
+            <source>A copy of mail you send is kept here.</source>
+            <translation>आपके भेजे मेल की एक कॉपी यहाँ रखी जाती है।</translation>
+        </message>
+        <message>
+            <source>Mail you delete goes here.</source>
+            <translation>आप जो मेल हटाते हैं, वह यहाँ आता है।</translation>
         </message>
     </context>
     <context>
@@ -180,10 +180,6 @@
     <context>
         <name>AttachmentStrip</name>
         <message>
-            <source>Click or press Space to download. Double-click or press Enter to preview.</source>
-            <translation>डाउनलोड के लिए क्लिक करें या स्पेस दबाएँ। पूर्वावलोकन के लिए डबल-क्लिक करें या एंटर दबाएँ।</translation>
-        </message>
-        <message>
             <source>1 attachment</source>
             <translation>1 अटैचमेंट</translation>
         </message>
@@ -195,60 +191,13 @@
             <source>Download all</source>
             <translation>सभी डाउनलोड करें</translation>
         </message>
-    </context>
-    <context>
-        <name>DisconnectPrompt</name>
         <message>
-            <source>Could not check for unsent mail.</source>
-            <translation>न भेजे गए संदेश जाँचे नहीं जा सके।</translation>
+            <source>Double-click or press Enter to open. Right-click to download.</source>
+            <translation>खोलने के लिए डबल-क्लिक करें या Enter दबाएँ। डाउनलोड करने के लिए राइट-क्लिक करें।</translation>
         </message>
         <message>
-            <source>Could not finish. Try again.</source>
-            <translation>प्रक्रिया पूरी नहीं हो सकी। फिर कोशिश करें।</translation>
-        </message>
-        <message>
-            <source>Remove local mail for %1?</source>
-            <translation>%1 के स्थानीय ईमेल हटाएँ?</translation>
-        </message>
-        <message>
-            <source>Disconnect %1?</source>
-            <translation>%1 का कनेक्शन हटाएँ?</translation>
-        </message>
-        <message>
-            <source>This removes the local copy. Mail at your provider will stay as it is.</source>
-            <translation>स्थानीय प्रति हट जाएगी। प्रदाता के पास रखे ईमेल यथावत रहेंगे।</translation>
-        </message>
-        <message>
-            <source>Mail will stop syncing. If you keep the local copy, it will be available when you reconnect this account. Mail at your provider will stay as it is.</source>
-            <translation>ईमेल सिंक रुक जाएगा। स्थानीय प्रति रखने पर खाता दोबारा कनेक्ट करने पर वह उपलब्ध होगी। प्रदाता के पास रखे ईमेल यथावत रहेंगे।</translation>
-        </message>
-        <message>
-            <source>Local drafts: %1. Waiting or failed sends: %2. Unconfirmed deliveries: %3.</source>
-            <translation>स्थानीय ड्राफ़्ट: %1। लंबित या विफल प्रेषण: %2। अपुष्ट डिलीवरी: %3।</translation>
-        </message>
-        <message>
-            <source>Checking for unsent mail…</source>
-            <translation>न भेजे गए संदेश जाँचे जा रहे हैं…</translation>
-        </message>
-        <message>
-            <source>If you keep mail, waiting and failed sends return to Drafts. If you remove mail, local drafts and outbox records are deleted too. Mail already handed to your provider can still arrive.</source>
-            <translation>ईमेल रखने पर लंबित और विफल संदेश ड्राफ़्ट में लौटेंगे। ईमेल हटाने पर स्थानीय ड्राफ़्ट और आउटबॉक्स रिकॉर्ड भी मिटेंगे। प्रदाता को सौंपे जा चुके संदेश अब भी पहुँच सकते हैं।</translation>
-        </message>
-        <message>
-            <source>Cancel</source>
-            <translation>रद्द करें</translation>
-        </message>
-        <message>
-            <source>Try again</source>
-            <translation>फिर कोशिश करें</translation>
-        </message>
-        <message>
-            <source>Keep local mail for reconnecting</source>
-            <translation>दोबारा कनेक्ट करने के लिए स्थानीय ईमेल रखें</translation>
-        </message>
-        <message>
-            <source>Remove mail from this computer</source>
-            <translation>इस कंप्यूटर से ईमेल हटाएँ</translation>
+            <source>Download</source>
+            <translation>डाउनलोड करें</translation>
         </message>
     </context>
     <context>
@@ -505,32 +454,16 @@
             <translation>खाते</translation>
         </message>
         <message>
-            <source>Disconnected · local copy kept</source>
-            <translation>कनेक्शन हटा दिया गया · स्थानीय प्रति रखी गई</translation>
-        </message>
-        <message>
             <source>Cleanup incomplete</source>
             <translation>सफ़ाई अधूरी है</translation>
-        </message>
-        <message>
-            <source>Sign in again</source>
-            <translation>फिर साइन इन करें</translation>
         </message>
         <message>
             <source>Signed in</source>
             <translation>साइन इन है</translation>
         </message>
         <message>
-            <source>Remove local mail</source>
-            <translation>स्थानीय ईमेल हटाएँ</translation>
-        </message>
-        <message>
-            <source>Disconnect</source>
-            <translation>कनेक्शन हटाएँ</translation>
-        </message>
-        <message>
             <source>Sign in to Google again</source>
-            <translation>Google में फिर साइन इन करें</translation>
+            <translation>Google में फिर से साइन इन करें</translation>
         </message>
         <message>
             <source>Finish signing in to Google in your browser.</source>
@@ -542,27 +475,11 @@
         </message>
         <message>
             <source>Sign in to Fastmail again</source>
-            <translation>Fastmail में फिर साइन इन करें</translation>
-        </message>
-        <message>
-            <source>Folders for %1</source>
-            <translation>%1 के फ़ोल्डर</translation>
+            <translation>Fastmail में फिर से साइन इन करें</translation>
         </message>
         <message>
             <source>Sync interrupted</source>
             <translation>सिंक बाधित</translation>
-        </message>
-        <message>
-            <source>Check folders</source>
-            <translation>फ़ोल्डर जाँचें</translation>
-        </message>
-        <message>
-            <source>Synced</source>
-            <translation>सिंक हो गया</translation>
-        </message>
-        <message>
-            <source>Checking</source>
-            <translation>जाँच जारी</translation>
         </message>
         <message>
             <source>Last synced %1</source>
@@ -571,10 +488,6 @@
         <message>
             <source>Mail sent. Copy in Sent pending.</source>
             <translation>ईमेल भेज दिया गया। भेजे गए फ़ोल्डर में प्रति बनना बाकी है।</translation>
-        </message>
-        <message>
-            <source>Reconnect %1</source>
-            <translation>%1 को फिर कनेक्ट करें</translation>
         </message>
         <message>
             <source>Add account</source>
@@ -613,28 +526,12 @@
             <translation>प्रेषण</translation>
         </message>
         <message>
-            <source>Never on its own</source>
-            <translation>कभी अपने आप नहीं</translation>
-        </message>
-        <message>
-            <source>Your agent can prepare mail. Only you send it.</source>
-            <translation>आपका एजेंट ईमेल तैयार कर सकता है। केवल आप उन्हें भेजते हैं।</translation>
-        </message>
-        <message>
             <source>Undo after sending</source>
             <translation>भेजने के बाद पूर्ववत करें</translation>
         </message>
         <message>
             <source>%1 seconds</source>
             <translation>%1 सेकंड</translation>
-        </message>
-        <message>
-            <source>Signature for Work</source>
-            <translation>कार्य हस्ताक्षर</translation>
-        </message>
-        <message>
-            <source>Signature for Personal</source>
-            <translation>निजी हस्ताक्षर</translation>
         </message>
         <message>
             <source>Reading</source>
@@ -711,6 +608,133 @@
         <message>
             <source>Mail text weight</source>
             <translation>ईमेल पाठ की मोटाई</translation>
+        </message>
+        <message>
+            <source>Signed out</source>
+            <translation>साइन आउट</translation>
+        </message>
+        <message>
+            <source>Enter a new app password</source>
+            <translation>नया ऐप पासवर्ड डालें</translation>
+        </message>
+        <message>
+            <source>Done</source>
+            <translation>हो गया</translation>
+        </message>
+        <message>
+            <source>Synced %1</source>
+            <translation>सिंक हुआ %1</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>हल्का</translation>
+        </message>
+        <message>
+            <source>Regular</source>
+            <translation>सामान्य</translation>
+        </message>
+        <message>
+            <source>Medium</source>
+            <translation>मध्यम</translation>
+        </message>
+        <message>
+            <source>Semibold</source>
+            <translation>अर्ध-मोटा</translation>
+        </message>
+        <message>
+            <source>Semilight</source>
+            <translation>अर्ध-हल्का</translation>
+        </message>
+        <message>
+            <source>Book</source>
+            <translation>बुक</translation>
+        </message>
+        <message>
+            <source>Bold</source>
+            <translation>मोटा</translation>
+        </message>
+        <message>
+            <source>Archive</source>
+            <translation>संग्रह</translation>
+        </message>
+        <message>
+            <source>Spam</source>
+            <translation>स्पैम</translation>
+        </message>
+        <message>
+            <source>Sent</source>
+            <translation>भेजे गए</translation>
+        </message>
+        <message>
+            <source>Trash</source>
+            <translation>ट्रैश</translation>
+        </message>
+        <message>
+            <source>Your agent prepares replies from this mail only. Only you send them.</source>
+            <translation>आपका एजेंट केवल इन मेल से जवाब तैयार करता है। भेजते सिर्फ़ आप हैं।</translation>
+        </message>
+        <message>
+            <source>%1 folder not found</source>
+            <translation>%1 फ़ोल्डर नहीं मिला</translation>
+        </message>
+        <message>
+            <source>Folders not found</source>
+            <translation>फ़ोल्डर नहीं मिले</translation>
+        </message>
+        <message>
+            <source>Mail and drafts are saved on this computer.</source>
+            <translation>मेल और ड्राफ़्ट इस कंप्यूटर पर सहेजे गए हैं।</translation>
+        </message>
+        <message>
+            <source>Sign-in expired</source>
+            <translation>साइन-इन की अवधि समाप्त</translation>
+        </message>
+        <message>
+            <source>Sign in again</source>
+            <translation>फिर से साइन इन करें</translation>
+        </message>
+        <message>
+            <source>Remove account</source>
+            <translation>खाता हटाएँ</translation>
+        </message>
+        <message numerus="yes">
+            <source>Remove account, %n draft(s) lost</source>
+            <translation>
+                <numerusform>खाता हटाएँ, %n ड्राफ़्ट खो जाएगा</numerusform>
+                <numerusform>खाता हटाएँ, %n ड्राफ़्ट खो जाएँगे</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Remove account and its local mail</source>
+            <translation>खाता और उसका लोकल मेल हटाएँ</translation>
+        </message>
+        <message>
+            <source>All local mail is deleted. Mail at your provider stays.</source>
+            <translation>सारा लोकल मेल हटा दिया जाता है। आपके प्रदाता के पास मेल बना रहता है।</translation>
+        </message>
+        <message>
+            <source>Signature for %1</source>
+            <translation>%1 के लिए हस्ताक्षर</translation>
+        </message>
+        <message>
+            <source>No account</source>
+            <translation>कोई खाता नहीं</translation>
+        </message>
+        <message>
+            <source>Gmail does not share signatures made in its settings. Copy yours here.</source>
+            <translation>Gmail अपनी सेटिंग में बने हस्ताक्षर साझा नहीं करता। अपना हस्ताक्षर यहाँ कॉपी करें।</translation>
+        </message>
+        <message>
+            <source>Fastmail shares its signature only when you sign in with Fastmail. Enter it here.</source>
+            <translation>Fastmail अपना हस्ताक्षर तभी साझा करता है जब आप Fastmail से साइन इन करते हैं। उसे यहाँ दर्ज करें।</translation>
+        </message>
+        <message>
+            <source>%1 does not share its signature with mail apps. Enter it here.</source>
+            <translation>%1 मेल ऐप्स के साथ हस्ताक्षर साझा नहीं करता। उसे यहाँ दर्ज करें।</translation>
+        </message>
+        <message>
+            <source>Your provider does not share its signature with mail apps. Enter it here.</source>
+            <translation>आपका प्रदाता मेल ऐप्स के साथ हस्ताक्षर साझा नहीं करता। उसे यहाँ दर्ज करें।</translation>
         </message>
     </context>
     <context>
@@ -892,14 +916,6 @@
         <message>
             <source>Off</source>
             <translation>बंद</translation>
-        </message>
-        <message>
-            <source>Work only</source>
-            <translation>केवल कार्य</translation>
-        </message>
-        <message>
-            <source>Personal only</source>
-            <translation>केवल निजी</translation>
         </message>
         <message>
             <source>All accounts</source>
@@ -1246,6 +1262,10 @@
             <source>Move conversation to Trash</source>
             <translation>बातचीत ट्रैश में भेजें</translation>
         </message>
+        <message>
+            <source>Unsubscribe</source>
+            <translation>सदस्यता छोड़ें</translation>
+        </message>
     </context>
     <context>
         <name>ReconnectPrompt</name>
@@ -1258,10 +1278,6 @@
             <translation>दोबारा कनेक्ट नहीं हो सका। नया ऐप पासवर्ड जाँचकर फिर कोशिश करें।</translation>
         </message>
         <message>
-            <source>Enter a new app password for %1. Mail and drafts on this computer will be kept.</source>
-            <translation>%1 के लिए नया ऐप पासवर्ड दर्ज करें। इस कंप्यूटर के ईमेल और ड्राफ़्ट सुरक्षित रहेंगे।</translation>
-        </message>
-        <message>
             <source>New app password</source>
             <translation>नया ऐप पासवर्ड</translation>
         </message>
@@ -1270,12 +1286,16 @@
             <translation>आपका कनेक्शन जाँचा जा रहा है…</translation>
         </message>
         <message>
-            <source>Reconnect</source>
-            <translation>फिर कनेक्ट करें</translation>
-        </message>
-        <message>
             <source>Cancel</source>
             <translation>रद्द करें</translation>
+        </message>
+        <message>
+            <source>Sign in again</source>
+            <translation>फिर से साइन इन करें</translation>
+        </message>
+        <message>
+            <source>Mail and drafts are saved on this computer.</source>
+            <translation>मेल और ड्राफ़्ट इस कंप्यूटर पर सहेजे गए हैं।</translation>
         </message>
     </context>
     <context>
@@ -1869,6 +1889,189 @@
         <message>
             <source>This folder is not assigned. Choose a server folder in Settings.</source>
             <translation>यह फ़ोल्डर असाइन नहीं है। सेटिंग में सर्वर फ़ोल्डर चुनें।</translation>
+        </message>
+        <message>
+            <source>Could not unsubscribe. The list did not answer.</source>
+            <translation>सदस्यता नहीं छोड़ी जा सकी। सूची ने जवाब नहीं दिया।</translation>
+        </message>
+        <message>
+            <source>Still subscribed to %1</source>
+            <translation>%1 की सदस्यता अभी भी है</translation>
+        </message>
+        <message>
+            <source>Unsubscribing from %1</source>
+            <translation>%1 की सदस्यता छोड़ी जा रही है</translation>
+        </message>
+        <message>
+            <source>Could not remove the account. Try again.</source>
+            <translation>खाता नहीं हटाया जा सका। फिर से कोशिश करें।</translation>
+        </message>
+    </context>
+    <context>
+        <name>HeaderDetails</name>
+        <message>
+            <source>Header details</source>
+            <translation>हेडर विवरण</translation>
+        </message>
+    </context>
+    <context>
+        <name>MailTimes</name>
+        <message>
+            <source>ddd</source>
+            <translation>ddd</translation>
+        </message>
+        <message>
+            <source>d MMM</source>
+            <translation>d MMM</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM</source>
+            <translation>dddd, d MMMM</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM yyyy</source>
+            <translation>dddd, d MMMM yyyy</translation>
+        </message>
+        <message>
+            <source>1 minute</source>
+            <translation>1 मिनट</translation>
+        </message>
+        <message>
+            <source>%1 minutes</source>
+            <translation>%1 मिनट</translation>
+        </message>
+        <message>
+            <source>1 hour</source>
+            <translation>1 घंटे</translation>
+        </message>
+        <message>
+            <source>%1 hours</source>
+            <translation>%1 घंटे</translation>
+        </message>
+        <message>
+            <source>1 day</source>
+            <translation>1 दिन</translation>
+        </message>
+        <message>
+            <source>%1 days</source>
+            <translation>%1 दिन</translation>
+        </message>
+        <message>
+            <source>today at %1</source>
+            <translation>आज %1 बजे</translation>
+        </message>
+        <message>
+            <source>tomorrow at %1</source>
+            <translation>कल %1 बजे</translation>
+        </message>
+        <message>
+            <source>%1 at %2</source>
+            <translation>%1 को %2 बजे</translation>
+        </message>
+        <message>
+            <source>%1, in %2</source>
+            <translation>%1, %2 में</translation>
+        </message>
+        <message>
+            <source>There is no such day. Check the day and the month.</source>
+            <translation>ऐसा कोई दिन नहीं है। दिन और महीना जाँचें।</translation>
+        </message>
+        <message>
+            <source>Finish the date</source>
+            <translation>तारीख पूरी करें</translation>
+        </message>
+        <message>
+            <source>Finish the time</source>
+            <translation>समय पूरा करें</translation>
+        </message>
+        <message>
+            <source>Type the day and the time</source>
+            <translation>दिन और समय लिखें</translation>
+        </message>
+        <message>
+            <source>That day has passed. Pick today or later.</source>
+            <translation>वह दिन बीत चुका है। आज या बाद का दिन चुनें।</translation>
+        </message>
+        <message>
+            <source>That time has passed. Pick a later time.</source>
+            <translation>वह समय बीत चुका है। बाद का समय चुनें।</translation>
+        </message>
+        <message>
+            <source>That is more than a year away. Pick an earlier day.</source>
+            <translation>यह एक साल से ज़्यादा दूर है। पहले का दिन चुनें।</translation>
+        </message>
+        <message>
+            <source>yesterday at %1</source>
+            <translation>कल %1 बजे</translation>
+        </message>
+    </context>
+    <context>
+        <name>SegmentedField</name>
+        <message>
+            <source>day</source>
+            <translation>दिन</translation>
+        </message>
+        <message>
+            <source>month</source>
+            <translation>महीना</translation>
+        </message>
+        <message>
+            <source>year</source>
+            <translation>साल</translation>
+        </message>
+        <message>
+            <source>hours</source>
+            <translation>घंटे</translation>
+        </message>
+        <message>
+            <source>minutes</source>
+            <translation>मिनट</translation>
+        </message>
+        <message>
+            <source>%1, %2 and %3</source>
+            <translation>%1, %2 और %3</translation>
+        </message>
+        <message>
+            <source>%1 and %2</source>
+            <translation>%1 और %2</translation>
+        </message>
+        <message>
+            <source>Error: the entry is not valid</source>
+            <translation>त्रुटि: प्रविष्टि मान्य नहीं है</translation>
+        </message>
+    </context>
+    <context>
+        <name>DateField</name>
+        <message>
+            <source>dd</source>
+            <translation>dd</translation>
+        </message>
+        <message>
+            <source>mm</source>
+            <translation>mm</translation>
+        </message>
+        <message>
+            <source>yy</source>
+            <translation>yy</translation>
+        </message>
+        <message>
+            <source>Date</source>
+            <translation>तारीख</translation>
+        </message>
+    </context>
+    <context>
+        <name>TimeField</name>
+        <message>
+            <source>hh</source>
+            <translation>hh</translation>
+        </message>
+        <message>
+            <source>mm</source>
+            <translation>mm</translation>
+        </message>
+        <message>
+            <source>Time</source>
+            <translation>समय</translation>
         </message>
     </context>
 </TS>

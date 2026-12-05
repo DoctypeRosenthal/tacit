@@ -66,14 +66,14 @@ func TestGmailCategoryViews(t *testing.T) {
 		total    int
 	}{
 		{"", []string{"offline", "forums", "updates", "social", "primary", "promotions", "uncategorized"}, 8},
-		{"CATEGORY_PERSONAL", []string{"primary", "uncategorized"}, 2},
-		{"CATEGORY_PROMOTIONS", []string{"promotions-old", "promotions"}, 2},
-		{"CATEGORY_SOCIAL", []string{"social"}, 1},
-		{"CATEGORY_UPDATES", []string{"updates"}, 1},
-		{"CATEGORY_FORUMS", []string{"offline", "forums"}, 2},
+		{"personal", []string{"primary", "uncategorized"}, 2},
+		{"promotions", []string{"promotions-old", "promotions"}, 2},
+		{"social", []string{"social"}, 1},
+		{"updates", []string{"updates"}, 1},
+		{"forums", []string{"offline", "forums"}, 2},
 	} {
 		t.Run(test.category, func(t *testing.T) {
-			q := ViewQuery{Query: Query{AccountID: "category-gmail", Mailbox: "Inbox", Limit: 1}, GmailCategory: test.category}
+			q := ViewQuery{Query: Query{AccountID: "category-gmail", Mailbox: "Inbox", Limit: 1}, Category: test.category}
 			ids := []string{}
 			for {
 				page, err := s.ListView(ctx, q)
@@ -95,19 +95,19 @@ func TestGmailCategoryViews(t *testing.T) {
 			}
 		})
 	}
-	filtered, err := s.ListView(ctx, ViewQuery{Query: Query{Mailbox: "Inbox"}, GmailCategory: "CATEGORY_PROMOTIONS", Filter: "Unread"})
+	filtered, err := s.ListView(ctx, ViewQuery{Query: Query{Mailbox: "Inbox"}, Category: "promotions", Filter: "Unread"})
 	if err != nil || !reflect.DeepEqual(viewIDs(filtered), []string{"promotions-old"}) {
 		t.Fatalf("combined filter: %+v %v", filtered, err)
 	}
-	primary, err := s.ListView(ctx, ViewQuery{Query: Query{Mailbox: "Inbox"}, GmailCategory: "CATEGORY_PERSONAL"})
+	primary, err := s.ListView(ctx, ViewQuery{Query: Query{Mailbox: "Inbox"}, Category: "personal"})
 	if err != nil || !reflect.DeepEqual(viewIDs(primary), []string{"primary", "uncategorized"}) {
 		t.Fatal("non-Gmail messages leaked into Primary")
 	}
-	search, err := s.ListView(ctx, ViewQuery{Query: Query{Search: "Categoryneedle", Limit: 100}, SearchMode: true, GmailCategory: "CATEGORY_PROMOTIONS"})
+	search, err := s.ListView(ctx, ViewQuery{Query: Query{Search: "Categoryneedle", Limit: 100}, SearchMode: true, Category: "promotions"})
 	if err != nil || !reflect.DeepEqual(viewIDs(search), []string{"non-gmail", "offline", "archive", "sent", "forums", "updates", "social", "primary", "promotions-old", "promotions", "uncategorized"}) {
 		t.Fatalf("category constrained global search: %v %v", viewIDs(search), err)
 	}
-	if _, err = s.ListView(ctx, ViewQuery{GmailCategory: "unknown"}); !errors.Is(err, ErrInvalid) {
+	if _, err = s.ListView(ctx, ViewQuery{Category: "unknown"}); !errors.Is(err, ErrInvalid) {
 		t.Fatal("invalid category accepted")
 	}
 	accounts, err := s.Accounts(ctx)

@@ -10,11 +10,21 @@ FocusScope {
     readonly property string noticeText: (controller.ui.notice || "").startsWith("Moved to ")
         ? qsTr("Moved to %1").arg(Labels.display(controller.ui.notice.slice(9))) : Labels.display(controller.ui.notice || "")
     property var mailboxClient: null
+    // Where the app keeps the person's settings; empty keeps nothing (tests).
+    property string settingsFile: ""
     property var controller: localSession
     WorkspaceSession {
         id: localSession
         mailboxClient: workspace.mailboxClient
         agentInk: workspace.t.accent
+        settingsFile: workspace.settingsFile
+    }
+    // Reduce motion in Settings turns the kit's motion off for the app; off, the kit follows the system again.
+    Binding {
+        target: K.Kit
+        property: "reducedMotion"
+        value: true
+        when: !!workspace.controller.settings.reducedMotion
     }
     readonly property bool showingMailLoading: !controller.mailboxClient && controller.ui.view === "importing"
     readonly property var t: K.Kit.tokens
@@ -49,7 +59,7 @@ FocusScope {
         && !controller.rows.length && controller.accounts.some(account => account.importPending
             && controller.syncStatusByAccount[account.id]?.failed)
     readonly property string listCategoryName: controller.inboxCategories.find(
-        category => category.id === controller.activeGmailCategory)?.label ?? ""
+        category => category.id === controller.activeCategory)?.label ?? ""
 
     property int readerSwitchRevision: 0
     property string readerCaptureTarget: ""
@@ -237,6 +247,8 @@ FocusScope {
         Item {
             id: inbox
             objectName: "inboxPane"
+            HoverHandler { onHoveredChanged: if (hovered) workspace.usedPane = inbox }
+            PointHandler { onActiveChanged: if (active) workspace.usedPane = inbox }
             visible: !workspace.compact || !workspace.compactReading
             Layout.fillHeight: true
             Layout.fillWidth: true
@@ -439,9 +451,9 @@ FocusScope {
 
                 }
                 RowLayout {
-                    id: gmailCategoryBar
+                    id: categoryBar
                     Layout.topMargin: workspace.t.space.l
-                    objectName: "gmailCategoryBar"
+                    objectName: "categoryBar"
                     Accessible.role: Accessible.ToolBar
                     Accessible.name: qsTr("Inbox categories")
                     visible: workspace.controller.inboxCategories.length > 0 && !workspace.controller.ui.searching
@@ -451,30 +463,30 @@ FocusScope {
                     spacing: workspace.t.space.xs
                     readonly property var categories: workspace.controller.inboxCategories
                     Flickable {
-                        id: gmailCategoryViewport
-                        objectName: "gmailCategoryViewport"
+                        id: categoryViewport
+                        objectName: "categoryViewport"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: gmailTabs.implicitHeight
-                        contentWidth: gmailTabs.implicitWidth
+                        Layout.preferredHeight: categoryTabs.implicitHeight
+                        contentWidth: categoryTabs.implicitWidth
                         contentHeight: height
                         flickableDirection: Flickable.HorizontalFlick
                         boundsBehavior: Flickable.StopAtBounds
                         clip: true
                         function revealCurrent() {
-                            const tab = gmailTabs.children.find(child => child.index === gmailTabs.current);
+                            const tab = categoryTabs.children.find(child => child.index === categoryTabs.current);
                             if (!tab) return;
                             const target = Math.max(tab.x + tab.width - width, Math.min(contentX, tab.x));
                             contentX = Math.max(0, Math.min(contentWidth - width, target));
                         }
                         onWidthChanged: Qt.callLater(revealCurrent)
                         K.Tabs {
-                            id: gmailTabs
-                            objectName: "gmailCategoryTabs"
-                            labels: gmailCategoryBar.categories.map(category => category.label)
+                            id: categoryTabs
+                            objectName: "categoryTabs"
+                            labels: categoryBar.categories.map(category => category.label)
                             label: qsTr("Inbox categories")
-                            current: gmailCategoryBar.categories.findIndex(category => category.id === workspace.controller.activeGmailCategory)
-                            onCurrentChanged: gmailCategoryViewport.revealCurrent()
-                            onPicked: index => workspace.controller.act("gmailCategory", {value: gmailCategoryBar.categories[index].id})
+                            current: categoryBar.categories.findIndex(category => category.id === workspace.controller.activeCategory)
+                            onCurrentChanged: categoryViewport.revealCurrent()
+                            onPicked: index => workspace.controller.act("category", {value: categoryBar.categories[index].id})
                         }
                     }
 
@@ -484,7 +496,7 @@ FocusScope {
                     Layout.fillWidth: true
                     Layout.leftMargin: workspace.t.space.xxl
                     Layout.rightMargin: workspace.t.space.xxl
-                    Layout.topMargin: gmailCategoryBar.visible ? 0 : workspace.t.space.l
+                    Layout.topMargin: categoryBar.visible ? 0 : workspace.t.space.l
                     color: Qt.alpha(workspace.t.inkMain, workspace.t.wash.hover + 0.02)
                 }
                 Column {
@@ -842,6 +854,8 @@ FocusScope {
             id: reading
             readonly property real statusTop: workspace.t.height.header + workspace.t.space.xxl
             objectName: "readerPane"
+            HoverHandler { onHoveredChanged: if (hovered) workspace.usedPane = reading }
+            PointHandler { onActiveChanged: if (active) workspace.usedPane = reading }
             visible: !workspace.compact || workspace.compactReading
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -1015,7 +1029,8 @@ FocusScope {
                     : mailProgress.completed >= mailProgress.total ? qsTr("Finishing up…")
                     : qsTr("%L1 of %L2 messages removed.").arg(mailProgress.completed).arg(mailProgress.total))
                 : workspace.controller.firstImportInterrupted
-                    ? (workspace.controller.syncStatusByAccount[workspace.controller.firstImportAccount]?.googleSignInAgain
+                    ? (workspace.controller.syncStatusByAccount[workspace.controller.firstImportAccount]?.signInAgain
+                        && workspace.controller.accounts.find(account => account.id === workspace.controller.firstImportAccount)?.signIn === "google"
                         ? qsTr("Sign in to Google again to continue importing mail.")
                         : qsTr("Mail import paused. Tacit will retry automatically."))
                 : workspace.controller.waitingForImportedInbox ? qsTr("Opening your inbox…")
@@ -1170,6 +1185,29 @@ FocusScope {
                 });
         }
     }
+    // The column last used, by pointer, touch or keyboard: a notice stands at the foot of the column its action was
+    // taken in, centred on it, not on the window.
+    property Item usedPane: reading
+    readonly property Item focusPane: {
+        const item = Window.activeFocusItem;
+        return !item ? null : isInside(item, inbox) ? inbox : isInside(item, reading) ? reading : null;
+    }
+    function isInside(item, pane) {
+        for (let at = item; at; at = at.parent)
+            if (at === pane)
+                return true;
+        return false;
+    }
+    onFocusPaneChanged: if (focusPane) usedPane = focusPane
+    Item {
+        id: noticeColumn
+        objectName: "noticeColumn"
+        // Fixed when the notice shows, so it does not move under the pointer while it is up.
+        property Item pane: reading
+        readonly property Item shownPane: pane?.visible ? pane : inbox.visible && !reading.visible ? inbox : reading
+        x: shownPane.x          // the panes' row fills the workspace
+        width: shownPane.width
+        height: workspace.height
     K.Notice {
         id: notice
         objectName: "mailNotice"
@@ -1181,13 +1219,16 @@ FocusScope {
                 workspace.controller.act("clearNotice");
         }
     }
+    }
     Connections {
         target: workspace.controller
 
         function onDataChanged() {
-            if (workspace.controller.ui.notice && workspace.noticeText !== notice.text)
+            if (workspace.controller.ui.notice && workspace.noticeText !== notice.text) {
+                noticeColumn.pane = workspace.usedPane;
                 notice.show(workspace.noticeText, (workspace.controller.ui.undo || workspace.controller.undoAvailable
                     || workspace.controller.conversationUndoToken || workspace.controller.pendingUnsubscribe) ? qsTr("Undo") : "");
+            }
         }
     }
 }

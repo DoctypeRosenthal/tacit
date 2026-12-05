@@ -1399,10 +1399,18 @@ std::shared_ptr<litehtml::element> DocumentContainerPrivate::create_element(
     return {};
 }
 
+// A mail's media queries are answered for the width it is laid out at, as a browser window of that width would
+// answer them: a newsletter built to narrow to one column below 600 px stays at its full design in a wider reader,
+// and narrows in a narrow one. A computer screen in colour, with a pointer that hovers.
 void DocumentContainerPrivate::get_media_features(litehtml::media_features &media) const
 {
     media.type = mediaType;
-    qDebug(log) << "get_media_features";
+    media.width = media.device_width = m_clientRect.width();
+    media.height = media.device_height = m_clientRect.height();
+    media.color = 8;
+    media.resolution = 96;
+    media.hover = media.any_hover = litehtml::media_hover_hover;
+    media.pointer = media.any_pointer = litehtml::media_pointer_fine;
 }
 
 void DocumentContainerPrivate::on_mouse_event(const litehtml::element::ptr &el,
@@ -1434,6 +1442,7 @@ void DocumentContainer::setDocument(const QByteArray &data, DocumentContainerCon
         litehtml::estring(std::string(data.constData(), data.size()), litehtml::encoding::utf_8),
                                                          d.get(),
                                                          context->d->masterCss.toUtf8().constData());
+    d->m_mediaWidth = d->m_clientRect.width();
     d->buildIndex();
 }
 
@@ -1444,6 +1453,12 @@ void DocumentContainer::render(int width, int height)
         animation->rects.clear();
     if (!d->m_document)
         return;
+    // Laid out at another width, the media queries may answer otherwise (only the width is asked again: the height
+    // follows the scrolling viewport and no mail is laid out by it).
+    if (width != d->m_mediaWidth) {
+        d->m_mediaWidth = width;
+        d->m_document->media_changed();
+    }
     d->m_document->render(width);
     d->updateSelection();
 }

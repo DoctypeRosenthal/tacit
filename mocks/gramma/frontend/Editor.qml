@@ -19,6 +19,12 @@ Item {
     property real maximumWritingHeight: 480
     readonly property real labelWidth: t.space.page + t.space.s
     readonly property real labelGap: t.space.s
+    // An account as the From menu names it: "Work, lorenz@moss.example", or the address alone when the account is
+    // named by it.
+    function senderLabel(account) {
+        return account.name && account.name !== account.email ? qsTr("%1, %2").arg(account.name).arg(account.email)
+            : account.email;
+    }
     signal bodyEdited()
     signal insertionFinished(Item input)
     signal attachRequested()
@@ -75,19 +81,31 @@ Item {
             RowLayout {
                 Layout.fillWidth:true;spacing:editor.labelGap
                 id: fromRow
-                Label {text:qsTr("From")}
+                Label {id: fromLabel; text:qsTr("From")}
                 GrammaMenuButton {
+                    id: fromButton
                     objectName: "draftFrom"
                     Layout.leftMargin: -editor.t.space.m
+                    // A long sender would widen the fields past the panel: it gives way, then it is cut.
+                    Layout.minimumWidth: 0
+                    Layout.maximumWidth: implicitWidth
+                    Layout.fillWidth: true
+                    clip: true
+                    // The account's name and address while they fit beside the reply mode, else the name alone.
+                    readonly property real room: content.width - editor.labelWidth
+                        - (replyModeButton.visible ? replyModeButton.implicitWidth : 0) - 2 * editor.labelGap + editor.t.space.m
                     text: {
                         const account = editor.senderAccounts.find(entry => (entry.id || entry.name) === (editor.draft?.backendAccount || editor.draft?.account));
                         if (!account)
                             return "";
+                        const whole = editor.senderLabel(account);
                         return editor.width < editor.t.width.panel + editor.t.space.page
-                            ? account.name : qsTr("%1, %2").arg(account.name).arg(account.email);
+                            || senderWords.advanceWidth(whole) + 42 > room ? (account.name || account.email) : whole;
                     }
+                    K.TacitText { id: senderFace; visible: false }      // the face the button sets its words in
+                    FontMetrics { id: senderWords; font: senderFace.font }
                     items: editor.senderAccounts.map(account => ({
-                        label: qsTr("%1, %2").arg(account.name).arg(account.email),
+                        label: editor.senderLabel(account),
                         checked: (account.id || account.name) === (editor.draft?.backendAccount || editor.draft?.account)
                     }))
                     onPicked: index => {
@@ -97,6 +115,7 @@ Item {
                 }
                 Item { Layout.fillWidth: true }
                 GrammaMenuButton {
+                    id: replyModeButton
                     visible: !editor.newMessage
                     text: items.find(item => item.mode === editor.draft?.mode)?.label ?? qsTr("Reply")
                     items: [{label: qsTr("Reply"), mode: "Reply"}]

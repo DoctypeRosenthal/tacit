@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 const (
@@ -263,4 +264,29 @@ func (s *Store) finishInternetRemoval(ctx context.Context, account string) error
 		return err
 	}
 	return tx.Commit()
+}
+
+// describe says what an account can do and where it stands, so the UI reads that and never the provider.
+func describe(a *Account) {
+	switch a.Provider {
+	case OfflineIMAP:
+		a.State = "signed_out"
+	case stoppingIMAP:
+		a.State = "stopping"
+	case removingIMAP:
+		a.State = "removing"
+	}
+	switch {
+	case a.CategoryProvider == "gmail":
+		a.SignIn = "google"
+	case a.Provider == ManagedJMAP:
+		a.SignIn = "fastmail"
+	case a.Provider == ManagedIMAP || a.State != "":
+		a.SignIn = "password"
+	}
+	a.AtProvider = a.Provider == ManagedIMAP || a.Provider == ManagedJMAP || a.Provider == "imap-smtp" || a.State != ""
+	a.ProviderSignature = a.Provider == ManagedJMAP
+	if a.CategoryProvider == "gmail" {
+		a.Categories = slices.Clone(inboxCategories)
+	}
 }

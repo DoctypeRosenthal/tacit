@@ -59,6 +59,9 @@ type Message struct {
 	Important           bool          `json:"important,omitempty"`
 	Importance          string        `json:"importance,omitempty"`
 	GmailLabels         []string      `json:"gmail_labels,omitempty"`
+	// Category and SentCopy are said to the UI by Present, from the provider's own marks; never stored.
+	Category string `json:"category,omitempty"`
+	SentCopy bool   `json:"sent_copy,omitempty"`
 	GmailHistoryID      string        `json:"gmail_history_id,omitempty"`
 	Automated           bool          `json:"automated,omitempty"`
 	// ToSelf marks mail the sender also addressed to themselves: it arrives as well as being sent.
@@ -93,7 +96,19 @@ type Message struct {
 	Headers []HeaderField `json:"-"`
 }
 type Account struct {
-	CategoryProvider  string      `json:"category_provider,omitempty"`
+	// CategoryProvider names whose inbox categories the account's mail carries ("gmail"); internal, the UI reads
+	// Categories.
+	CategoryProvider string `json:"-"`
+	// What the account can do and where it stands, for the UI: filled in by describe when accounts are read, so the
+	// UI never reads the provider. SignIn is how the person signs in again ("google", "fastmail", "password"); State is
+	// "signed_out", "stopping" or "removing" while the account is not syncing; AtProvider says its mail lives at a
+	// provider; ProviderSignature says the provider tells the signature set up there; Categories are the inbox
+	// categories its mail is sorted into.
+	SignIn            string      `json:"sign_in,omitempty"`
+	State             string      `json:"state,omitempty"`
+	AtProvider        bool        `json:"at_provider,omitempty"`
+	ProviderSignature bool        `json:"provider_signature,omitempty"`
+	Categories        []string    `json:"categories,omitempty"`
 	SyncSnapshot      *SyncResult `json:"sync_snapshot,omitempty"`
 	RecentImportReady bool        `json:"recent_import_ready,omitempty"`
 	ImportPending     bool        `json:"import_pending,omitempty"`
@@ -138,8 +153,8 @@ type SyncResult struct {
 	HasMore           bool              `json:"has_more"`
 }
 type Job struct {
-	SentAt    string  `json:"sent_at,omitempty"`
-	UndoUntil int64   `json:"undo_until,omitempty"`
+	SentAt    string `json:"sent_at,omitempty"`
+	UndoUntil int64  `json:"undo_until,omitempty"`
 	ID        string  `json:"id"`
 	MessageID string  `json:"message_id"`
 	Key       string  `json:"idempotency_key"`

@@ -13,13 +13,13 @@ func TestGmailCategoryParameter(t *testing.T) {
 	if _, err := s.CacheBatch(context.Background(), "work", backend.Batch{Cursor: "category-http", Messages: []backend.Message{m}}); err != nil {
 		t.Fatal(err)
 	}
-	page := decode[backend.ViewPage](t, request(t, h, "GET", "/v1/messages?view=1&mailbox=Inbox&gmail_category=CATEGORY_PROMOTIONS", nil, 200))
+	page := decode[backend.ViewPage](t, request(t, h, "GET", "/v1/messages?view=1&mailbox=Inbox&category=promotions", nil, 200))
 	if page.Total != 1 || page.Messages[0].RemoteID != m.RemoteID {
 		t.Fatal("category parameter not applied")
 	}
-	page = decode[backend.ViewPage](t, request(t, h, "GET", "/v1/messages?view=1&mailbox=Inbox&gmail_category=CATEGORY_PERSONAL", nil, 200))
+	page = decode[backend.ViewPage](t, request(t, h, "GET", "/v1/messages?view=1&mailbox=Inbox&category=personal", nil, 200))
 	if page.Total != 0 {
 		t.Fatal("non-Gmail messages included in Primary")
 	}
-	request(t, h, "GET", "/v1/messages?view=1&mailbox=Inbox&gmail_category=invalid", nil, 400)
+	request(t, h, "GET", "/v1/messages?view=1&mailbox=Inbox&category=invalid", nil, 400)
 }

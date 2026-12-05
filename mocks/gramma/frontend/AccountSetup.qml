@@ -10,8 +10,7 @@ Item {
     readonly property var t: K.Kit.tokens
     readonly property real columnWidth: Math.max(0, Math.min(width - t.space.xl * 2, 560,
         Math.max(t.width.panel, Math.round(width / 3))))
-    readonly property bool canReturnToMail: controller.accounts.some(account =>
-        !["offline-imap", "stopping-imap", "removing-imap"].includes(account.provider))
+    readonly property bool canReturnToMail: controller.accounts.some(account => !account.state)
     property string internetProvider: ""
     readonly property bool addingInternetAccount: internetProvider !== ""
     property string oauthProvider: ""

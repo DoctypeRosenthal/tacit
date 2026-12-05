@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import Tacit.Kit as K
 import ".." as Mail
 
@@ -31,6 +32,8 @@ FocusScope {
         objectName: "mailScene"
         anchors.fill: parent
         mailboxClient: previewMailbox
+        // writableLocation is already a file URL.
+        settingsFile: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/tacit/gramma-settings.ini"
     }
 
     function snapshot() { return JSON.stringify(scene.controller.ui); }

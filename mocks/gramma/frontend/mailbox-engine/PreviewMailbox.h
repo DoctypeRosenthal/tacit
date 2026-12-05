@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -94,7 +95,7 @@ private:
         requestDocument("POST", "/v1/sync", {{"account_id", account}},
             [this, account, initial](const QJsonDocument &document, bool ok) {
                 const auto snapshot = document.object();
-                ok = ok && !snapshot.value("google_sign_in_again").toBool() && !snapshot.value("fastmail_sign_in_again").toBool();
+                ok = ok && !snapshot.value("sign_in_again").toBool();
                 if (!ok || !snapshot.value("has_more").toBool())
                     emit accountSyncStatus(account, snapshot.toVariantMap(), ok);
                 if (ok && document.isObject()) {
@@ -128,8 +129,7 @@ private:
                     emit mailboxInvalidated();
                 emit accountSyncStatus(account, snapshot.toVariantMap(), imported);
                 emit inboxSyncFinished(account, imported);
-                if (!imported && !snapshot.value("google_sign_in_again").toBool()
-                    && !snapshot.value("fastmail_sign_in_again").toBool()) {
+                if (!imported && !snapshot.value("sign_in_again").toBool()) {
                     QTimer::singleShot(5000, this, [this, account] {
                         if (syncingAccounts.contains(account))
                             importInbox(account);
@@ -216,8 +216,8 @@ public:
                 QSet<QString> active;
                 for (const auto &entry : document.array()) {
                     const auto account = entry.toObject();
-                    const auto provider = account.value("provider").toString();
-                    if (provider == "managed-imap" || provider == "imap-smtp" || provider == "managed-jmap")
+                    // An account at a provider syncs while it is not signed out or being removed.
+                    if (account.value("at_provider").toBool() && account.value("state").toString().isEmpty())
                         active.insert(account.value("id").toString());
                 }
                 syncingAccounts.intersect(active);
@@ -245,6 +245,15 @@ public:
         requestJson("GET", "/v1/accounts/" + encode(account) + "/disconnect", {},
             [this, account](const QJsonObject &result, bool ok) {
                 emit disconnectSummaryLoaded(account, result.toVariantMap(), ok);
+            });
+    }
+
+    // The signature set up at the provider (Gmail, Fastmail), as plain text; empty where there is none.
+    Q_INVOKABLE void loadProviderSignature(const QString &account)
+    {
+        requestJson("GET", "/v1/accounts/" + encode(account) + "/signature", {},
+            [this, account](const QJsonObject &result, bool ok) {
+                emit providerSignatureLoaded(account, result.value("signature").toString(), ok);
             });
     }
 
@@ -286,13 +295,13 @@ public:
     }
 
     Q_INVOKABLE void loadMailboxView(const QString &account, const QString &mailbox,
-                                      const QString &filter, const QString &sort, int revision, const QString &selectedId = {}, const QString &gmailCategory = {})
+                                      const QString &filter, const QString &sort, int revision, const QString &selectedId = {}, const QString &category = {})
     {
         latestMailboxRevision = revision;
         const auto route = QStringLiteral("/v1/messages?view=1&account_id=") + encode(account)
             + "&mailbox=" + encode(mailbox) + "&filter=" + encode(filter) + "&sort=" + encode(sort)
             + "&locale=" + encode(QLocale().bcp47Name()) + "&selected_id=" + encode(selectedId)
-            + "&gmail_category=" + encode(gmailCategory);
+            + "&category=" + encode(category);
         loadPages(route, {}, [this, revision](const QVariantList &messages, bool ok) {
             emit mailboxLoaded(revision, messages, ok);
         }, [this, revision](const QVariantList &messages) {
@@ -425,7 +434,8 @@ public:
 
     Q_INVOKABLE void sendDraft(const QString &id, int undoSeconds)
     {
-        requestJson("POST", "/v1/send", {{"draft_id", id}, {"idempotency_key", QUuid::createUuid().toString()}, {"undo_seconds", undoSeconds}},
+        requestJson("POST", "/v1/send", {{"draft_id", id}, {"idempotency_key", QUuid::createUuid().toString()},
+            {"undo_seconds", undoSeconds}},
             [this, id](const QJsonObject &job, bool ok) {
                 const auto jobId = job.value("id").toString();
                 if (!ok || jobId.isEmpty()) {
@@ -742,8 +752,13 @@ private:
                 }
                 publishJob(job.toVariantMap());
                 const auto state = job.value("state").toString();
+                // Mail held until a later time is asked about again near it, at most a minute apart, not every quarter
+                // second.
+                const auto wait = state == "queued"
+                    ? qBound(qint64(250), qint64(job.value("undo_until").toDouble()) - QDateTime::currentMSecsSinceEpoch(), qint64(60000))
+                    : qint64(250);
                 if (state == "queued" || state == "sending")
-                    QTimer::singleShot(250, this, [this, id] { pollJob(id); });
+                    QTimer::singleShot(int(wait), this, [this, id] { pollJob(id); });
                 else {
                     emit mailboxInvalidated();
                 }
@@ -895,6 +910,7 @@ signals:
     void accountFoldersSaved(const QString &account, const QVariantMap &settings, bool ok);
     void internetAccountConnected(bool connected, const QString &error, const QString &account);
     void disconnectSummaryLoaded(const QString &account, const QVariantMap &summary, bool ok);
+    void providerSignatureLoaded(const QString &account, const QString &signature, bool ok);
     void internetAccountDisconnected(const QString &account, bool removed, bool ok);
     void internetAccountRemovalProgress(const QString &account, int removed, int total);
     void conversationTrashed(const QString &token);

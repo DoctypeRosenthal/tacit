@@ -1,0 +1,19 @@
+# Design council
+
+A way to review a surface from screenshots alone: three independent reviewers (Opus, Sonnet and Haiku, as subagents
+that see only the pictures and the brief) score it and list problems, most important first. One change is made per
+round, the screens are taken again, and the round's scores go in the commit message ("round 13: Opus 7, ...").
+
+- `shoot.sh <folder> [language]` renders screens 01 to 03 (the day-and-time chooser as it opens, while a day is
+  typed, a day that has passed) over the wallpaper, under the notch. Check every screen yourself before a round.
+- `shoot-settings.sh <folder> [language]` renders the Settings screens 01 to 12 (as it opens, two menus, a signature
+  being edited, an account opened, one to sign in again, removing an account, a folder not found and its
+  menu, a new app password, a local copy kept, a narrow window), with two accounts at a provider as on Tacit; `brief-settings.md` is their brief.
+- `crop.sh <folder>` adds close-ups at twice the size in `<folder>/crops`.
+- `brief-picker.md` is the brief for the day-and-time chooser. Give a reviewer the brief and the folder, nothing else.
+- `later/` keeps the record of Later and Send later, which have been taken out of the app: the brief for their
+  screens (`brief-screens.md`), and the written concept for Later, Send later and Remind me with the brief its
+  reviewers had (`concept.md`, `brief.md`).
+
+Keep the folders of rounds outside the repository. The screens use the synthetic fixture in
+`frontend/tests/fixtures/mailbox.js`; its day names ("Monday", "Yesterday") are fixed English strings.

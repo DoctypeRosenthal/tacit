@@ -123,6 +123,8 @@ Item {
                     + "img{max-width:100%}a{color:" + view.t.accent + "}"
                     + "[data-tacit-quoted-history]{display:" + (view.quotedHistoryExpanded ? "block" : "none")
                     + " !important;padding-left:" + (view.documentData.quoteInset ?? view.t.space.m) + "px"
+                    // As much room under the quote, to the end of its line, as above it from the start of its line.
+                    + ";padding-bottom:" + Math.max(0, (view.documentData.quoteEndGap ?? 0) - view.fallbackPadding) + "px"
                     + "}[data-tacit-quoted-history] blockquote{margin-left:0;padding-left:" + view.t.space.m
                     + "px;border-left:1px solid " + rgba + "}"
                     + "[data-tacit-quoted-history]>blockquote{margin-left:0 !important;padding-left:0;border-left:0}</style>";

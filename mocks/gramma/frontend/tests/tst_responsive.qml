@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Gramma.Mailbox
 import Tacit.Kit as K
 import ".." as Mail
 import "fixtures/mailbox.js" as Fixture
@@ -8,8 +9,31 @@ import "../mail-store.js" as Store
 Item {
     id:fixture
     width:1720;height:972
+    MailLanguage {id:language}
     Mail.WorkspaceSession {id:state; reduceAction: Fixture.reduce; queryRows: Fixture.results}
     Mail.Workspace {id:workspace;anchors.fill:parent;controller:state}
+    Component {
+        id: clientComponent
+        QtObject {
+            property var calls: []
+            property var sent: []
+            signal mailboxInvalidated()
+            signal threadLoaded(int revision, var messages, bool ok)
+            signal mailboxLoaded(int revision, var messages, bool ok)
+            signal draftSaved(string localId, string remoteId)
+            signal outboxChanged(var job)
+            signal sendRejected(string draftId)
+            signal failed()
+            function loadAccounts() {}
+            function loadThread(account, conversation, revision) {}
+            function loadDrafts(account, revision) {}
+            function loadMailboxCounts(revision) {}
+            function imagePolicy(id, policy, revision) {}
+            function saveDraft(localId, remoteId, draft) {}
+            function sendDraft(id, undoSeconds) { sent = sent.concat([{id}]); }
+        }
+    }
+
     TestCase {
         name:"MailResponsive"
         when:windowShown
@@ -63,6 +87,42 @@ Item {
             compare(item("readingScroll").contentY,0);
             inside(item("draftFrom"));inside(item("draftTo"));inside(item("draftSubject"));
         }
+        function test_aLongSenderStaysInsideThePanel_data(){return [
+            {tag:"named by its address",name:"a.very.long.address.for.testing@mail.example",email:"a.very.long.address.for.testing@mail.example"},
+            {tag:"long name and address",name:"A very long account name for testing the From line",email:"a.very.long.address.for.testing@mail.example"}
+        ];}
+        function test_aLongSenderStaysInsideThePanel(row){
+            const data=Fixture.initial("read");
+            data.accounts=data.accounts.map(account=>Object.assign({},account,{name:row.name,email:row.email}));
+            data.accounts=[data.accounts[0]];
+            state.data=data;wait(40);
+            fixture.width=1024;fixture.height=768;wait(60);
+            state.act("new");wait(80);
+            const from=item("draftFrom"), editor=item("mailEditor");
+            if(row.name===row.email)compare(from.text,row.email,"an account named by its address says it once");
+            verify(from.mapToItem(editor,from.width,0).x<=editor.width-editor.panelPadding+1,"The sender ends inside the panel");
+            const to=item("draftTo");
+            verify(to.mapToItem(editor,to.width,0).x<=editor.width-editor.panelPadding+1,"The fields keep the panel's width");
+        }
+        // German words are long enough to put the send actions on a line of their own.
+        function test_sendActionsKeepRightOnTheirOwnLine(){
+            const data=Fixture.initial("read");
+            data.settings=Object.assign({},data.settings,{agentDrafts:true});
+            state.data=data;language.select("de");wait(40);
+            // With a mail client, Draft with agent joins the footer.
+            state.mailboxClient=createTemporaryObject(clientComponent,this);wait(40);
+            let ownLine=false;
+            for(const width of [560,720,820,1024,1280,1720]){
+                fixture.width=width;fixture.height=900;wait(60);
+                state.act("new");wait(80);
+                const footer=item("editorFooter"), send=item("sendDraft");
+                ownLine=ownLine||item("editorFooterActions").columns===1;
+                const right=send.mapToItem(footer,send.width,0).x;
+                verify(Math.abs(right-footer.width)<=1,"Send ends at the footer's right edge at "+width+" px: "+right+" of "+footer.width);
+            }
+            language.select("en");state.mailboxClient=null;
+            verify(ownLine,"some width puts the send actions on their own line");
+        }
         function test_narrowSettingsAndSetup(){
             fixture.width=560;fixture.height=600;state.act("settings");wait(60);
             var columns=item("settingsColumns"), scroll=item("settingsScroll");
@@ -87,10 +147,10 @@ Item {
                 compare(label.mapToItem(workspace,0,0).x,left);
                 compare(row.width,content.width);
             }
-            const account={id:"personal",name:"Personal",email:"mail@example.test",provider:"managed-imap"};
+            const account={id:"personal",name:"Personal",email:"mail@example.test",signIn:"password",atProvider:true};
             state.data=Object.assign({},state.data,{accounts:[account]});
             tryCompare(back,"visible",true);
-            state.data=Object.assign({},state.data,{accounts:[Object.assign({},account,{provider:"offline-imap"})]});
+            state.data=Object.assign({},state.data,{accounts:[Object.assign({},account,{state:"signed_out"})]});
             tryCompare(back,"visible",false);
         }
         function test_setupProviderHover(){

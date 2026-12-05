@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/emersion/go-sasl"
 )
@@ -292,5 +294,18 @@ func (p *InternetProvider) authenticateIMAP(client *imapclient.Client) error {
 	if p.accessToken != "" {
 		return client.Authenticate(xoauth2Client{p.Username, p.accessToken})
 	}
-	return client.Login(p.Username, p.Password).Wait()
+	if err := client.Login(p.Username, p.Password).Wait(); err != nil {
+		if passwordRejected(err) {
+			return fmt.Errorf("%w: %v", ErrPasswordSignInAgain, err)
+		}
+		return err
+	}
+	return nil
+}
+
+// passwordRejected says whether a LOGIN failed because the server refused the password: its NO answer, unless the
+// server said it is unavailable for now. A connection that broke or timed out is no answer at all.
+func passwordRejected(err error) bool {
+	var answer *imap.Error
+	return errors.As(err, &answer) && answer.Type == imap.StatusResponseTypeNo && answer.Code != imap.ResponseCodeUnavailable
 }

@@ -212,6 +212,8 @@ public: // document_container API
     Index m_index;
     QString m_baseUrl;
     QRect m_clientRect;
+    // The width the document's media queries were last answered for; -1 before it has a document.
+    int m_mediaWidth = -1;
     QPoint m_scrollPosition;
     QString m_caption;
     QFont m_defaultFont = QFont(sansSerifFont(), 16);

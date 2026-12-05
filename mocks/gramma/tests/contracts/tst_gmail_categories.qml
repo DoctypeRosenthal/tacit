@@ -17,7 +17,7 @@ Item {
             return reply[1];
         }
         function test_allFourCategoriesLoadBeyondFirstPage() {
-            for (const category of ["CATEGORY_PERSONAL", "CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES"]) {
+            for (const category of ["personal", "promotions", "social", "updates"]) {
                 const ticket = ++revision;
                 pages.clear();
                 testMailbox.loadMailboxView("category-pages", "Inbox", "All mail", "Newest first", ticket, "", category);
@@ -26,15 +26,15 @@ Item {
                 verify(reply[2]);
                 compare(reply[1].length, 105);
                 compare(new Set(reply[1].map(row => row.id)).size, 105);
-                verify(reply[1].every(row => row.gmail_labels.includes(category)));
+                verify(reply[1].every(row => row.category === category));
             }
         }
         function test_categoryParameterReachesRealGrammad() {
             const promotion = "category-transport-promotion";
             const primary = "category-transport-primary";
-            compare(query("CATEGORY_PROMOTIONS").map(row => row.id).join(","), promotion);
-            compare(query("CATEGORY_PERSONAL").map(row => row.id).join(","), primary);
-            compare(query("CATEGORY_SOCIAL").length, 0);
+            compare(query("promotions").map(row => row.id).join(","), promotion);
+            compare(query("personal").map(row => row.id).join(","), primary);
+            compare(query("social").length, 0);
             const all = query("");
             verify(all.some(row => row.id === promotion)); verify(all.some(row => row.id === primary));
         }

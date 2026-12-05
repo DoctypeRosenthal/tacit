@@ -25,13 +25,15 @@
 - Nichts öffnet sich unter einem vorbeiziehenden Zeiger. Große Dinge landen und stehen (arrive 300 ms, leave 200 ms); Tastaturauswahl springt.
 - Jede Zeigeraktion hat eine Taste; Fokusring erst nach Tastendruck. Motion über `Kit.ms(...)`, damit reduced motion greift.
 
-## Stand und offene Auffälligkeiten (Onboarding 2026-12-02)
+## Stand und offene Punkte (2026-12-05)
 
-- Baseline: node-Tests 9/9 grün. Go-, QML- und Integrationstests wurden noch nicht auf diesem Mac geprüft: zuerst alle Checks laufen lassen und die Ausgangslage festhalten.
-- `README.md` beschreibt noch den reinen Design-Mock („nothing sends mail“) — veraltet.
-- `backend/API.md` fehlen viele Routen (OAuth, Ordner, Image-Policy/-Consent, Counts, Conversation-Trash + Undo, Agent-Draft, Address-Suggestions, `sync/wait`, `sync/import`, Reconnect/Disconnect).
-- `go.mod` verlangt Go 1.27.4, `backend/README.md` sagt „Go 1.23 or newer“.
+- Checks: node 15/15, QML 436/436 grün. `test_proxyProgressCountsOriginRequestsOnly` scheitert unter Last gelegentlich (flaky; einzeln grün).
+- Erledigt seit dem Onboarding: README, `backend/API.md` und Go-Version stimmen; `client_secret_*.json` und `backend/.env` sind gitignored.
+- Später, Später senden und Erinnerungen sind seit 2026-12-05 entfernt: Erinnerungen gehören in einen Kalender- oder To-do-Dienst (oder zum Agenten), der auf eine Mail oder einen Entwurf verweist und per Klick dorthin springt. Die Konzepte liegen in `tests/council/later/`. Datenbankschritt 10 entfernt ihre Tabellen.
+- Geblieben ist der Tag-und-Uhrzeit-Wähler (`frontend/TimeChooser.qml`, Test `tst_choose_time.qml`), derzeit ohne Verwendung, mit Datums- und Zeitfeldern für das Kit in `frontend/kit-pending/` (was ins Kit gehört und offene Kit-Punkte: `KIT-PR.md`). Notices stehen unter der zuletzt benutzten Spalte.
+- Design-Council: `tests/council/` (README dort). Wähler liegt bei etwa 7/10 (Runde 13). Offen fürs Kit: deaktivierter Slab, Slab-Höhe neben Feldern, Risk- vs. Accent-Ton. Offen zur Entscheidung: Wörter der Buttons, zweistellige Jahreszahl, Höhe der zweizeiligen Fehlerzeile.
+- Übersetzungen: `frontend/i18n/gramma_{de,hi,id}.ts` von Hand gepflegt; neue `qsTr`-Texte in alle drei eintragen. Nach Änderungen die Vorschau neu bauen (`frontend/mac-preview/run.sh`), sonst zeigt sie alte Texte.
+- Testdaten: das Fixture `frontend/tests/fixtures/mailbox.js` hat feste englische Tagesnamen („Monday“, „Yesterday“); echte Mails gehen über `threadDay` und sind übersetzt.
 - `frontend/kit-style/reference.patch` ändert Slab nur in der Mac-Vorschau; auf Tacit (installiertes Kit) sieht die App ohne Patch anders aus. Klären, ob das ins Kit gehört oder entfallen soll.
 - Anhänge über `QtQuick.Dialogs.FileDialog`: auf Tacit soll die Auswahl über das Portal in Tacits eigenem Files (Pinax) landen.
-- `client_secret_*.json` im gramma-Ordner und `backend/.env`: sicherstellen, dass beide gitignored sind und nie in Logs oder Fixtures landen.
-- Die nächsten Aufgaben (die letzten ~10 %) gibt Lorenz vor.
+- Die nächsten Aufgaben gibt Lorenz vor.

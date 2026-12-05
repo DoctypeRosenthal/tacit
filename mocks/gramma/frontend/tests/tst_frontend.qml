@@ -64,8 +64,8 @@ Item {
         function test_listShowsAccountOnlyWithMultipleSignedInAccounts() {
             const list = button("messageList");
             const message = state.rows[0];
-            const account = {name: message.account, email: "first@example.test", provider: "managed-imap"};
-            const second = {name: "Second account", email: "second@example.test", provider: "managed-imap"};
+            const account = {name: message.account, email: "first@example.test", signIn: "password", atProvider: true};
+            const second = {name: "Second account", email: "second@example.test", signIn: "password", atProvider: true};
             const row = list.view.itemAtIndex(0);
             verify(row !== null);
             const metadata = findChild(row, "messageListMetadata");
@@ -78,14 +78,13 @@ Item {
             state.data = Object.assign({}, state.data, {accounts: [account, second]});
             tryCompare(metadata, "text", withAccount);
             state.data = Object.assign({}, state.data, {
-                accounts: [account, Object.assign({}, second, {provider: "offline-imap"})]
+                accounts: [account, Object.assign({}, second, {state: "signed_out"})]
             });
             tryCompare(metadata, "text", withoutAccount);
         }
         function test_messageImportanceAndStarSymbols_data() {
             return [
                 {tag: "provider important", flags: {important: true}, important: true},
-                {tag: "gmail important", flags: {gmail_labels: ["IMPORTANT"]}, important: true},
                 {tag: "high importance", flags: {importance: "High"}, important: true},
                 {tag: "star only", flags: {flagged: true}, important: false},
                 {tag: "both symbols", flags: {important: true, flagged: true}, important: true},
@@ -153,7 +152,7 @@ Item {
         }
 
         function test_replyKeepsDraft(){click("replyAll");compare(state.ui.view,"draft");verify(state.draft.showCc);verify(button("archive").visible);verify(!findChild(workspace,"keepDraft"));state.act("select",{id:"studio"});state.act("select",{id:"mara"});compare(state.ui.view,"draft");}
-        function test_newMessageTyping(){click("newMessage");compare(state.ui.view,"compose");var to=button("draftTo");to.input.forceActiveFocus();keyClicks("anna.richter@example.net");compare(state.draft.to,"anna.richter@example.net");var body=button("draftBody");body.input.forceActiveFocus();keyClicks("A local message");compare(state.draft.body,"A local message");verify(state.canSend);click("sendDraft");compare(state.data.jobs.length,1);state.act("undoSend");compare(state.ui.view,"compose");compare(state.draft.body,"A local message");}
+        function test_newMessageTyping(){click("newMessage");compare(state.ui.view,"compose");var to=button("draftTo");to.input.forceActiveFocus();keyClicks("anna.richter@example.net");compare(state.draft.to,"anna.richter@example.net");var body=button("draftBody");body.input.forceActiveFocus();keyClicks("A local message");compare(state.draft.body,"A local message\n\nLorenz");verify(state.canSend);click("sendDraft");compare(state.data.jobs.length,1);state.act("undoSend");compare(state.ui.view,"compose");compare(state.draft.body,"A local message\n\nLorenz");}
         function test_recipientMenuLeavesComposerLayoutInPlace() {
             const row = Store.find(state.data, "anna");
             state.data = Store.upsertMessages(state.data, [Object.assign({}, row, {address: "anna@personal.test"})]);

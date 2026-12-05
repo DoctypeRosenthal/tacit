@@ -255,5 +255,21 @@ Item {
             compare(spy.count, 1);
             compare(String(spy.signalArguments[0][0]), "https://example.test/");
         }
+
+        // A newsletter that narrows to one column below 600 px keeps its full design in a wider reader, and narrows
+        // when the reader does: its media queries are asked at the width it is laid out at.
+        function test_mediaQueriesFollowTheLayoutWidth() {
+            const item = createTemporaryQmlObject('import QtQuick; import Gramma.Html; LiteHtmlItem {'
+                + ' width:700; height:300; layoutWidth:700; viewport:Qt.rect(0,0,700,300);'
+                + ' }', fixture);
+            item.html = '<style>body{margin:0}.page{height:50px}'
+                + '@media only screen and (max-width:600px){.page{height:200px!important}}</style>'
+                + '<div class="page">Newsletter</div>';
+            tryCompare(item, "documentHeight", 50);
+            item.layoutWidth = 400;
+            tryCompare(item, "documentHeight", 200, 1000, "narrow, it takes the narrow design");
+            item.layoutWidth = 700;
+            tryCompare(item, "documentHeight", 50, 1000, "and gives it up again");
+        }
     }
 }

@@ -34,10 +34,10 @@ Item {
             client.enabled = false; client.searches = []; client.folders = [];
             session.olderImports = ({});
             let data = Fixture.initial("read");
-            const rows = Fixture.results(data).map(row => Object.assign({}, row, {gmail: true, gmailLabels: ["INBOX", "CATEGORY_PERSONAL"]}));
-            data.accounts = data.accounts.map(account => Object.assign({}, account, {id: account.name, categoryProvider: "gmail"}));
+            const rows = Fixture.results(data).map(row => Object.assign({}, row, {category: "personal"}));
+            data.accounts = data.accounts.map(account => Object.assign({}, account, {id: account.name, categories: ["personal", "promotions", "social", "updates"]}));
             data.ui.rail = true;
-            session.data = Store.replaceBackendView(data, rows, Store.backendViewKey("Inbox", "All accounts", "All mail", "Newest first", "CATEGORY_PERSONAL"));
+            session.data = Store.replaceBackendView(data, rows, Store.backendViewKey("Inbox", "All accounts", "All mail", "Newest first", "personal"));
             session.searchQuery.client = client;
             session.searchQuery.loading = false; session.searchQuery.error = ""; session.searchQuery.refreshPending = false;
             session.folderQuery.client = client;
@@ -104,7 +104,7 @@ Item {
         function test_emptyCategoryNamesCategoryNotWholeInbox() {
             const total = session.count("Inbox", "All accounts", false), selected = session.ui.selected;
             client.enabled = true;
-            session.act("gmailCategory", {value: "CATEGORY_PROMOTIONS"});
+            session.act("category", {value: "promotions"});
             tryVerify(() => client.folders.length === 1);
             client.mailboxLoaded(session.folderQuery.revision, [], true);
             const status = item("mailListState");

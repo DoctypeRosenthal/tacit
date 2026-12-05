@@ -22,6 +22,9 @@ var (
 	ErrIMAPSetup       = errors.New("imap_setup_failed")
 	ErrSMTPSetup       = errors.New("smtp_setup_failed")
 	ErrCredentialStore = errors.New("credential_store_failed")
+	// ErrPasswordSignInAgain: the IMAP server refused the account's password. A network or server failure is never
+	// this; it is retried as it is.
+	ErrPasswordSignInAgain = errors.New("password_sign_in_again")
 )
 
 type InternetAccountSettings struct {

@@ -4,7 +4,7 @@ function message(id, from, subject, body, account, day, time, unread) {
     return {id:id, from:from, address:from.toLowerCase().replace(/[^a-z]/g, ".")+"@example.com", subject:subject, body:body, account:account, day:day, time:time, unread:!!unread, starred:false, folder:"Inbox", files:[], replies:[], generated:false};
 }
 function emptyMailbox() {
-    var s={records:{},mailboxIds:[],accounts:[],drafts:[],jobs:[],sequence:0,settings:{agentDrafts:true,agentSort:false,agentScope:"Work only",undoSeconds:10,workSignature:"Lorenz\nMoss Studio",personalSignature:"Lorenz",pictures:"Ask first",notifications:"From people only",reducedMotion:false},ui:{view:"read",selected:"",folder:"Inbox",account:"All accounts",rail:false,query:"",searching:false,filter:"All mail",searchFilter:"All mail",gmailCategory:"",sort:"Newest first",draftId:"",notice:"",undo:null,notification:false,provider:"",providerEmail:"",imported:0,online:true,attachment:null},now:0};
+    var s={records:{},mailboxIds:[],accounts:[],drafts:[],jobs:[],sequence:0,settings:{agentDrafts:true,agentSort:false,agentScope:"All accounts",undoSeconds:10,signatures:{Personal:"Lorenz",Work:"Lorenz\nMoss Studio"},pictures:"Ask first",notifications:"From people only",reducedMotion:false},ui:{view:"read",selected:"",folder:"Inbox",account:"All accounts",rail:false,query:"",searching:false,filter:"All mail",searchFilter:"All mail",category:"",sort:"Newest first",draftId:"",notice:"",undo:null,notification:false,provider:"",providerEmail:"",imported:0,online:true,attachment:null},now:0};
     return s;
 }
 // Lists store membership only; every view resolves the same message record.
@@ -55,9 +55,9 @@ function replaceSearchRows(state, rows, query, complete = true) {
             selectedId: current(state)?.id ?? "", complete}
     }));
 }
-function backendViewKey(folder, account, filter, sort, gmailCategory = "") {
+function backendViewKey(folder, account, filter, sort, category = "") {
     const key = [folder, account === "All accounts" ? "" : account, filter, sort].join("\u001f");
-    return gmailCategory ? key + "\u001f" + gmailCategory : key;
+    return category ? key + "\u001f" + category : key;
 }
 function backendViewIds(views, selectedId) {
     const ids = new Set();
@@ -179,14 +179,15 @@ function mailboxRows(accounts, messages, pendingSends = {}) {
                 row.status = pendingSends[entry.id];
             else if (entry.mailbox === "Sent" && entry.reply_source_id)
                 row.status = "sent";
-            row.gmailLabels = entry.gmail_labels || [];
-            row.gmail = String(entry.remote_id || "").startsWith("gmail:") || row.gmailLabels.length > 0;
-            row.gmailSent = row.folder === "Inbox" && !!entry.gmail_labels?.includes("SENT");
+            // The inbox category the provider sorted it into, and whether it is a copy of sent mail the provider
+            // filed in the inbox.
+            row.category = entry.category || "";
+            row.sentCopy = !!entry.sent_copy;
             // Mail to oneself is sent and arrives: it stays in the inbox as well.
             row.toSelf = !!entry.to_self;
             row.trashOrigin = entry.trash_origin || "Inbox";
-            row.starred = !!entry.flagged || !!entry.gmail_labels?.includes("STARRED");
-            row.important = !!entry.important || !!entry.gmail_labels?.includes("IMPORTANT")
+            row.starred = !!entry.flagged;
+            row.important = !!entry.important
                 || String(entry.importance || "").trim().toLowerCase() === "high";
             // How the list that sent it can be left, and whether it was left here already.
             row.unsubscribe = entry.unsubscribe ? {list: entry.unsubscribe.list,
@@ -227,8 +228,11 @@ function makeDraft(s,conversation,mode,agent,sourceId){
     const sender = connected.find(item => (item.id || item.name) === (thread ? accountKey(thread) : s.ui.account))
         || (!thread && s.ui.account === "All accounts" ? connected.find(item => item.id === "personal") || connected[0] : null);
     if (sender) account = sender.name;
-    var signature=account==="Work"?s.settings.workSignature:s.settings.personalSignature;
-    return {id:"draft-"+(++s.sequence),conversation:conversation,sourceId:sourceId||"",mode:mode,account:account,backendAccount:sender?.id || thread?.backendAccount,to:m&&mode!=="Forward"?(m.replyAddress ?? m.address):"",cc:m&&mode==="Reply all"?(m.cc||""):"",bcc:"",showCc:mode==="Reply all",showBcc:false,subject:m?(mode==="Forward"?"Fwd: ":"Re: ")+thread.subject:"",body:agent&&m?(m.id==="mara"?"Hi Mara,\n\nThanks, this reads well. Two notes on the header: the sender and the date could share one line, and the attachment should sit right under the text it belongs to.\n\nI will send the rest by Wednesday, a day before your Thursday deadline.\n\n"+signature:"Hi "+m.from.split(" ")[0]+",\n\nThank you for your message. I will get back to you shortly.\n\n"+signature):mode==="Forward"&&m?"\n\n"+forwardHeader(m,thread)+m.body:"",files:mode==="Forward"&&m?forwardedFiles(m,thread):[],agent:!!agent,edited:false};
+    // Each account its own signature, by its id (the preview's accounts by their names); it stands under the room
+    // left for the person's words, above a forwarded message.
+    var signature=signatureFor(s,sender ? (sender.id || sender.name) : account);
+    var own=signature?"\n\n"+signature:"";
+    return {id:"draft-"+(++s.sequence),conversation:conversation,sourceId:sourceId||"",mode:mode,account:account,backendAccount:sender?.id || thread?.backendAccount,to:m&&mode!=="Forward"?(m.replyAddress ?? m.address):"",cc:m&&mode==="Reply all"?(m.cc||""):"",bcc:"",showCc:mode==="Reply all",showBcc:false,subject:m?(mode==="Forward"?"Fwd: ":"Re: ")+thread.subject:"",body:agent&&m?(m.id==="mara"?"Hi Mara,\n\nThanks, this reads well. Two notes on the header: the sender and the date could share one line, and the attachment should sit right under the text it belongs to.\n\nI will send the rest by Wednesday, a day before your Thursday deadline.\n\n"+signature:"Hi "+m.from.split(" ")[0]+",\n\nThank you for your message. I will get back to you shortly.\n\n"+signature):mode==="Forward"&&m?own+"\n\n"+forwardHeader(m,thread)+m.body:own,files:mode==="Forward"&&m?forwardedFiles(m,thread):[],agent:!!agent,edited:false};
 }
 function emails(value){return String(value||"").split(/[,;]/).map(function(v){return v.trim();}).filter(Boolean);}
 function validRecipients(value){var all=emails(value);return all.length>0&&all.every(function(v){return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v);});}
@@ -236,8 +240,8 @@ function canSend(d){return !!d&&validRecipients(d.to)&&(!d.cc||validRecipients(d
 function matchesFolder(row, folder, account, filter) {
     if (account && account !== "All accounts" && accountKey(row) !== account) return false;
     if (folder === "Starred") { if (!row.starred || row.folder === "Trash") return false; }
-    else if (folder === "Sent") { if (row.folder !== "Sent" && !row.gmailSent) return false; }
-    else if (row.folder !== folder || folder === "Inbox" && row.gmailSent && !row.toSelf) return false;
+    else if (folder === "Sent") { if (row.folder !== "Sent" && !row.sentCopy) return false; }
+    else if (row.folder !== folder || folder === "Inbox" && row.sentCopy && !row.toSelf) return false;
     return !(filter === "Unread" && !row.unread) && !(filter === "Starred" && !row.starred)
         && !(filter === "With attachments" && !row.files.length);
 }
@@ -251,12 +255,8 @@ function draftRows(state) {
             subject: draft.subject, body: draft.body, account: draft.account,
             day: "Drafts", time: "Not sent", unread: false, files: draft.files}));
 }
-function matchesGmailCategory(row, category) {
-    if (!category) return true;
-    if (!row.gmail) return false;
-    const labels = row.gmailLabels || [];
-    return labels.includes(category) || category === "CATEGORY_PERSONAL"
-        && !labels.some(label => ["CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES", "CATEGORY_FORUMS"].includes(label));
+function matchesCategory(row, category) {
+    return !category || row.category === category;
 }
 function results(state) {
     if (state.ui.searching)
@@ -265,12 +265,12 @@ function results(state) {
                 || state.ui.searchFilter === "With attachments" && row.files.length > 0));
     if (state.ui.folder === "Drafts") return draftRows(state);
     const {folder, account, filter, sort} = state.ui;
-    const view = state.backendViews?.[backendViewKey(folder, account, filter, sort, state.ui.gmailCategory || "")];
+    const view = state.backendViews?.[backendViewKey(folder, account, filter, sort, state.ui.category || "")];
     if (!view) {
         const selected = current(state);
-        return selected && matchesFolder(selected, folder, account, filter) && matchesGmailCategory(selected, state.ui.gmailCategory) ? [selected] : [];
+        return selected && matchesFolder(selected, folder, account, filter) && matchesCategory(selected, state.ui.category) ? [selected] : [];
     }
-    return view.ids.map(id => find(state, id)).filter(row => row && matchesFolder(row, folder, account, filter) && matchesGmailCategory(row, state.ui.gmailCategory))
+    return view.ids.map(id => find(state, id)).filter(row => row && matchesFolder(row, folder, account, filter) && matchesCategory(row, state.ui.category))
         .map(row => Object.assign({}, row, {
             folderMessageCount: view.metadata[row.id].count,
             starred: row.starred || view.metadata[row.id].starred
@@ -294,11 +294,31 @@ function showReplyDraft(state) {
         state.ui.view = "draft";
     }
 }
+function signatureFor(state, key) {
+    return (state.settings.signatures || {})[key] || "";
+}
+// Whether an account's mail is the agent's to read: all accounts, or the one chosen (by its id; the preview's
+// accounts by their names). "Work only" is how the choice was kept before.
+function inAgentScope(settings, key) {
+    const scope = String(settings.agentScope || "All accounts").replace(/ only$/, "");
+    return scope === "All accounts" || scope === key;
+}
 function editDraft(state, changes) {
     const active = draft(state);
     if (!active)
         return state;
     const updated = Object.assign({}, active);
+    // Another sender: its signature takes the place of the one before, while the text is plain.
+    const before = signatureFor(state, active.backendAccount || active.account);
+    const key = changes.backendAccount || changes.account;
+    if (key && key !== (active.backendAccount || active.account) && changes.body === undefined && !active.bodyHtml) {
+        const after = signatureFor(state, key);
+        const at = before ? active.body.lastIndexOf(before) : -1;
+        if (at >= 0)
+            updated.body = active.body.slice(0, at) + after + active.body.slice(at + before.length);
+        else if (after && !active.body.trim())
+            updated.body = "\n\n" + after;
+    }
     if (changes.body !== undefined && changes.bodyHtml === undefined)
         updated.bodyHtml = "";
     for (const key of Object.keys(changes)) {
@@ -313,7 +333,7 @@ function editDraft(state, changes) {
 function reduce(previous,action,p,queryRows = results){
     p=p||{};
     if (action === "draft") return editDraft(previous, p);
-    if (["rail", "filter", "searchFilter", "sort", "gmailCategory", "preview", "closePreview", "settings", "back", "setup", "provider", "providerEmail", "notice", "clearNotice"].includes(action)) {
+    if (["rail", "filter", "searchFilter", "sort", "category", "preview", "closePreview", "settings", "back", "setup", "provider", "providerEmail", "notice", "clearNotice"].includes(action)) {
         const s = Object.assign({}, previous, {ui: Object.assign({}, previous.ui),
             now: p.now === undefined ? previous.now : p.now});
         const u = s.ui;
@@ -322,7 +342,7 @@ function reduce(previous,action,p,queryRows = results){
         case "filter":u.filter=p.value;break;
         case "searchFilter":u.searchFilter=p.value;break;
         case "sort":u.sort=p.value;break;
-        case "gmailCategory":u.gmailCategory=p.value;break;
+        case "category":u.category=p.value;break;
         case "preview":u.attachment=p.file;break;
         case "closePreview":u.attachment=null;break;
         case "settings":u.view="settings";u.rail=false;break;
@@ -355,17 +375,18 @@ function reduce(previous,action,p,queryRows = results){
             ui.query = p.text; ui.searching = true; ui.view = "read";
         } else if (action === "closeSearch" || action === "escape") {
             ui.searching = false; ui.query = "";
-            if (current(previous)?.gmail && !matchesGmailCategory(current(previous), ui.gmailCategory || "CATEGORY_PERSONAL"))
-                ui.gmailCategory = current(previous).gmailLabels.find(label => ["CATEGORY_PERSONAL", "CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES"].includes(label)) || "CATEGORY_PERSONAL";
-            else if (current(previous) && !matchesGmailCategory(current(previous), ui.gmailCategory)) ui.gmailCategory = "";
+            // Back in the inbox, the tab of the mail that was chosen (one without a tab opens the first).
+            if (current(previous)?.category && !matchesCategory(current(previous), ui.category))
+                ui.category = current(previous).category;
+            else if (current(previous) && !matchesCategory(current(previous), ui.category)) ui.category = "";
             const selected = current(previous);
             if (selected) {
                 const staysInFolder = selected.folder === ui.folder || (ui.folder === "Starred" && selected.starred)
-                    || (ui.folder === "Sent" && selected.gmailSent);
-                if (!staysInFolder) ui.folder = selected.gmailSent ? "Sent" : selected.folder || ui.folder;
+                    || (ui.folder === "Sent" && selected.sentCopy);
+                if (!staysInFolder) ui.folder = selected.sentCopy ? "Sent" : selected.folder || ui.folder;
                 if ((ui.account !== "All accounts" && accountKey(selected) !== ui.account)
-                    || (!selected.gmail && ui.account === "All accounts" && ui.folder === "Inbox"
-                        && inboxCategoryProvider(next) === "gmail"))
+                    || (!selected.category && ui.account === "All accounts" && ui.folder === "Inbox"
+                        && inboxCategories(next).length))
                     ui.account = accountKey(selected);
                 if ((ui.filter === "Unread" && !selected.unread) || (ui.filter === "Starred" && !selected.starred)
                     || (ui.filter === "With attachments" && !selected.files.length)) ui.filter = "All mail";
@@ -395,10 +416,10 @@ function reduce(previous,action,p,queryRows = results){
 
     var s=copy(previous),u=s.ui,m=current(s),d=draft(s);s.now=p.now===undefined?s.now:p.now;
     switch(action){
-    case "folder":u.gmailCategory="";u.folder=p.folder;u.account=p.account||"All accounts";u.searching=false;u.query="";u.view="read";u.selected="";var next=queryRows(s)[0];if(next){if(next.draft){u.draftId=next.id;u.view=next.id&&next.id.indexOf("draft-")===0?"compose":"read";var dd=s.drafts.find(function(x){return x.id===next.id;});u.selected=dd.conversation;u.view=dd.conversation?"draft":"compose";}else{u.selected=next.id;find(s,next.id).unread=false;}}break;
+    case "folder":u.category="";u.folder=p.folder;u.account=p.account||"All accounts";u.searching=false;u.query="";u.view="read";u.selected="";var next=queryRows(s)[0];if(next){if(next.draft){u.draftId=next.id;u.view=next.id&&next.id.indexOf("draft-")===0?"compose":"read";var dd=s.drafts.find(function(x){return x.id===next.id;});u.selected=dd.conversation;u.view=dd.conversation?"draft":"compose";}else{u.selected=next.id;find(s,next.id).unread=false;}}break;
     case "new":var fresh=makeDraft(s,"","New message",false);s.drafts.push(fresh);u.draftId=fresh.id;u.view="compose";break;
     case "reply":
-        if(!m)break;if(p.agent&&s.settings.agentScope!=="All accounts"&&s.settings.agentScope!==m.account+" only"){u.notice="This account is outside your agent’s allowed mail. Change it in Settings.";break;}var mode=p.mode||"Reply";var existing=p.agent?agentDraft(s,m.id):s.drafts.find(x=>!x.agent&&x.conversation===m.id);var reply=existing||makeDraft(s,m.id,mode,!!p.agent,p.sourceId);if(!existing)s.drafts.push(reply);u.draftId=reply.id;u.view="draft";break;
+        if(!m)break;if(p.agent&&!inAgentScope(s.settings,m.backendAccount||m.account)){u.notice="This account is outside your agent’s allowed mail. Change it in Settings.";break;}var mode=p.mode||"Reply";var existing=p.agent?agentDraft(s,m.id):s.drafts.find(x=>!x.agent&&x.conversation===m.id);var reply=existing||makeDraft(s,m.id,mode,!!p.agent,p.sourceId);if(!existing)s.drafts.push(reply);u.draftId=reply.id;u.view="draft";break;
     case "mode":if(d){var thread=find(s,d.conversation);var source=replySource(s,thread,d.sourceId);d.mode=p.value;if(source){d.to=p.value==="Forward"?"":(source.replyAddress ?? source.address);d.cc=p.value==="Reply all"?(source.cc||""):"";d.showCc=p.value==="Reply all";d.subject=(p.value==="Forward"?"Fwd: ":"Re: ")+thread.subject;}}break;
     case "keepDraft":u.view="read";u.notice="Draft kept. Nothing was sent.";break;
     case "discard":if(d){remember(s);s.drafts=s.drafts.filter(function(x){return x.id!==d.id;});u.draftId="";u.view="read";u.notice="Draft moved to Trash";}break;
@@ -494,16 +515,22 @@ function visibleBodyParagraphs(text) {
     return text.trim() ? text.replace(/^(?:[ \t]*\r?\n)+|(?:\r?\n[ \t]*)+$/g, "").split(/\r?\n\r?\n/) : [];
 }
 
+// An account is connected while it is not signed out or being removed.
 function isConnectedAccount(account) {
-    return !["offline-imap", "stopping-imap", "removing-imap"].includes(account.provider);
+    return !account.state;
 }
 
 
-function inboxCategoryProvider(state) {
+// The inbox categories, in the order of their tabs, for an account whose mail arrives sorted before it says so.
+var inboxCategoryIds = ["personal", "promotions", "social", "updates"];
+
+// The inbox categories shared by the accounts in view: their tabs, or none when the accounts differ.
+function inboxCategories(state) {
     const accounts = state.accounts.filter(account => isConnectedAccount(account)
         && (state.ui.account === "All accounts" || account.id === state.ui.account));
-    const provider = accounts[0]?.categoryProvider;
-    return provider && accounts.every(account => account.categoryProvider === provider) ? provider : "";
+    const categories = accounts[0]?.categories ?? [];
+    return categories.length && accounts.every(account => JSON.stringify(account.categories ?? []) === JSON.stringify(categories))
+        ? categories : [];
 }
 
 // The fields that name people, in the order the header details list them.
@@ -553,4 +580,77 @@ function entryHeaderFields(entry) {
     if (entry.cc) fields.push({name: "Cc", value: entry.cc});
     if (entry.subject) fields.push({name: "Subject", value: entry.subject});
     return fields.filter(field => field.value);
+}
+
+// The words the times below are said in. Without them (in node and in the tests) they are English; the app passes
+// the translated ones from mail-labels.js (`timeWords`). `tr` translates a sentence, whose %1 and %2 are filled in
+// here; `weekday` and `date` are the short names ("Thu", "12 Jan"), `longDate` the long day ("Friday 4 December",
+// with the year when asked), `count` a number of minutes, hours or days ("22 hours").
+const englishWords = {
+    tr: text => text,
+    weekday: date => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.getDay()],
+    date: date => date.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+        "Dec"][date.getMonth()],
+    longDate: (date, year) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][date.getDay()]
+        + " " + date.getDate() + " " + ["January", "February", "March", "April", "May", "June", "July", "August",
+        "September", "October", "November", "December"][date.getMonth()] + (year ? " " + date.getFullYear() : ""),
+    count: (n, unit) => n + " " + unit + (n === 1 ? "" : "s")
+};
+
+function fill(text, ...values) {
+    return values.reduce((said, value, i) => said.split("%" + (i + 1)).join(value), text);
+}
+
+function clock(when) {
+    return String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0");
+}
+
+// How many days `when` lies after today: 0 today, 1 tomorrow.
+function daysAway(when, now) {
+    const day = date => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    return Math.round((day(when) - day(now)) / 86400000);
+}
+
+// A time that has passed, as a row's facts say it: "09:42", "yesterday at 18:10", "Mon at 08:00", "12 Jan at 08:00".
+function pastTime(when, now, words) {
+    const w = words || englishWords;
+    const days = daysAway(when, now);
+    // Today needs no day: "Synced 09:40".
+    if (days === 0) return clock(when);
+    if (days === -1) return fill(w.tr("yesterday at %1"), clock(when));
+    return fill(w.tr("%1 at %2"), days > -7 && days < 0 ? w.weekday(when) : w.date(when), clock(when));
+}
+
+// A time ahead inside a sentence: "tomorrow at 08:00", "Thu at 08:00".
+function sendSentence(when, now, words) {
+    const w = words || englishWords;
+    const days = daysAway(when, now);
+    if (days === 0) return fill(w.tr("today at %1"), clock(when));
+    if (days === 1) return fill(w.tr("tomorrow at %1"), clock(when));
+    return fill(w.tr("%1 at %2"), days > 1 && days < 7 ? w.weekday(when) : w.date(when), clock(when));
+}
+
+// The line under a chosen day and time: "Friday 4 December, in 22 hours" while it can be used, or what is wrong and
+// what to do, a short sentence each (the design guide's errors). `at` is
+// null while a part is missing; `noSuchDay` when the day is typed whole but does not exist (31 April). A time can be
+// chosen up to a year ahead. `missing` ("date" or "time") names what is still to type.
+function choiceLine(at, now, noSuchDay, missing, words) {
+    const w = words || englishWords;
+    if (noSuchDay)
+        return {ok: false, risk: true, text: w.tr("There is no such day. Check the day and the month.")};
+    if (!at)
+        return {ok: false, risk: false, text: w.tr(missing === "date" ? "Finish the date" : missing === "time"
+            ? "Finish the time" : "Type the day and the time")};
+    const ms = at.getTime() - now.getTime();
+    if (ms <= 0)
+        return {ok: false, risk: true, text: w.tr(daysAway(at, now) < 0 ? "That day has passed. Pick today or later."
+            : "That time has passed. Pick a later time.")};
+    if (ms > 366 * 86400000)
+        return {ok: false, risk: true, text: w.tr("That is more than a year away. Pick an earlier day.")};
+    const minutes = Math.round(ms / 60000);
+    const hours = Math.round(ms / 3600000);
+    const away = minutes < 60 ? w.count(Math.max(1, minutes), "minute") : hours < 48 ? w.count(hours, "hour")
+        : w.count(daysAway(at, now), "day");
+    return {ok: true, risk: false,
+        text: fill(w.tr("%1, in %2"), w.longDate(at, at.getFullYear() !== now.getFullYear()), away)};
 }

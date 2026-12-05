@@ -20,7 +20,13 @@ func metadata(m backend.Message) backend.Message {
 		a[i].Data = nil
 	}
 	m.Attachments = a
-	return m
+	return backend.Present(m)
+}
+// signInAgain says whether the provider refused the account's sign-in, so the person must sign in again: a Google or
+// Fastmail sign-in that expired, or a password the IMAP server refused. The account's sign_in says how.
+func signInAgain(err error) bool {
+	return errors.Is(err, backend.ErrGoogleSignInAgain) || errors.Is(err, backend.ErrFastmailSignInAgain) ||
+		errors.Is(err, backend.ErrPasswordSignInAgain)
 }
 func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.ManagedAccounts) http.Handler {
 	mux := http.NewServeMux()
@@ -214,6 +220,10 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 				respond(w, nil, err)
 			}
 		})
+		mux.HandleFunc("GET /v1/accounts/{id}/signature", func(w http.ResponseWriter, r *http.Request) {
+			signature, err := accounts[0].ProviderSignature(r.Context(), r.PathValue("id"))
+			respond(w, map[string]string{"signature": signature}, err)
+		})
 		mux.HandleFunc("GET /v1/accounts/{id}/disconnect", func(w http.ResponseWriter, r *http.Request) {
 			summary, err := accounts[0].DisconnectSummary(r.Context(), r.PathValue("id"))
 			respond(w, summary, err)
@@ -293,7 +303,10 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 			}
 		}
 		if q.Get("view") == "1" {
-			v, e := store.ListView(r.Context(), backend.ViewQuery{Query: query, SearchMode: q.Get("search") == "1", Snapshot: q.Get("snapshot") == "1", GmailCategory: q.Get("gmail_category"), Filter: q.Get("filter"), Sort: q.Get("sort"), Generation: q.Get("generation"), Locale: q.Get("locale"), SelectedID: q.Get("selected_id")})
+			v, e := store.ListView(r.Context(), backend.ViewQuery{Query: query, SearchMode: q.Get("search") == "1", Snapshot: q.Get("snapshot") == "1", Category: q.Get("category"), Filter: q.Get("filter"), Sort: q.Get("sort"), Generation: q.Get("generation"), Locale: q.Get("locale"), SelectedID: q.Get("selected_id")})
+			for i := range v.Messages {
+				v.Messages[i].Message = backend.Present(v.Messages[i].Message)
+			}
 			respond(w, v, e)
 			return
 		}
@@ -519,12 +532,8 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 			return
 		}
 		v, e := s.Sync(r.Context(), in.AccountID)
-		if errors.Is(e, backend.ErrFastmailSignInAgain) {
-			respond(w, map[string]bool{"fastmail_sign_in_again": true}, nil)
-			return
-		}
-		if errors.Is(e, backend.ErrGoogleSignInAgain) {
-			respond(w, map[string]bool{"google_sign_in_again": true}, nil)
+		if signInAgain(e) {
+			respond(w, map[string]bool{"sign_in_again": true}, nil)
 			return
 		}
 		respond(w, v, e)
@@ -556,12 +565,8 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 		v, err := s.SyncWithProgress(ctx, in.AccountID, func(done, total int) {
 			write(map[string]int{"downloaded": done, "total": total})
 		})
-		if errors.Is(err, backend.ErrFastmailSignInAgain) {
-			write(map[string]any{"done": true, "ok": false, "result": map[string]bool{"fastmail_sign_in_again": true}})
-			return
-		}
-		if errors.Is(err, backend.ErrGoogleSignInAgain) {
-			write(map[string]any{"done": true, "ok": false, "result": map[string]bool{"google_sign_in_again": true}})
+		if signInAgain(err) {
+			write(map[string]any{"done": true, "ok": false, "result": map[string]bool{"sign_in_again": true}})
 			return
 		}
 		write(map[string]any{"done": true, "ok": err == nil, "result": v})
