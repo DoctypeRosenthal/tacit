@@ -70,7 +70,7 @@ Item {
             const preview = subject.parent.parent.parent;
             verify(preview.chosen);
             verify(preview.selected);
-            compare(subject.ink, "faint");
+            compare(subject.ink, "sec");
             compare(findChild(preview, "messageListMetadata").ink, "quiet");
             compare(session.ui.selected, "mara");
         }

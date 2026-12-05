@@ -494,6 +494,12 @@ public:
             [this, id](const QJsonObject &, bool ok) { emit messageUpdated(id, ok); });
     }
 
+    Q_INVOKABLE void restoreTrashedMessage(const QString &id)
+    {
+        requestJson("POST", "/v1/messages/" + encode(id) + "/restore-trash", {},
+            [this, id](const QJsonObject &, bool ok) { emit messageUpdated(id, ok); });
+    }
+
     Q_INVOKABLE void deleteFolderThread(const QString &id, const QVariantList &ids, bool spam)
     {
         requestJson("POST", "/v1/messages/" + encode(id) + (spam ? "/delete-spam-thread" : "/delete-trash-thread"), {{"ids", ids}},

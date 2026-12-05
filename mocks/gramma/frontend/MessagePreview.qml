@@ -18,8 +18,7 @@ K.ListRow {
                 && date.getMonth() === now.getMonth() && date.getDate() === now.getDate())
             return Qt.formatTime(date, locale.timeFormat(Locale.ShortFormat));
         if (date.getFullYear() === now.getFullYear())
-            return date.getDate() + " " + locale.monthName(date.getMonth(), Locale.ShortFormat)
-                .replace(/\.$/, "");
+            return locale.toString(date, qsTranslate("MailTimes", "d MMM"));
         return Qt.formatDate(date, locale.dateFormat(Locale.ShortFormat).replace(/y+/g, "yy"));
     }
     signal messageRequested(string messageId)
@@ -49,7 +48,8 @@ K.ListRow {
         y: preview.t.space.m + preview.t.space.xs / 2
         width: preview.t.state.focusRing
         height: preview.height - 2 * y
-        color: preview.t.inkMain
+        // Place, in the accent, as the chosen tab's line above it.
+        color: preview.t.accent
         Accessible.ignored: true
     }
 
@@ -71,7 +71,7 @@ K.ListRow {
                 text: preview.controller.highlight(preview.modelData.draft ? Labels.display(preview.modelData.from) : preview.modelData.from)
                 textFormat: Text.StyledText
                 weight: preview.modelData.unread ? "strong" : "medium"
-                ink: preview.modelData.unread ? "main" : "faint"
+                ink: preview.modelData.unread ? "main" : "sec"
                 elide: Text.ElideRight
             }
             K.Symbol {
@@ -79,6 +79,7 @@ K.ListRow {
                 visible: preview.modelData.important === true
                 text: "priority_high"
                 size: preview.t.icon.rail
+                Layout.preferredHeight: preview.t.icon.rail
                 color: preview.t.inkMeta
                 Accessible.role: Accessible.StaticText
                 Accessible.name: qsTr("Important")
@@ -88,9 +89,12 @@ K.ListRow {
             K.Symbol {
                 objectName: "messageStarred"
                 visible: preview.modelData.starred === true
+                // A state, not a button: the filled star in the date's ink.
                 text: "star"
+                filled: true
                 size: preview.t.icon.rail
-                color: preview.t.inkMain
+                Layout.preferredHeight: preview.t.icon.rail
+                color: preview.t.quiet
                 Accessible.role: Accessible.StaticText
                 Accessible.name: qsTr("Starred")
                 HoverHandler { id: starredHover }
@@ -115,7 +119,7 @@ K.ListRow {
                 objectName: "messageListSubject"
                 text: preview.controller.highlight(preview.displaySubject)
                 textFormat: Text.StyledText
-                ink: preview.noSubject ? "quiet" : preview.modelData.unread ? "main" : "faint"
+                ink: preview.noSubject ? "quiet" : preview.modelData.unread ? "main" : "sec"
                 elide: Text.ElideRight
             }
             K.TacitText {
@@ -126,38 +130,57 @@ K.ListRow {
                 size: "meta"
                 ink: "quiet"
             }
-            K.TacitText {
+            // Attachments as their kind and how many: the clip and the number.
+            RowLayout {
+                objectName: "messageAttachments"
                 visible: preview.modelData.files.length > 0
-                text: preview.modelData.files.length === 1 ? qsTr("1 attachment") : qsTr("%1 attachments").arg(preview.modelData.files.length)
-                size: "meta"
-                ink: "quiet"
+                spacing: preview.t.space.xs / 2
+                Accessible.role: Accessible.StaticText
+                Accessible.name: preview.modelData.files.length === 1 ? qsTr("1 attachment") : qsTr("%1 attachments").arg(preview.modelData.files.length)
+                K.Symbol {
+                    text: "attach_file"
+                    size: preview.t.icon.rail
+                    // As high as it is drawn, so a row with symbols is as high as one without.
+                    Layout.preferredHeight: preview.t.icon.rail
+                    color: preview.t.quiet
+                }
+                K.TacitText {
+                    text: Number(preview.modelData.files.length).toLocaleString(Qt.locale(Qt.uiLanguage || Qt.locale().name), "f", 0)
+                    size: "meta"
+                    ink: "quiet"
+                }
             }
         }
         RowLayout {
             visible: preview.hasAgent
             Layout.fillWidth: true
             spacing: preview.t.space.s
+            // The agent's tick, as the thread's in the reader: its lines as thick as the words' strokes.
             Item {
+                readonly property real stroke: Math.max(1, Math.round(agentWords.font.pixelSize / 8 * 2) / 2)
                 implicitWidth: preview.t.space.s
-                implicitHeight: preview.t.icon.rail
+                implicitHeight: agentWords.font.pixelSize
+                Layout.alignment: Qt.AlignVCenter
                 Rectangle {
-                    width: 1
+                    width: parent.stroke
                     height: parent.height
                     color: preview.controller.agentInk
                 }
                 Rectangle {
-                    y: parent.height / 2
+                    y: (parent.height - height) / 2
                     width: parent.width
-                    height: 1
+                    height: parent.stroke
                     color: preview.controller.agentInk
                 }
             }
             K.TacitText {
+                id: agentWords
+                objectName: "messageAgentLine"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 text: qsTr("Reply drafted: answers both of Mara's questions")
                 size: "meta"
-                ink: "quiet"
+                color: preview.controller.agentInk
                 elide: Text.ElideRight
             }
         }

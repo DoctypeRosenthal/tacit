@@ -68,6 +68,7 @@ Column {
         K.Slab {
             id: reconnectSlab
             tone: "default"
+            filled: true
             text: panel.waiting ? qsTr("Checking your connection…") : qsTr("Sign in again")
             waiting: panel.waiting
             onActivated: panel.reconnect()

@@ -12,6 +12,9 @@ Item {
     readonly property bool inTrash: message?.folder === "Trash"
     readonly property bool inSpam: message?.folder === "Spam"
     readonly property bool restrictedFolder: inTrash || inSpam
+    // The mail of this conversation that lies in Trash. Each can be restored on its own when there is more than one,
+    // or when the conversation is read from another folder.
+    readonly property int trashedCount: entries.filter(entry => entry.folder === "Trash").length
     readonly property bool composing:controller.ui.view==="compose"
     readonly property bool showConversationHeader: !!message && !composing && !controller.ui.attachment
     readonly property bool editing:controller.ui.view==="draft"||composing
@@ -377,8 +380,9 @@ Item {
                 GrammaAction {id:archiveAction;objectName:"archive";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:qsTr("Archive");onActivated:reader.controller.act("move",{folder:"Archive"})}
                 GrammaAction {objectName:"messageMore";visible:!reader.restrictedFolder && !!reader.message&&!reader.controller.ui.attachment;text:qsTr("More");onActivated:more.openAt(this,reach-more.implicitWidth,height)}
                 GrammaAction {
+                    objectName: "restoreTrash"
                     visible: reader.inTrash
-                    text: qsTr("Restore thread")
+                    text: reader.controller.wholeThreadTrashed ? qsTr("Restore thread") : qsTr("Restore deleted mail")
                     onActivated: reader.controller.act("restoreTrash")
                 }
                 GrammaAction {
@@ -554,6 +558,9 @@ Item {
                             replyEditorComponent: index === reader.replySourceIndex && !reader.controller.ui.attachment ? editorComponent : null
                             actionsVisible: !reader.restrictedFolder && !modelData.context && !reader.editing
                                 && !["queued", "sending"].includes(modelData.status)
+                            restorable: modelData.folder === "Trash" && !modelData.context && !reader.editing
+                                && (!reader.inTrash || reader.trashedCount > 1)
+                            trashNoted: !reader.inTrash
                             onToggleRequested: reader.toggleMessage(entry.renderId ?? entry.id)
                         }
                     }
@@ -591,6 +598,7 @@ Item {
                             }
                             K.Slab {
                                 tone: "default"
+                                filled: true
                                 objectName: "reviewReply"
                                 text: qsTr("Review reply")
                                 onActivated: reader.controller.reply("Reply all", true)
@@ -727,7 +735,7 @@ Item {
                 RowLayout {id: sendActions; Layout.alignment:Qt.AlignRight;Layout.fillWidth:parent.columns===1;spacing:editorFooter.actionSpacing
                 Item {Layout.fillWidth:true}
                 GrammaAction {objectName:"discardDraft";text:editorFooter.shortLabels ? qsTr("Move to trash") : qsTr("Move draft to Trash");onActivated:reader.discardDraft()}
-                K.Slab {id:sendDraftSlab;tone:"default";objectName:"sendDraft";text:qsTr("Send");waiting:!reader.controller.canSend;opacity:waiting ? 0.62 : 1;onActivated: reader.editor?.sendDraft()}
+                K.Slab {id:sendDraftSlab;tone:"default";filled:true;objectName:"sendDraft";text:qsTr("Send");waiting:!reader.controller.canSend;opacity:waiting ? 0.62 : 1;onActivated: reader.editor?.sendDraft()}
                 }
             }
         }

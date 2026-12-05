@@ -34,6 +34,6 @@
 - Design-Council: `tests/council/` (README dort). Wähler liegt bei etwa 7/10 (Runde 13). Offen fürs Kit: deaktivierter Slab, Slab-Höhe neben Feldern, Risk- vs. Accent-Ton. Offen zur Entscheidung: Wörter der Buttons, zweistellige Jahreszahl, Höhe der zweizeiligen Fehlerzeile.
 - Übersetzungen: `frontend/i18n/gramma_{de,hi,id}.ts` von Hand gepflegt; neue `qsTr`-Texte in alle drei eintragen. Nach Änderungen die Vorschau neu bauen (`frontend/mac-preview/run.sh`), sonst zeigt sie alte Texte.
 - Testdaten: das Fixture `frontend/tests/fixtures/mailbox.js` hat feste englische Tagesnamen („Monday“, „Yesterday“); echte Mails gehen über `threadDay` und sind übersetzt.
-- `frontend/kit-style/reference.patch` ändert Slab nur in der Mac-Vorschau; auf Tacit (installiertes Kit) sieht die App ohne Patch anders aus. Klären, ob das ins Kit gehört oder entfallen soll.
+- Der Slab-Stil (gefüllte Hauptaktion) ist ins Kit gewandert: Branch `gramma-pending` in `tacit-kit` (nicht committet). Die Mac-Vorschau braucht diesen Branch; `frontend/kit-style/` ist gelöscht.
 - Anhänge über `QtQuick.Dialogs.FileDialog`: auf Tacit soll die Auswahl über das Portal in Tacits eigenem Files (Pinax) landen.
 - Die nächsten Aufgaben gibt Lorenz vor.

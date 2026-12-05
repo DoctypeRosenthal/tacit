@@ -591,7 +591,7 @@
         </message>
         <message>
             <source>Notifications</source>
-            <translation>Mitteilungen</translation>
+            <translation>Benachrichtigungen</translation>
         </message>
         <message>
             <source>New mail</source>
@@ -796,12 +796,40 @@
             <translation>Starte Proton Mail Bridge und wähle SSL für IMAP und SMTP. Verwende den in Bridge angezeigten Benutzernamen und das Passwort. Dein System muss dem Bridge-Zertifikat vertrauen.</translation>
         </message>
         <message>
-            <source>Enable IMAP access in your provider’s settings. Use your password or an app password if your account requires one.</source>
-            <translation>Aktiviere IMAP beim Anbieter. Verwende dein Passwort oder, falls erforderlich, ein App-Passwort.</translation>
+            <source>Gmail connects best through Google’s own sign-in. Go back to the providers and choose Google.</source>
+            <translation>Gmail verbindest du am besten über die Anmeldung bei Google. Geh zurück zu den Anbietern und wähle Google.</translation>
         </message>
         <message>
-            <source>Create an app password in your provider’s settings and enter it below.</source>
-            <translation>Erstelle beim Anbieter ein App-Passwort und gib es unten ein.</translation>
+            <source>Yahoo needs an app password here, not your usual password. On Yahoo’s Account security page, choose Create app password under External connections, then enter it below.</source>
+            <translation>Yahoo braucht hier ein App-Passwort, nicht dein normales Passwort. Erstelle es auf Yahoos Seite zur Kontosicherheit unter den externen Verbindungen und gib es unten ein.</translation>
+        </message>
+        <message>
+            <source>AOL needs an app password here, not your usual password. On AOL’s Account security page, choose Generate app password, then enter it below.</source>
+            <translation>AOL braucht hier ein App-Passwort, nicht dein normales Passwort. Erstelle es auf AOLs Seite zur Kontosicherheit und gib es unten ein.</translation>
+        </message>
+        <message>
+            <source>iCloud needs an app-specific password here, not your Apple Account password. Create one at account.apple.com under Sign-In and Security, then enter it below.</source>
+            <translation>iCloud braucht hier ein app-spezifisches Passwort, nicht das Passwort deines Apple Accounts. Erstelle eines auf account.apple.com unter „Anmeldung und Sicherheit“ und gib es unten ein.</translation>
+        </message>
+        <message>
+            <source>GMX lets mail apps in once you allow it. In GMX’s settings, open POP3/IMAP under Email and allow access, then enter your GMX password below.</source>
+            <translation>GMX lässt Mail-Programme erst herein, wenn du es erlaubst. Öffne in den GMX-Einstellungen unter E-Mail „POP3/IMAP Abruf“, erlaube den Zugriff und gib unten dein GMX-Passwort ein.</translation>
+        </message>
+        <message>
+            <source>WEB.DE lets mail apps in once you allow it. In WEB.DE’s settings, open POP3/IMAP under Email and allow access, then enter your WEB.DE password below.</source>
+            <translation>WEB.DE lässt Mail-Programme erst herein, wenn du es erlaubst. Öffne in den WEB.DE-Einstellungen unter E-Mail „POP3/IMAP Abruf“, erlaube den Zugriff und gib unten dein WEB.DE-Passwort ein.</translation>
+        </message>
+        <message>
+            <source>Signing in with Fastmail is the simplest way. To use a password instead, create an app password under Privacy &amp; Security in Fastmail’s settings and enter it below.</source>
+            <translation>Am einfachsten meldest du dich mit Fastmail an. Für ein Passwort erstellst du stattdessen in den Fastmail-Einstellungen unter Privacy &amp; Security ein App-Passwort und gibst es unten ein.</translation>
+        </message>
+        <message>
+            <source>Enter your Posteo address and password. Posteo needs nothing else.</source>
+            <translation>Gib deine Posteo-Adresse und dein Passwort ein. Mehr braucht Posteo nicht.</translation>
+        </message>
+        <message>
+            <source>Enter your mailbox.org password. If you use two-factor authentication, create an app password under Security in mailbox.org’s settings and enter that instead.</source>
+            <translation>Gib dein mailbox.org-Passwort ein. Nutzt du die Zwei-Faktor-Authentifizierung, erstelle in den mailbox.org-Einstellungen unter Sicherheit ein App-Passwort und gib stattdessen dieses ein.</translation>
         </message>
         <message>
             <source>Use your password or an app password if required. Enter server addresses with their TLS ports, for example imap.example.com:993 and smtp.example.com:465.</source>
@@ -1266,6 +1294,10 @@
             <source>Unsubscribe</source>
             <translation>Abbestellen</translation>
         </message>
+        <message>
+            <source>Restore deleted mail</source>
+            <translation>Gelöschte Mails wiederherstellen</translation>
+        </message>
     </context>
     <context>
         <name>ReconnectPrompt</name>
@@ -1418,6 +1450,14 @@
         <message>
             <source>Forward</source>
             <translation>Weiterleiten</translation>
+        </message>
+        <message>
+            <source>In Trash</source>
+            <translation>Im Papierkorb</translation>
+        </message>
+        <message>
+            <source>Restore</source>
+            <translation>Wiederherstellen</translation>
         </message>
     </context>
     <context>
@@ -1724,6 +1764,10 @@
             <source>Undo</source>
             <translation>Rückgängig</translation>
         </message>
+        <message>
+            <source>Restore deleted mail</source>
+            <translation>Gelöschte Mails wiederherstellen</translation>
+        </message>
     </context>
     <context>
         <name>WorkspaceSession</name>
@@ -1906,6 +1950,10 @@
             <source>Could not remove the account. Try again.</source>
             <translation>Das Konto konnte nicht entfernt werden. Versuche es erneut.</translation>
         </message>
+        <message>
+            <source>Could not bring the draft back from Trash.</source>
+            <translation>Der Entwurf konnte nicht aus dem Papierkorb zurückgeholt werden.</translation>
+        </message>
     </context>
     <context>
         <name>HeaderDetails</name>
@@ -2072,6 +2120,73 @@
         <message>
             <source>Time</source>
             <translation>Uhrzeit</translation>
+        </message>
+    </context>
+    <context>
+        <name>InvitationCard</name>
+        <message>
+            <source>Today</source>
+            <translation>Heute</translation>
+        </message>
+        <message>
+            <source>Tomorrow</source>
+            <translation>Morgen</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM</source>
+            <translation>dddd, d. MMMM</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM yyyy</source>
+            <translation>dddd, d. MMMM yyyy</translation>
+        </message>
+        <message>
+            <source>%1 to %2</source>
+            <translation>%1 bis %2</translation>
+        </message>
+        <message>
+            <source>%1, %2</source>
+            <translation>%1, %2</translation>
+        </message>
+        <message>
+            <source>%1, %2–%3</source>
+            <translation>%1, %2–%3</translation>
+        </message>
+        <message>
+            <source>%1, %2 to %3, %4</source>
+            <translation>%1, %2 bis %3, %4</translation>
+        </message>
+        <message>
+            <source>Every day</source>
+            <translation>Täglich</translation>
+        </message>
+        <message>
+            <source>Every week</source>
+            <translation>Wöchentlich</translation>
+        </message>
+        <message>
+            <source>Every month</source>
+            <translation>Monatlich</translation>
+        </message>
+        <message>
+            <source>Every year</source>
+            <translation>Jährlich</translation>
+        </message>
+        <message>
+            <source>Cancelled</source>
+            <translation>Abgesagt</translation>
+        </message>
+        <message>
+            <source>Invitation</source>
+            <translation>Einladung</translation>
+        </message>
+        <message>
+            <source>Event</source>
+            <translation>Termin</translation>
+        </message>
+        <message>
+            <source>Organised by %1</source>
+            <translation>Organisiert von %1</translation>
         </message>
     </context>
 </TS>

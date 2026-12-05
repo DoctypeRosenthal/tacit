@@ -795,12 +795,40 @@
             <translation>Jalankan Proton Mail Bridge dan pilih SSL untuk IMAP dan SMTP. Gunakan nama pengguna dan kata sandi yang ditampilkan di Bridge. Sistem harus memercayai sertifikat Bridge.</translation>
         </message>
         <message>
-            <source>Enable IMAP access in your provider’s settings. Use your password or an app password if your account requires one.</source>
-            <translation>Aktifkan akses IMAP di pengaturan penyedia. Gunakan kata sandi Anda atau kata sandi aplikasi jika diwajibkan.</translation>
+            <source>Gmail connects best through Google’s own sign-in. Go back to the providers and choose Google.</source>
+            <translation>Gmail paling baik terhubung lewat masuk dengan Google. Kembali ke daftar penyedia dan pilih Google.</translation>
         </message>
         <message>
-            <source>Create an app password in your provider’s settings and enter it below.</source>
-            <translation>Buat kata sandi aplikasi di pengaturan penyedia Anda lalu masukkan di bawah.</translation>
+            <source>Yahoo needs an app password here, not your usual password. On Yahoo’s Account security page, choose Create app password under External connections, then enter it below.</source>
+            <translation>Yahoo memerlukan kata sandi aplikasi di sini, bukan kata sandi biasa Anda. Di halaman Account security Yahoo, pilih Create app password di bagian External connections, lalu masukkan di bawah.</translation>
+        </message>
+        <message>
+            <source>AOL needs an app password here, not your usual password. On AOL’s Account security page, choose Generate app password, then enter it below.</source>
+            <translation>AOL memerlukan kata sandi aplikasi di sini, bukan kata sandi biasa Anda. Di halaman Account security AOL, pilih Generate app password, lalu masukkan di bawah.</translation>
+        </message>
+        <message>
+            <source>iCloud needs an app-specific password here, not your Apple Account password. Create one at account.apple.com under Sign-In and Security, then enter it below.</source>
+            <translation>iCloud memerlukan kata sandi khusus aplikasi di sini, bukan kata sandi Apple Account Anda. Buat di account.apple.com pada bagian Sign-In and Security, lalu masukkan di bawah.</translation>
+        </message>
+        <message>
+            <source>GMX lets mail apps in once you allow it. In GMX’s settings, open POP3/IMAP under Email and allow access, then enter your GMX password below.</source>
+            <translation>GMX baru mengizinkan aplikasi email setelah Anda mengizinkannya. Di pengaturan GMX, buka POP3/IMAP di bagian Email dan izinkan akses, lalu masukkan kata sandi GMX Anda di bawah.</translation>
+        </message>
+        <message>
+            <source>WEB.DE lets mail apps in once you allow it. In WEB.DE’s settings, open POP3/IMAP under Email and allow access, then enter your WEB.DE password below.</source>
+            <translation>WEB.DE baru mengizinkan aplikasi email setelah Anda mengizinkannya. Di pengaturan WEB.DE, buka POP3/IMAP di bagian Email dan izinkan akses, lalu masukkan kata sandi WEB.DE Anda di bawah.</translation>
+        </message>
+        <message>
+            <source>Signing in with Fastmail is the simplest way. To use a password instead, create an app password under Privacy &amp; Security in Fastmail’s settings and enter it below.</source>
+            <translation>Masuk dengan Fastmail adalah cara termudah. Untuk memakai kata sandi, buat kata sandi aplikasi di Privacy &amp; Security pada pengaturan Fastmail lalu masukkan di bawah.</translation>
+        </message>
+        <message>
+            <source>Enter your Posteo address and password. Posteo needs nothing else.</source>
+            <translation>Masukkan alamat dan kata sandi Posteo Anda. Posteo tidak memerlukan apa pun lagi.</translation>
+        </message>
+        <message>
+            <source>Enter your mailbox.org password. If you use two-factor authentication, create an app password under Security in mailbox.org’s settings and enter that instead.</source>
+            <translation>Masukkan kata sandi mailbox.org Anda. Jika Anda memakai autentikasi dua faktor, buat kata sandi aplikasi di bagian Security pada pengaturan mailbox.org dan masukkan itu sebagai gantinya.</translation>
         </message>
         <message>
             <source>Use your password or an app password if required. Enter server addresses with their TLS ports, for example imap.example.com:993 and smtp.example.com:465.</source>
@@ -1263,6 +1291,10 @@
             <source>Unsubscribe</source>
             <translation>Berhenti berlangganan</translation>
         </message>
+        <message>
+            <source>Restore deleted mail</source>
+            <translation>Pulihkan email yang dihapus</translation>
+        </message>
     </context>
     <context>
         <name>ReconnectPrompt</name>
@@ -1415,6 +1447,14 @@
         <message>
             <source>Forward</source>
             <translation>Teruskan</translation>
+        </message>
+        <message>
+            <source>In Trash</source>
+            <translation>Di Sampah</translation>
+        </message>
+        <message>
+            <source>Restore</source>
+            <translation>Pulihkan</translation>
         </message>
     </context>
     <context>
@@ -1720,6 +1760,10 @@
             <source>Undo</source>
             <translation>Urungkan</translation>
         </message>
+        <message>
+            <source>Restore deleted mail</source>
+            <translation>Pulihkan email yang dihapus</translation>
+        </message>
     </context>
     <context>
         <name>WorkspaceSession</name>
@@ -1901,6 +1945,10 @@
             <source>Could not remove the account. Try again.</source>
             <translation>Akun tidak dapat dihapus. Coba lagi.</translation>
         </message>
+        <message>
+            <source>Could not bring the draft back from Trash.</source>
+            <translation>Draf tidak dapat dikembalikan dari Sampah.</translation>
+        </message>
     </context>
     <context>
         <name>HeaderDetails</name>
@@ -2067,6 +2115,73 @@
         <message>
             <source>Time</source>
             <translation>Waktu</translation>
+        </message>
+    </context>
+    <context>
+        <name>InvitationCard</name>
+        <message>
+            <source>Today</source>
+            <translation>Hari ini</translation>
+        </message>
+        <message>
+            <source>Tomorrow</source>
+            <translation>Besok</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM</source>
+            <translation>dddd, d MMMM</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM yyyy</source>
+            <translation>dddd, d MMMM yyyy</translation>
+        </message>
+        <message>
+            <source>%1 to %2</source>
+            <translation>%1 sampai %2</translation>
+        </message>
+        <message>
+            <source>%1, %2</source>
+            <translation>%1, %2</translation>
+        </message>
+        <message>
+            <source>%1, %2–%3</source>
+            <translation>%1, %2–%3</translation>
+        </message>
+        <message>
+            <source>%1, %2 to %3, %4</source>
+            <translation>%1, %2 sampai %3, %4</translation>
+        </message>
+        <message>
+            <source>Every day</source>
+            <translation>Setiap hari</translation>
+        </message>
+        <message>
+            <source>Every week</source>
+            <translation>Setiap minggu</translation>
+        </message>
+        <message>
+            <source>Every month</source>
+            <translation>Setiap bulan</translation>
+        </message>
+        <message>
+            <source>Every year</source>
+            <translation>Setiap tahun</translation>
+        </message>
+        <message>
+            <source>Cancelled</source>
+            <translation>Dibatalkan</translation>
+        </message>
+        <message>
+            <source>Invitation</source>
+            <translation>Undangan</translation>
+        </message>
+        <message>
+            <source>Event</source>
+            <translation>Acara</translation>
+        </message>
+        <message>
+            <source>Organised by %1</source>
+            <translation>Diselenggarakan oleh %1</translation>
         </message>
     </context>
 </TS>

@@ -32,6 +32,34 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     clip: true
 
+    // What a person still has to do at their provider before the account connects: where to go and what to make
+    // there, in the provider's own words for it.
+    function hintFor(name) {
+        switch (name) {
+        case "Gmail":
+            return qsTr("Gmail connects best through Google’s own sign-in. Go back to the providers and choose Google.")
+        case "Yahoo":
+            return qsTr("Yahoo needs an app password here, not your usual password. On Yahoo’s Account security page, choose Create app password under External connections, then enter it below.")
+        case "AOL":
+            return qsTr("AOL needs an app password here, not your usual password. On AOL’s Account security page, choose Generate app password, then enter it below.")
+        case "iCloud":
+            return qsTr("iCloud needs an app-specific password here, not your Apple Account password. Create one at account.apple.com under Sign-In and Security, then enter it below.")
+        case "GMX":
+            return qsTr("GMX lets mail apps in once you allow it. In GMX’s settings, open POP3/IMAP under Email and allow access, then enter your GMX password below.")
+        case "WEB.DE":
+            return qsTr("WEB.DE lets mail apps in once you allow it. In WEB.DE’s settings, open POP3/IMAP under Email and allow access, then enter your WEB.DE password below.")
+        case "Fastmail":
+            return qsTr("Signing in with Fastmail is the simplest way. To use a password instead, create an app password under Privacy & Security in Fastmail’s settings and enter it below.")
+        case "Posteo":
+            return qsTr("Enter your Posteo address and password. Posteo needs nothing else.")
+        case "mailbox.org":
+            return qsTr("Enter your mailbox.org password. If you use two-factor authentication, create an app password under Security in mailbox.org’s settings and enter that instead.")
+        case "Proton Mail Bridge":
+            return qsTr("Start Proton Mail Bridge and select SSL for IMAP and SMTP. Use the username and password shown in Bridge. The Bridge certificate must be trusted by your system.")
+        }
+        return qsTr("Use your password or an app password if required. Enter server addresses with their TLS ports, for example imap.example.com:993 and smtp.example.com:465.")
+    }
+
     function validServer(address) {
         const parts = /^(?:\[[^\[\]\s\/\\]+\]|[^:\[\]\s\/\\]+):([0-9]+)$/.exec(address);
         return !!parts && Number(parts[1]) >= 1 && Number(parts[1]) <= 65535;
@@ -129,16 +157,11 @@ Flickable {
             onActivated: form.fastmailSignIn()
         }
         K.TacitText {
+            objectName: "providerHint"
             Layout.fillWidth: true
-            text: {
-                if (form.providerSettings?.bridge)
-                    return qsTr("Start Proton Mail Bridge and select SSL for IMAP and SMTP. Use the username and password shown in Bridge. The Bridge certificate must be trusted by your system.")
-                if (form.providerSettings?.enableAccess)
-                    return qsTr("Enable IMAP access in your provider’s settings. Use your password or an app password if your account requires one.")
-                if (form.providerSettings?.appPassword)
-                    return qsTr("Create an app password in your provider’s settings and enter it below.")
-                return qsTr("Use your password or an app password if required. Enter server addresses with their TLS ports, for example imap.example.com:993 and smtp.example.com:465.")
-            }
+            // the chosen provider's, or for another provider the one the address belongs to
+            text: form.hintFor(form.providerName && form.providerName !== "Another provider"
+                ? form.providerName : Providers.nameFor(form.validEmail))
             wrapMode: Text.Wrap
             ink: "sec"
         }
@@ -195,6 +218,7 @@ Flickable {
         K.Slab {
             objectName: "connectInternetAccount"
             tone: "default"
+            filled: true
             maxWidth: fields.width
             text: form.submitting ? qsTr("Checking your connection…") : qsTr("Connect")
             waiting: !form.canConnect

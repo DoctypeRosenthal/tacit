@@ -27,6 +27,7 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | POST | `/v1/messages/{id}/delete-trash-thread` | `ids`; delete those messages of the thread in Trash for good |
 | POST | `/v1/messages/{id}/delete-spam-thread` | `ids`; delete those messages of the thread in Spam for good |
 | POST | `/v1/messages/{id}/restore-trash-thread` | Move the thread's messages in Trash back; returns `{ok}` |
+| POST | `/v1/messages/{id}/restore-trash` | Move this one message in Trash back to where it was; returns `{ok}` |
 | GET | `/v1/conversations/{id}?account_id=work` | All messages in chronological order, with cached remote images resolved |
 | POST | `/v1/conversations/{id}/trash` | `account_id`; move the conversation to Trash, returns `{undo_token}` |
 | POST | `/v1/conversation-trash/{token}/undo` | `{}`; undo that move |

@@ -26,7 +26,7 @@ Item {
         function test_readAndUnreadColors() {
             const subject = findChild(preview, "messageListSubject");
             const metadata = findChild(preview, "messageListMetadata");
-            compare(subject.ink, "faint");
+            compare(subject.ink, "sec");
             compare(metadata.ink, "quiet");
             preview.modelData = Object.assign({}, preview.modelData, {unread: true});
             compare(subject.ink, "main");

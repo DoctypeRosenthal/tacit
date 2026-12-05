@@ -344,6 +344,9 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 	mux.HandleFunc("POST /v1/messages/{id}/restore-trash-thread", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, map[string]bool{"ok": true}, store.RestoreTrashedThread(r.Context(), r.PathValue("id")))
 	})
+	mux.HandleFunc("POST /v1/messages/{id}/restore-trash", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, map[string]bool{"ok": true}, store.RestoreTrashedMessage(r.Context(), r.PathValue("id")))
+	})
 	for route, folder := range map[string]string{"delete-trash-thread": "Trash", "delete-spam-thread": "Spam"} {
 		mux.HandleFunc("POST /v1/messages/{id}/"+route, func(w http.ResponseWriter, r *http.Request) {
 			var in struct {

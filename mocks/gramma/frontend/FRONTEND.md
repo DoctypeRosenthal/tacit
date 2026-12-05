@@ -12,7 +12,7 @@ From `mocks/gramma/frontend`, with Xcode Command Line Tools, CMake, Python 3, de
 
 Pass `draft` to start in the draft view or `html` to open the sample newsletter. Set `QT_ROOT` if Qt is outside CMake's search path and `TACIT_KIT_DIR` if the Kit is elsewhere. For Qt Creator, open `mac-preview/CMakeLists.txt` with a desktop Qt kit.
 
-CMake fetches a pinned version of litehtml on the first build. The launcher builds the versioned host and stages the Kit and its fonts in the ignored `mac-preview/build-local/` directory. The staged copy gets the patch in `kit-style/` and 90% typography. The Mac host draws the Tacit window ground over native blur. Free areas can be used to drag the window.
+CMake fetches a pinned version of litehtml on the first build. The launcher builds the versioned host and stages the Kit and its fonts in the ignored `mac-preview/build-local/` directory. The staged copy gets 90% typography. The Mac host draws the Tacit window ground over native blur. Free areas can be used to drag the window.
 
 Saving a mail QML or JavaScript file reloads the view in place and preserves the local mail model. A load error leaves the last working view open and is printed in the terminal. Restart with the launcher after changes to the native host or the staged Kit.
 

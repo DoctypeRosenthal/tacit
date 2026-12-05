@@ -193,6 +193,15 @@ function mailboxRows(accounts, messages, pendingSends = {}) {
             row.unsubscribe = entry.unsubscribe ? {list: entry.unsubscribe.list,
                 page: !entry.unsubscribe.one_click && !entry.unsubscribe.mail ? entry.unsubscribe.url : ""} : null;
             row.unsubscribed = !!entry.unsubscribed;
+            // The event the mail carries; a whole day starts at its local midnight.
+            const invitation = entry.invitation;
+            const instant = (value, allDay) => !value ? 0 : allDay
+                ? new Date(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10))).getTime()
+                : new Date(value).getTime();
+            row.invitation = invitation?.start ? {method: invitation.method || "", summary: invitation.summary || "",
+                start: instant(invitation.start, invitation.all_day), end: instant(invitation.end, invitation.all_day),
+                allDay: !!invitation.all_day, location: invitation.location || "", organizer: invitation.organizer || null,
+                repeats: invitation.repeats || "", cancelled: !!invitation.cancelled} : null;
             row.remoteImages = entry.remote_images || [];
             row.remoteImagesAllowed = !!entry.remote_images_allowed;
             row.bodyHtml = entry.body_html || "";

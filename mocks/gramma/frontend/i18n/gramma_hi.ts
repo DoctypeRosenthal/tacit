@@ -796,12 +796,40 @@
             <translation>Proton Mail Bridge शुरू करें और IMAP तथा SMTP के लिए SSL चुनें। Bridge में दिखाया गया उपयोगकर्ता नाम और पासवर्ड इस्तेमाल करें। सिस्टम को Bridge के प्रमाणपत्र पर भरोसा होना चाहिए।</translation>
         </message>
         <message>
-            <source>Enable IMAP access in your provider’s settings. Use your password or an app password if your account requires one.</source>
-            <translation>प्रदाता की सेटिंग में IMAP चालू करें। अपना पासवर्ड या खाते के लिए आवश्यक ऐप पासवर्ड इस्तेमाल करें।</translation>
+            <source>Gmail connects best through Google’s own sign-in. Go back to the providers and choose Google.</source>
+            <translation>Gmail, Google के अपने साइन-इन से सबसे अच्छी तरह जुड़ता है। प्रदाताओं पर वापस जाएँ और Google चुनें।</translation>
         </message>
         <message>
-            <source>Create an app password in your provider’s settings and enter it below.</source>
-            <translation>प्रदाता की सेटिंग में ऐप पासवर्ड बनाएँ और नीचे दर्ज करें।</translation>
+            <source>Yahoo needs an app password here, not your usual password. On Yahoo’s Account security page, choose Create app password under External connections, then enter it below.</source>
+            <translation>Yahoo को यहाँ आपका सामान्य पासवर्ड नहीं, ऐप पासवर्ड चाहिए। Yahoo के Account security पेज पर External connections में Create app password चुनें, फिर उसे नीचे दर्ज करें।</translation>
+        </message>
+        <message>
+            <source>AOL needs an app password here, not your usual password. On AOL’s Account security page, choose Generate app password, then enter it below.</source>
+            <translation>AOL को यहाँ आपका सामान्य पासवर्ड नहीं, ऐप पासवर्ड चाहिए। AOL के Account security पेज पर Generate app password चुनें, फिर उसे नीचे दर्ज करें।</translation>
+        </message>
+        <message>
+            <source>iCloud needs an app-specific password here, not your Apple Account password. Create one at account.apple.com under Sign-In and Security, then enter it below.</source>
+            <translation>iCloud को यहाँ आपके Apple Account का पासवर्ड नहीं, ऐप-विशिष्ट पासवर्ड चाहिए। account.apple.com पर Sign-In and Security में एक बनाएँ, फिर उसे नीचे दर्ज करें।</translation>
+        </message>
+        <message>
+            <source>GMX lets mail apps in once you allow it. In GMX’s settings, open POP3/IMAP under Email and allow access, then enter your GMX password below.</source>
+            <translation>GMX मेल ऐप्स को तभी अंदर आने देता है जब आप इसकी अनुमति दें। GMX की सेटिंग में Email के अंतर्गत POP3/IMAP खोलें और पहुँच की अनुमति दें, फिर नीचे अपना GMX पासवर्ड दर्ज करें।</translation>
+        </message>
+        <message>
+            <source>WEB.DE lets mail apps in once you allow it. In WEB.DE’s settings, open POP3/IMAP under Email and allow access, then enter your WEB.DE password below.</source>
+            <translation>WEB.DE मेल ऐप्स को तभी अंदर आने देता है जब आप इसकी अनुमति दें। WEB.DE की सेटिंग में Email के अंतर्गत POP3/IMAP खोलें और पहुँच की अनुमति दें, फिर नीचे अपना WEB.DE पासवर्ड दर्ज करें।</translation>
+        </message>
+        <message>
+            <source>Signing in with Fastmail is the simplest way. To use a password instead, create an app password under Privacy &amp; Security in Fastmail’s settings and enter it below.</source>
+            <translation>Fastmail से साइन इन करना सबसे आसान है। इसके बजाय पासवर्ड इस्तेमाल करने के लिए, Fastmail की सेटिंग में Privacy &amp; Security के अंतर्गत ऐप पासवर्ड बनाएँ और नीचे दर्ज करें।</translation>
+        </message>
+        <message>
+            <source>Enter your Posteo address and password. Posteo needs nothing else.</source>
+            <translation>अपना Posteo पता और पासवर्ड दर्ज करें। Posteo को और कुछ नहीं चाहिए।</translation>
+        </message>
+        <message>
+            <source>Enter your mailbox.org password. If you use two-factor authentication, create an app password under Security in mailbox.org’s settings and enter that instead.</source>
+            <translation>अपना mailbox.org पासवर्ड दर्ज करें। अगर आप दो-चरणीय प्रमाणीकरण इस्तेमाल करते हैं, तो mailbox.org की सेटिंग में Security के अंतर्गत ऐप पासवर्ड बनाएँ और उसके बजाय वह दर्ज करें।</translation>
         </message>
         <message>
             <source>Use your password or an app password if required. Enter server addresses with their TLS ports, for example imap.example.com:993 and smtp.example.com:465.</source>
@@ -1266,6 +1294,10 @@
             <source>Unsubscribe</source>
             <translation>सदस्यता छोड़ें</translation>
         </message>
+        <message>
+            <source>Restore deleted mail</source>
+            <translation>हटाए गए मेल बहाल करें</translation>
+        </message>
     </context>
     <context>
         <name>ReconnectPrompt</name>
@@ -1418,6 +1450,14 @@
         <message>
             <source>Forward</source>
             <translation>आगे भेजें</translation>
+        </message>
+        <message>
+            <source>In Trash</source>
+            <translation>ट्रैश में</translation>
+        </message>
+        <message>
+            <source>Restore</source>
+            <translation>बहाल करें</translation>
         </message>
     </context>
     <context>
@@ -1724,6 +1764,10 @@
             <source>Undo</source>
             <translation>पूर्ववत करें</translation>
         </message>
+        <message>
+            <source>Restore deleted mail</source>
+            <translation>हटाए गए मेल बहाल करें</translation>
+        </message>
     </context>
     <context>
         <name>WorkspaceSession</name>
@@ -1906,6 +1950,10 @@
             <source>Could not remove the account. Try again.</source>
             <translation>खाता नहीं हटाया जा सका। फिर से कोशिश करें।</translation>
         </message>
+        <message>
+            <source>Could not bring the draft back from Trash.</source>
+            <translation>ड्राफ़्ट ट्रैश से वापस नहीं लाया जा सका।</translation>
+        </message>
     </context>
     <context>
         <name>HeaderDetails</name>
@@ -2072,6 +2120,73 @@
         <message>
             <source>Time</source>
             <translation>समय</translation>
+        </message>
+    </context>
+    <context>
+        <name>InvitationCard</name>
+        <message>
+            <source>Today</source>
+            <translation>आज</translation>
+        </message>
+        <message>
+            <source>Tomorrow</source>
+            <translation>कल</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM</source>
+            <translation>dddd, d MMMM</translation>
+        </message>
+        <message>
+            <source>dddd d MMMM yyyy</source>
+            <translation>dddd, d MMMM yyyy</translation>
+        </message>
+        <message>
+            <source>%1 to %2</source>
+            <translation>%1 से %2 तक</translation>
+        </message>
+        <message>
+            <source>%1, %2</source>
+            <translation>%1, %2</translation>
+        </message>
+        <message>
+            <source>%1, %2–%3</source>
+            <translation>%1, %2–%3</translation>
+        </message>
+        <message>
+            <source>%1, %2 to %3, %4</source>
+            <translation>%1, %2 से %3, %4 तक</translation>
+        </message>
+        <message>
+            <source>Every day</source>
+            <translation>हर दिन</translation>
+        </message>
+        <message>
+            <source>Every week</source>
+            <translation>हर सप्ताह</translation>
+        </message>
+        <message>
+            <source>Every month</source>
+            <translation>हर महीने</translation>
+        </message>
+        <message>
+            <source>Every year</source>
+            <translation>हर साल</translation>
+        </message>
+        <message>
+            <source>Cancelled</source>
+            <translation>रद्द</translation>
+        </message>
+        <message>
+            <source>Invitation</source>
+            <translation>निमंत्रण</translation>
+        </message>
+        <message>
+            <source>Event</source>
+            <translation>कार्यक्रम</translation>
+        </message>
+        <message>
+            <source>Organised by %1</source>
+            <translation>%1 द्वारा आयोजित</translation>
         </message>
     </context>
 </TS>

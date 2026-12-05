@@ -16,6 +16,9 @@ Column {
     required property bool hasPrevious
     required property bool hasNext
     required property bool actionsVisible
+    // The mail lies in Trash and can be brought back on its own; noted when the conversation is read from elsewhere.
+    property bool restorable: false
+    property bool trashNoted: false
     signal toggleRequested()
     property alias replySlot: replySlot
     property Component replyEditorComponent
@@ -294,6 +297,12 @@ Column {
             Item {
                 width: parent.width
                 height: message.t.space.m
+            }
+
+            InvitationCard {
+                width: parent.width
+                invitation: message.entry.invitation ?? null
+                senderAddress: message.entry.address ?? ""
             }
 
             Rectangle {
@@ -689,15 +698,30 @@ Column {
             }
 
             RowLayout {
-                visible: message.expanded && message.actionsVisible
+                visible: message.expanded && (message.actionsVisible || message.restorable)
                 opacity: htmlPresentation.visible ? htmlPresentation.reveal : 1
                 enabled: opacity === 1
                 Accessible.ignored: opacity === 0
                 anchors.left: parent.left
                 spacing: message.t.space.xl
 
+                K.TacitText {
+                    visible: message.restorable && message.trashNoted
+                    text: qsTr("In Trash")
+                    size: "meta"
+                    ink: "meta"
+                }
+
+                GrammaAction {
+                    objectName: "restore-" + message.entry.id
+                    visible: message.restorable
+                    text: qsTr("Restore")
+                    onActivated: message.controller.act("restoreTrashMessage", {id: message.entry.id})
+                }
+
                 GrammaAction {
                     id: replyAction
+                    visible: message.actionsVisible
                     objectName: message.entry.primary ? "reply" : "reply-" + message.entry.id
                     text: qsTr("Reply")
                     onActivated: message.controller.reply("Reply", false, message.entry.id)
@@ -705,7 +729,7 @@ Column {
 
                 GrammaAction {
                     id: replyAllAction
-                    visible: message.controller.canReplyAll
+                    visible: message.actionsVisible && message.controller.canReplyAll
                     objectName: message.entry.primary ? "replyAll" : "replyAll-" + message.entry.id
                     text: qsTr("Reply all")
                     onActivated: message.controller.reply("Reply all", false, message.entry.id)
@@ -713,6 +737,7 @@ Column {
 
                 GrammaAction {
                     id: forwardAction
+                    visible: message.actionsVisible
                     objectName: message.entry.primary ? "forward" : "forward-" + message.entry.id
                     text: qsTr("Forward")
                     onActivated: message.controller.reply("Forward", false, message.entry.id)

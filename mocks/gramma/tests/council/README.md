@@ -9,6 +9,9 @@ round, the screens are taken again, and the round's scores go in the commit mess
 - `shoot-settings.sh <folder> [language]` renders the Settings screens 01 to 12 (as it opens, two menus, a signature
   being edited, an account opened, one to sign in again, removing an account, a folder not found and its
   menu, a new app password, a local copy kept, a narrow window), with two accounts at a provider as on Tacit; `brief-settings.md` is their brief.
+- `shoot-list.sh <folder> [language]` renders the top of the mail list (01 the inbox's first category, 02 the second
+  chosen from the keyboard, 03 a narrower window) with one account whose inbox the provider sorts into categories,
+  with close-ups in `<folder>/crops`; `brief-list.md` is their brief.
 - `crop.sh <folder>` adds close-ups at twice the size in `<folder>/crops`.
 - `brief-picker.md` is the brief for the day-and-time chooser. Give a reviewer the brief and the folder, nothing else.
 - `later/` keeps the record of Later and Send later, which have been taken out of the app: the brief for their

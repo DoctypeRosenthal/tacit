@@ -25,7 +25,9 @@ QtObject {
         reader.setQuotedHistoryExpanded(messageId, expanded);
     }
     function allowRemoteImages(messageId) { reader.allowRemoteImages(messageId); }
-    property color agentInk
+    // What the agent made (a drafted reply, its reason, its settings) is marked in one blue under every wallpaper, so
+    // it is told from the person's own mail at a glance. The kit has no ink for it yet (kit-pending/KIT-PR.md).
+    property color agentInk: Qt.rgba(178 / 255, 168 / 255, 220 / 255, 1)
     property var reduceAction: Store.reduce
     property var queryRows: Store.results
     property var data: Store.emptyMailbox()
@@ -96,6 +98,7 @@ QtObject {
     }
     readonly property var selected: reader.selected
     readonly property bool canReplyAll: reader.canReplyAll
+    readonly property bool wholeThreadTrashed: reader.wholeThreadTrashed
     readonly property var draft: Store.draft(data)
     property var mailboxClient: null
     property bool loadingAccounts: !!mailboxClient
@@ -191,7 +194,13 @@ QtObject {
         interval: 1000
         onTriggered: state.searchQuery.refresh()
     }
+    // Undo brings the conversation back only while its notice stands; once another notice takes its place, or it goes
+    // away, Undo means something else.
     property string conversationUndoToken: ""
+    // The draft Undo brought back while its move out of Trash is under way, by its id here and at the backend.
+    property var restoringDraft: null
+    readonly property string shownNotice: ui.notice ?? ""
+    onShownNoticeChanged: if (shownNotice !== qsTr("Conversation moved to Trash.")) conversationUndoToken = ""
     property bool conversationTrashBusy: false
     // Unsubscribing waits while its notice offers Undo; the lists left here, by account and list.
     property var pendingUnsubscribe: null
@@ -654,6 +663,23 @@ QtObject {
             state.data = Store.removeMessages(state.data, ids, true);
         }
         function onMessageUpdated(id, ok) {
+            const restoring = state.restoringDraft?.backendId === id ? state.restoringDraft : null;
+            if (restoring)
+                state.restoringDraft = null;
+            if (!ok && restoring) {
+                // The draft stays in Trash, so it leaves the conversation again.
+                const updated = Object.assign({}, state.data, {
+                    ui: Object.assign({}, state.ui),
+                    drafts: state.data.drafts.filter(draft => draft.id !== restoring.id)
+                });
+                if (updated.ui.draftId === restoring.id) {
+                    updated.ui.draftId = "";
+                    updated.ui.view = "read";
+                }
+                state.data = updated;
+                state.act("notice", {text: qsTr("Could not bring the draft back from Trash.")});
+                return;
+            }
             if (ok) {
                 state.railQuery.refresh();
                 state.draftQuery.refresh();
@@ -939,7 +965,12 @@ QtObject {
             }
             return;
         }
-        if (mailboxClient && action === "deleteFolderThread" && ["Trash", "Spam"].includes(selected?.folder)) {
+        // One mail of the conversation back out of Trash; the others stay where they are.
+        if (mailboxClient && action === "restoreTrashMessage" && p.id) {
+            mailboxClient.restoreTrashedMessage(p.id);
+            return;
+        }
+        if (mailboxClient && action === "deleteFolderThread"&& ["Trash", "Spam"].includes(selected?.folder)) {
             reader.invalidate([selected.id].concat(p.ids ?? []));
             mailboxClient.deleteFolderThread(selected.id, p.ids, selected.folder === "Spam");
             return;
@@ -977,8 +1008,10 @@ QtObject {
                 mailboxClient.updateMessage(original.id, {mailbox: original.folder});
             const removed = ui.undo.drafts.find(item => !data.drafts.some(draft => draft.id === item.id));
             const id = removed && (savedDraftIds[removed.id] || removed.backendId);
-            if (id)
+            if (id) {
+                restoringDraft = {id: removed.id, backendId: id};
                 mailboxClient.updateMessage(id, {mailbox: "Drafts"});
+            }
         }
         if (mailboxClient && action === "retry") {
             for (const job of Object.values(outbox)) {
@@ -1049,11 +1082,15 @@ QtObject {
         }
         const navigation = ["search", "closeSearch", "select", "escape"].includes(action);
         const previousJobs = navigation || !data.jobs.length ? null : JSON.stringify(data.jobs);
+        const previousUndo = ui.undo;
         p.now=Date.now();var next=reduceAction(data,action,p,projectedRows);
         const jobsChanged = !navigation && (previousJobs === null
             ? next.jobs.length > 0 : JSON.stringify(next.jobs) !== previousJobs);
         // Sending/Undo is reported to the system, not duplicated as an app toast.
         if(jobsChanged&&["send","tick","undoSend","retry"].includes(action))next.ui.notice="";
+        // A reply draft brought back by Undo opens again at once; its move out of Trash follows at the provider.
+        if (action === "undo" && previousUndo?.drafts.some(item => !data.drafts.some(draft => draft.id === item.id)))
+            Store.showReplyDraft(next);
         data=next;
 
         if (mailboxClient && ["new", "reply", "mode", "attach", "detach", "keepDraft"].includes(action)) {

@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
 
 
@@ -60,11 +59,6 @@ QtObject {
         )
         tokens.write_text(text[:start] + sizes + text[end:])
 
-    subprocess.run(
-        ["patch", "-f", "-s", "-p1", "-i", str(PREVIEW.parent / "kit-style/reference.patch")],
-        cwd=target,
-        check=True,
-    )
     for name in ("dusk.json", "moss.json"):
         shutil.copyfile(KIT / "tools" / "palettes" / name, import_dir / name)
 
@@ -72,5 +66,5 @@ QtObject {
 if __name__ == "__main__":
     try:
         stage(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else PREVIEW / "build-local/qml")
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError) as error:
         sys.exit(f"Cannot prepare gràmma preview: {error}")

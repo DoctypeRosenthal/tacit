@@ -208,7 +208,17 @@ func (s *Store) DeleteFolderThread(ctx context.Context, anchor string, ids []str
 	return tx.Commit()
 }
 
+// RestoreTrashedThread moves every message of the anchor's conversation that lies in Trash back to where it was.
 func (s *Store) RestoreTrashedThread(ctx context.Context, anchor string) error {
+	return s.restoreTrashed(ctx, anchor, true)
+}
+
+// RestoreTrashedMessage moves one message out of Trash back to where it was; the rest of its conversation stays put.
+func (s *Store) RestoreTrashedMessage(ctx context.Context, id string) error {
+	return s.restoreTrashed(ctx, id, false)
+}
+
+func (s *Store) restoreTrashed(ctx context.Context, anchor string, wholeThread bool) error {
 	s.jmapSyncMu.Lock()
 	defer s.jmapSyncMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -226,7 +236,7 @@ func (s *Store) RestoreTrashedThread(ctx context.Context, anchor string) error {
 	}
 
 	ids := []string{anchor}
-	if message.ConversationID != "" {
+	if wholeThread && message.ConversationID != "" {
 		rows, err := tx.QueryContext(ctx, "SELECT id FROM messages WHERE account_id=? AND conversation_id=? AND mailbox='Trash' AND id<>?", message.AccountID, message.ConversationID, anchor)
 		if err != nil {
 			return err

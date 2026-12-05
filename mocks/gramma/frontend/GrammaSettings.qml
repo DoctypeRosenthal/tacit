@@ -153,7 +153,7 @@ Item {
             // On the column's edges, as the words above it.
             K.TextArea {width:parent.width;label:signature.label;text:signature.text;onEdited:{const value=text;Qt.callLater(function(){signature.keep(value);});}onDismissed:settings.editingSignature=""
                 onVisibleChanged:if(visible){input.forceActiveFocus();input.cursorPosition=input.length;}}
-            K.Slab {tone:"default";text:qsTr("Done");onActivated:settings.editingSignature=""}
+            K.Slab {tone:"default";filled:true;text:qsTr("Done");onActivated:settings.editingSignature=""}
         }
         Rule {visible:signature.editing;width:parent.width}
     }
@@ -301,6 +301,7 @@ Item {
                                 id: signIn
                                 objectName: account.googleAccount ? "googleSignInAgain" : ""
                                 tone: "default"
+                                filled: true
                                 visible: account.showGoogle
                                 waiting: settings.googleReconnectPending
                                 text: account.signedOut ? qsTr("Sign in again") : qsTr("Sign in to Google again")
@@ -323,12 +324,14 @@ Item {
                             K.Slab {
                                 id: fastmailSignIn
                                 tone: "default"
+                                filled: true
                                 visible: account.showFastmail
                                 text: qsTr("Sign in to Fastmail again")
                                 onActivated: settings.controller.act("setup");
                             }
                             K.Slab {
                                 tone: "default"
+                                filled: true
                                 visible: account.showSignInAgain
                                 text: qsTr("Sign in again")
                                 onActivated: settings.controller.act("setup")
@@ -337,6 +340,7 @@ Item {
                                 id: reconnect
                                 objectName: account.password ? "passwordReconnect-" + account.modelData.id : ""
                                 tone: "default"
+                                filled: true
                                 visible: account.showPassword
                                 text: qsTr("Enter a new app password")
                                 onActivated: settings.reconnectAccountId = account.modelData.id;

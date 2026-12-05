@@ -16,7 +16,6 @@ FocusScope {
     WorkspaceSession {
         id: localSession
         mailboxClient: workspace.mailboxClient
-        agentInk: workspace.t.accent
         settingsFile: workspace.settingsFile
     }
     // Reduce motion in Settings turns the kit's motion off for the app; off, the kit follows the system again.
@@ -210,6 +209,42 @@ FocusScope {
         enabled: !["draft", "compose"].includes(workspace.controller.ui.view) && (workspace.controller.undoAvailable || !!workspace.controller.ui.undo || !!workspace.controller.conversationUndoToken)
         onActivated: workspace.controller.undoAvailable ? workspace.controller.act("undoSend") : workspace.controller.act("undo")
     }
+    // Commands on the mail in view go through Ctrl, as in Tacit's other apps (Super is the system's), so typing never
+    // sets one off: Ctrl+R replies, Ctrl+Shift+R replies to all, Ctrl+Shift+F forwards.
+    readonly property bool mailCommands: workspace.controller.ui.view === "read" && !!workspace.controller.selected
+        && workspace.controller.selected.folder !== "Trash"
+    Shortcut {
+        id: replyKey
+        sequence: "Ctrl+R"
+        enabled: workspace.mailCommands
+        onActivated: workspace.controller.reply("Reply", false)
+    }
+    Shortcut {
+        id: replyAllKey
+        sequence: "Ctrl+Shift+R"
+        enabled: workspace.mailCommands
+        onActivated: workspace.controller.reply("Reply all", false)
+    }
+    Shortcut {
+        id: forwardKey
+        sequence: "Ctrl+Shift+F"
+        enabled: workspace.mailCommands
+        onActivated: workspace.controller.reply("Forward", false)
+    }
+    // Delete, or Backspace (the Delete key of a Mac), moves the mail to Trash while the list has the keyboard; the
+    // notice offers Undo. Never in a text field: the list is no place to type.
+    Shortcut {
+        id: trashKey
+        sequence: "Delete"
+        enabled: workspace.mailCommands && mailList.activeFocus
+        onActivated: workspace.controller.act("move", {folder: "Trash"})
+    }
+    Shortcut {
+        id: backspaceKey
+        sequence: "Backspace"
+        enabled: trashKey.enabled
+        onActivated: workspace.controller.act("move", {folder: "Trash"})
+    }
     Shortcut {
         sequence: "Ctrl+,"
         onActivated: workspace.controller.act("settings")
@@ -261,6 +296,8 @@ FocusScope {
             }
             Rule {
                 x: parent.width - 1
+                // over the pane's content: the category tabs and their fade reach the pane's edge
+                z: 1
                 width: 1
                 height: parent.height
             }
@@ -275,6 +312,8 @@ FocusScope {
                     spacing: workspace.t.space.xs
                     Item {
                         id: searchRow
+                        // The search symbol stands on the column's text edge; the field's own padding reaches past it.
+                        Layout.leftMargin: -workspace.t.space.m
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         implicitHeight: Math.max(search.implicitHeight, newMailAction.implicitHeight, searchFilter.implicitHeight)
@@ -354,7 +393,6 @@ FocusScope {
                             id: newMailAction
                             objectName: "newMessage"
                             anchors.right: parent.right
-                            anchors.rightMargin: workspace.t.space.m
                             anchors.verticalCenter: parent.verticalCenter
                             height: implicitHeight
                             visible: !workspace.controller.ui.searching && workspace.controller.ui.folder !== "Trash"
@@ -458,35 +496,78 @@ FocusScope {
                     Accessible.name: qsTr("Inbox categories")
                     visible: workspace.controller.inboxCategories.length > 0 && !workspace.controller.ui.searching
                     Layout.fillWidth: true
-                    Layout.leftMargin: workspace.t.space.l + workspace.t.space.xs
-                    Layout.rightMargin: workspace.t.space.l
                     spacing: workspace.t.space.xs
                     readonly property var categories: workspace.controller.inboxCategories
-                    Flickable {
-                        id: categoryViewport
-                        objectName: "categoryViewport"
+                    // The tabs scroll across the pane's whole width; at rest the first word starts with the hairline
+                    // and, scrolled to the end, the last word ends with it. A word is whole up to the hairline's end
+                    // and fades out in the margin beyond it, on an edge with more tabs. The clip reaches past the
+                    // tabs above and below by the focus ring's width, so the ring shows whole.
+                    Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: categoryTabs.implicitHeight
-                        contentWidth: categoryTabs.implicitWidth
-                        contentHeight: height
-                        flickableDirection: Flickable.HorizontalFlick
-                        boundsBehavior: Flickable.StopAtBounds
-                        clip: true
-                        function revealCurrent() {
-                            const tab = categoryTabs.children.find(child => child.index === categoryTabs.current);
-                            if (!tab) return;
-                            const target = Math.max(tab.x + tab.width - width, Math.min(contentX, tab.x));
-                            contentX = Math.max(0, Math.min(contentWidth - width, target));
-                        }
-                        onWidthChanged: Qt.callLater(revealCurrent)
-                        K.Tabs {
-                            id: categoryTabs
-                            objectName: "categoryTabs"
-                            labels: categoryBar.categories.map(category => category.label)
-                            label: qsTr("Inbox categories")
-                            current: categoryBar.categories.findIndex(category => category.id === workspace.controller.activeCategory)
-                            onCurrentChanged: categoryViewport.revealCurrent()
-                            onPicked: index => workspace.controller.act("category", {value: categoryBar.categories[index].id})
+                        Item {
+                            id: categoryClip
+                            readonly property real ring: workspace.t.state.focusGap + workspace.t.state.focusRing
+                            anchors.fill: parent
+                            anchors.topMargin: -ring
+                            anchors.bottomMargin: -ring
+                            clip: true
+                            Flickable {
+                                id: categoryViewport
+                                objectName: "categoryViewport"
+                                y: parent.ring
+                                width: parent.width
+                                height: categoryTabs.implicitHeight
+                                contentWidth: categoryTabs.implicitWidth
+                                contentHeight: height
+                                flickableDirection: Flickable.HorizontalFlick
+                                boundsBehavior: Flickable.StopAtBounds
+                                // The hairline's margin, where a cut word fades out; the tabs' own pad stands inside it.
+                                readonly property real fade: workspace.t.space.xxl
+                                readonly property real pad: workspace.t.space.m
+                                leftMargin: fade - pad
+                                rightMargin: fade - pad
+                                function revealCurrent() {
+                                    const tab = categoryTabs.children.find(child => child.index === categoryTabs.current);
+                                    if (!tab) return;
+                                    // the chosen word whole, between the hairline's ends
+                                    const target = Math.max(tab.x + tab.width + leftMargin - width, Math.min(contentX, tab.x - leftMargin));
+                                    contentX = Math.max(-leftMargin, Math.min(contentWidth + rightMargin - width, target));
+                                }
+                                onWidthChanged: Qt.callLater(revealCurrent)
+                                // at rest the first word stands at the hairline's start, not at the pane's edge
+                                Component.onCompleted: contentX = -leftMargin
+                                K.Tabs {
+                                    id: categoryTabs
+                                    objectName: "categoryTabs"
+                                    labels: categoryBar.categories.map(category => category.label)
+                                    label: qsTr("Inbox categories")
+                                    current: categoryBar.categories.findIndex(category => category.id === workspace.controller.activeCategory)
+                                    onCurrentChanged: categoryViewport.revealCurrent()
+                                    onPicked: index => workspace.controller.act("category", {value: categoryBar.categories[index].id})
+                                }
+                            }
+                            readonly property bool moreLeft: categoryViewport.contentX > -categoryViewport.leftMargin + 0.5
+                            readonly property bool moreRight: categoryViewport.contentX + categoryViewport.width
+                                < categoryViewport.contentWidth + categoryViewport.rightMargin - 0.5
+                            // The ground drawn over each margin with more tabs beyond it: clear at the hairline's end,
+                            // whole at the pane's edge.
+                            Repeater {
+                                model: [{left: true, shown: categoryClip.moreLeft}, {left: false, shown: categoryClip.moreRight}]
+                                Rectangle {
+                                    id: fadeEdge
+                                    required property var modelData
+                                    visible: modelData.shown
+                                    x: modelData.left ? 0 : parent.width - width
+                                    width: categoryViewport.fade
+                                    height: parent.height
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0; color: Qt.alpha(workspace.t.windowGround, fadeEdge.modelData.left ? 1 : 0) }
+                                        GradientStop { position: 1; color: Qt.alpha(workspace.t.windowGround, fadeEdge.modelData.left ? 0 : 1) }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -583,6 +664,8 @@ FocusScope {
                     Layout.rightMargin: workspace.t.space.m
                     view.anchors.topMargin: 0
                     view.anchors.bottomMargin: 0
+                    // Room under the rule, so the first row's fill stands clear of it like every other row.
+                    view.topMargin: workspace.t.space.s
                     view.bottomMargin: ringSpace + workspace.t.space.m
                     label: qsTr("Messages in %1").arg(Labels.display(workspace.controller.ui.folder))
                     property var departing: []
@@ -1133,18 +1216,22 @@ FocusScope {
     }
     GrammaMenu {
         id: messageMenu
+        objectName: "messageMenu"
         readonly property bool inTrash: workspace.controller.selected?.folder === "Trash"
         items: inTrash ? [
-            {label: qsTr("Restore thread")}
+            {label: workspace.controller.wholeThreadTrashed ? qsTr("Restore thread") : qsTr("Restore deleted mail")}
         ] : [
             {
-                label: qsTr("Reply")
+                label: qsTr("Reply"),
+                detail: replyKey.nativeText
             },
             {
-                label: qsTr("Reply all")
+                label: qsTr("Reply all"),
+                detail: replyAllKey.nativeText
             },
             {
-                label: qsTr("Forward")
+                label: qsTr("Forward"),
+                detail: forwardKey.nativeText
             },
             {
                 label: qsTr("Mark unread")
@@ -1161,7 +1248,9 @@ FocusScope {
             },
             {
                 label: qsTr("Move to Trash"),
-                risk: true
+                risk: true,
+                // the key a keyboard calls Delete: Backspace on a Mac's
+                detail: (Qt.platform.os === "osx" ? backspaceKey : trashKey).nativeText
             }
         ].map((item, index) => Object.assign({originalIndex: index}, item)).filter(item => item.available !== false)
         onPicked: index => {
@@ -1172,7 +1261,7 @@ FocusScope {
                 return;
             }
             if (i < 3)
-                workspace.controller.reply(items[i].label, false);
+                workspace.controller.reply(["Reply", "Reply all", "Forward"][i], false);
             else if (i === 3)
                 workspace.controller.act("unread", {
                     value: true

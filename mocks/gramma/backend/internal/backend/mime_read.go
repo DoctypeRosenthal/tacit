@@ -126,6 +126,16 @@ func ReadMIME(r io.Reader) (Message, error) {
 			}
 			return nil
 		}
+		// An event: kept to show above the text. The calendar part of an invitation's alternatives is that event
+		// once more in another form, not a file the sender attached; a named .ics stays as the file it is.
+		if kind == "text/calendar" || kind == "application/ics" || strings.HasSuffix(strings.ToLower(name), ".ics") {
+			if m.Invitation == nil {
+				m.Invitation = readInvitation(data)
+			}
+			if name == "" && disposition != "attachment" {
+				return nil
+			}
+		}
 		if name == "" {
 			name = "attachment"
 		}

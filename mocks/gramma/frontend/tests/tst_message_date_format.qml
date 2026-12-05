@@ -25,7 +25,8 @@ Item {
             return [
                 {tag: "today-de", locale: "de_DE", date: new Date(2026, 10, 23, 8, 5), expected: "08:05"},
                 {tag: "today-us", locale: "en_US", date: new Date(2026, 10, 23, 8, 5), expected: "8:05\u202fAM"},
-                {tag: "this-year", locale: "de_DE", date: new Date(2026, 10, 22), expected: "22 Nov"},
+                // The month as the locale shortens it; the German translation adds the day's full stop ("22. Nov.").
+                {tag: "this-year", locale: "de_DE", date: new Date(2026, 10, 22), expected: "22 Nov."},
                 {tag: "this-year-us", locale: "en_US", date: new Date(2026, 0, 2), expected: "2 Jan"},
                 {tag: "older-de", locale: "de_DE", date: new Date(2025, 10, 23), expected: "23.11.25"},
                 {tag: "older-us", locale: "en_US", date: new Date(2025, 10, 23), expected: "11/23/25"},

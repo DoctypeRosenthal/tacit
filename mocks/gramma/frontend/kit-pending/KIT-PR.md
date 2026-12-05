@@ -66,6 +66,19 @@ chooser stays). They belong to kit parts, not to the app.
    The mail app worked around it with a WordAction and a chevron of its own, and positioned the menu itself. Option:
    an `upward` on MenuButton (chevron and menu above, aligned to its right edge), and its menu's width readable, so a
    form that takes the menu's place (the chooser) can match it.
+10. **Filled symbols.** `TacitSymbolsFill.ttf` has no filled `star` (nor `favorite`), so `Symbol { filled: true }`
+   draws the outline. The mail list marks a starred mail with it; an outline star reads as a button, not a state.
+   Option: the filled forms of the symbols that mark a state (`star`, `favorite`, `flag`) in the fill font.
+11. **The focus ring on Tabs.** The ring stands 4 px outside the 32 px tab, so under a row of tabs it crosses the rule
+   the marker rests on, and it boxes the marker in with it. Option: the ring inset on the tab (or ending above the
+   marker), so ring and rule stay apart.
+12. **An ink for the agent.** What an agent made (a drafted reply, its reason) needs to be told from the person's own
+   mail under every wallpaper. The mail app draws it in one fixed blue (`agentInk` in `WorkspaceSession.qml`).
+   Option: an `agent` ink, that blue moved until Lc 75 on the ground, as the other inks are.
+13. **A paperclip.** `attach_file` is drawn as a chain link, which beside a number in a mail list reads as "2 links".
+   Option: a paperclip for `attach_file` (and `attachment`), as Material draws it.
+14. **A Symbol's height in a layout.** `Symbol` sets `height` to its size, but its `implicitHeight` stays the font's
+   line height, so in a RowLayout it makes the row taller than the text beside it. Option: `implicitHeight: size`.
 
 ## Translations
 

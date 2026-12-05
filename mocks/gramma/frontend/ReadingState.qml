@@ -90,4 +90,8 @@ QtObject {
         });
     }
     readonly property bool canReplyAll: Store.canReplyAll(selected, data.accounts)
+    // Every mail of the conversation in view lies in Trash, so restoring it brings back the whole thread; while the
+    // thread is still loading only the mail itself is known.
+    readonly property bool wholeThreadTrashed: selected?.folder === "Trash"
+        && (selected.history ?? []).every(message => message.folder === "Trash")
 }

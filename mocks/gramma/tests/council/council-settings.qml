@@ -74,7 +74,7 @@ Item {
     }
     Component {
         id: sessionComponent
-        Mail.WorkspaceSession { reduceAction: Fixture.reduce; queryRows: Fixture.results; agentInk: K.Kit.tokens.accent }
+        Mail.WorkspaceSession { reduceAction: Fixture.reduce; queryRows: Fixture.results }
     }
     Component {
         id: workspaceComponent

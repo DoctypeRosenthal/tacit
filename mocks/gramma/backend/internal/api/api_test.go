@@ -319,6 +319,25 @@ func TestRestoreThreadPreservesArchiveAndRestoresTrashMembers(t *testing.T) {
 	}
 }
 
+func TestRestoreMessageLeavesTheRestOfTheThreadInTrash(t *testing.T) {
+	h, _ := apiTest(t)
+	folder := func(id string) string {
+		t.Helper()
+		return decode[backend.Message](t, request(t, h, "GET", "/v1/messages/"+id, nil, 200)).Mailbox
+	}
+	request(t, h, "PATCH", "/v1/messages/seed-00", map[string]string{"mailbox": "Archive"}, 200)
+	for _, id := range []string{"seed-00", "seed-02", "seed-12"} {
+		request(t, h, "PATCH", "/v1/messages/"+id, map[string]string{"mailbox": "Trash"}, 200)
+	}
+	request(t, h, "POST", "/v1/messages/seed-00/restore-trash", nil, 200)
+	for id, want := range map[string]string{"seed-00": "Archive", "seed-02": "Trash", "seed-12": "Trash"} {
+		if got := folder(id); got != want {
+			t.Errorf("%s in %s, want %s", id, got, want)
+		}
+	}
+	request(t, h, "POST", "/v1/messages/seed-00/restore-trash", nil, 409)
+}
+
 func TestImagePolicySenderOverridesGlobal(t *testing.T) {
 	h, _ := apiTest(t)
 	const global = "/v1/settings/image-policy"

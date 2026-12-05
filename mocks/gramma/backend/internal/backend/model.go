@@ -90,6 +90,8 @@ type Message struct {
 	Attachments    []Attachment `json:"attachments"`
 	// Unsubscribe is how the list that sent this mail takes people off it (List-Unsubscribe).
 	Unsubscribe *Unsubscribe `json:"unsubscribe,omitempty"`
+	// Invitation is the event the mail carries, read from its calendar part.
+	Invitation *Invitation `json:"invitation,omitempty"`
 	// Unsubscribed marks mail from a list someone left here; it is looked up when a conversation is read.
 	Unsubscribed bool `json:"unsubscribed,omitempty"`
 	// Headers are kept beside the message, not in it: lists and sync never read them.

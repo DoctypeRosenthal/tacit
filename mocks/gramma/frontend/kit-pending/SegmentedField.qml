@@ -7,8 +7,9 @@ import "segments.js" as Segments
 // the keyboard), the parts side by side with the mark between them. An empty part shows its letters ("dd") in the
 // faint ink, a typed digit is in the main ink; the part the keys go to has a bar of the accent under it.
 // A part begun shows its digits and, in the faint ink, the letters for those still to come ("1d"), so it keeps its
-// shape and shows where the next digit goes. Each part keeps the width of its digits in tabular figures, so nothing moves
-// while typing and the marks sit evenly; the letters sit centred in it and may reach a little beyond.
+// shape and shows where the next digit goes. A part is as wide as what it shows and never narrower than its digits in
+// tabular figures: whole parts stand evenly, and letters wider than digits ("mm") never reach over a mark. Typing a
+// part's last digit can draw the marks after it in by a few pixels.
 // Typing fills the part and moves on by itself when it is full or no further digit could fit (a day of 4 is "04");
 // the mark (".", "/", ":") finishes a part early. Backspace takes the last digit, going back into the part before
 // when this one is empty; Delete empties the part. Left and Right move between parts, Up and Down count the part
@@ -155,9 +156,12 @@ Item {
                 }
                 Item {
                     objectName: "part-" + part.modelData.key
-                    width: Math.ceil(widest.advanceWidth)
+                    // as wide as what it shows, and never narrower than its digits: a whole part keeps the width
+                    // of its digits in tabular figures, and letters wider than digits never reach over a mark
+                    width: Math.ceil(Math.max(digits.advanceWidth, shown.advanceWidth))
                     height: words.implicitHeight
-                    TextMetrics { id: widest; font: words.font; text: "0".repeat(part.modelData.length) }
+                    TextMetrics { id: digits; font: words.font; text: "0".repeat(part.modelData.length) }
+                    TextMetrics { id: shown; font: words.font; text: part.value + part.modelData.hint.slice(part.value.length) }
                     // The part the keys go to: a bar of the accent under it, where a caret would be (a wash on the
                     // digits read as a selection, or as a fault in the drawing).
                     Rectangle {

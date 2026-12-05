@@ -159,6 +159,7 @@ Popup {
                     objectName: "chooserConfirm"
                     anchors.verticalCenter: parent.verticalCenter
                     tone: "default"
+                    filled: true
                     text: chooser.word
                     waiting: !chooser.line.ok
                     onActivated: chooser.choose()

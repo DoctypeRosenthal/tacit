@@ -77,6 +77,7 @@ Column {
     K.Slab {
         visible: !panel.loaded && !!panel.error
         tone: "default"
+        filled: true
         text: qsTr("Try again")
         waiting: panel.busy
         onActivated: panel.requestFolders()
