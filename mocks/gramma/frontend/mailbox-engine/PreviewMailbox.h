@@ -450,6 +450,21 @@ public:
         changeOutboxJob(jobId, QStringLiteral("/retry"));
     }
 
+    // Asks how mail waiting for a connection stands: grammad sends it again by itself once its time has come.
+    Q_INVOKABLE void refreshOutboxJob(const QString &id)
+    {
+        if (pollingJobs.contains(id))
+            return;
+        requestJson("GET", "/v1/outbox/" + encode(id), {}, [this, id](const QJsonObject &job, bool ok) {
+            if (!ok)
+                return;
+            publishJob(job.toVariantMap());
+            const auto state = job.value("state").toString();
+            if (state == "queued" || state == "sending")
+                pollJob(id);
+        });
+    }
+
     Q_INVOKABLE void loadOutbox()
     {
         requestJson("GET", "/v1/outbox", {}, [this](const QJsonObject &page, bool ok) {

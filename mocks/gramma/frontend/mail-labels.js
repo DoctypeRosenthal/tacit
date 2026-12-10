@@ -5,6 +5,7 @@ function display(value) {
     case "Inbox": return qsTranslate("MailLabels", "Inbox");
     case "Starred": return qsTranslate("MailLabels", "Starred");
     case "Drafts": return qsTranslate("MailLabels", "Drafts");
+    case "Outbox": return qsTranslate("MailLabels", "Outbox");
     case "Sent": return qsTranslate("MailLabels", "Sent");
     case "Archive": return qsTranslate("MailLabels", "Archive");
     case "Spam": return qsTranslate("MailLabels", "Spam");

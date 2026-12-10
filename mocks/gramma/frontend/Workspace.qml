@@ -49,6 +49,8 @@ FocusScope {
     onActiveViewChanged: if (["draft", "compose", "importing"].includes(activeView))
         compactReading = true
 
+    // The Outbox lists what waits to be sent in its own list, not as mail in the message list.
+    readonly property bool inOutbox: controller.ui.folder === "Outbox" && !controller.ui.searching
     readonly property bool listCountsKnown: !controller.mailboxClient || !!controller.railQuery.displayedKey
     readonly property bool listLoading: controller.ui.searching ? controller.searchQuery.loading : controller.folderQuery.loading
     readonly property string listError: controller.ui.searching ? controller.searchQuery.error
@@ -626,7 +628,7 @@ FocusScope {
                 K.PageState {
                     id: listState
                     objectName: "mailListState"
-                    visible: !workspace.listLoading && (!!workspace.listError || workspace.listImportInterrupted
+                    visible: !workspace.inOutbox && !workspace.listLoading && (!!workspace.listError || workspace.listImportInterrupted
                         || (!workspace.controller.rows.length && !searchImportStatus.visible))
                     Layout.fillWidth: true
                     Layout.leftMargin: workspace.t.space.xxl
@@ -653,9 +655,20 @@ FocusScope {
                         } else if (workspace.controller.ui.searching) workspace.controller.act("closeSearch");
                     }
                 }
+                OutboxList {
+                    visible: workspace.inOutbox
+                    controller: workspace.controller
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 0
+                    Layout.leftMargin: workspace.t.space.m
+                    Layout.rightMargin: workspace.t.space.m
+                    Layout.topMargin: workspace.t.space.s
+                }
                 K.RowList {
                     id: mailList
                     objectName: "messageList"
+                    visible: !workspace.inOutbox
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
@@ -1183,7 +1196,7 @@ FocusScope {
     }
     GrammaMenu {
         id: folderPicker
-        items: ["Inbox", "Starred", "Drafts", "Sent", "Archive", "Spam", "Trash"].map(v => ({
+        items: workspace.controller.mailFolders.map(v => ({
                     label: Labels.display(v),
                     folder: v
                 })).concat([

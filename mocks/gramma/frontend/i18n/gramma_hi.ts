@@ -922,6 +922,10 @@
             <translation>ड्राफ़्ट</translation>
         </message>
         <message>
+            <source>Outbox</source>
+            <translation>आउटबॉक्स</translation>
+        </message>
+        <message>
             <source>Sent</source>
             <translation>भेजे गए</translation>
         </message>
@@ -1096,6 +1100,53 @@
         <message>
             <source>Reply drafted: answers both of Mara's questions</source>
             <translation>ड्राफ़्ट में मारा के दोनों सवालों के जवाब हैं</translation>
+        </message>
+    </context>
+    <context>
+        <name>OutboxList</name>
+        <message>
+            <source>Messages in the Outbox</source>
+            <translation>आउटबॉक्स में संदेश</translation>
+        </message>
+        <message>
+            <source>%1, %2, %3</source>
+            <translation>%1, %2, %3</translation>
+        </message>
+        <message>
+            <source>No subject</source>
+            <translation>बिना विषय</translation>
+        </message>
+        <message>
+            <source>Not sent.</source>
+            <translation>नहीं भेजा गया।</translation>
+        </message>
+        <message>
+            <source>It may have gone already. Check Sent before you send it again.</source>
+            <translation>हो सकता है यह पहले ही चला गया हो। दोबारा भेजने से पहले भेजे गए में देखो।</translation>
+        </message>
+        <message>
+            <source>Sending…</source>
+            <translation>भेजा जा रहा है…</translation>
+        </message>
+        <message>
+            <source>Sending soon</source>
+            <translation>जल्द भेजा जाएगा</translation>
+        </message>
+        <message>
+            <source>Waiting to send.</source>
+            <translation>भेजे जाने का इंतज़ार है।</translation>
+        </message>
+        <message>
+            <source>Send again</source>
+            <translation>फिर से भेजें</translation>
+        </message>
+        <message>
+            <source>Edit</source>
+            <translation>संपादित करें</translation>
+        </message>
+        <message>
+            <source>Waiting for a connection. It will go by itself.</source>
+            <translation>कनेक्शन का इंतज़ार है। यह अपने आप चला जाएगा।</translation>
         </message>
     </context>
     <context>
@@ -1944,6 +1995,10 @@
         <message>
             <source>Could not bring the draft back from Trash.</source>
             <translation>ड्राफ़्ट ट्रैश से वापस नहीं लाया जा सका।</translation>
+        </message>
+        <message>
+            <source>No connection. The message will go once there is one.</source>
+            <translation>कनेक्शन नहीं है। कनेक्शन मिलते ही संदेश चला जाएगा।</translation>
         </message>
     </context>
     <context>

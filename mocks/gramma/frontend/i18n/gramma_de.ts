@@ -922,6 +922,10 @@
             <translation>Entwürfe</translation>
         </message>
         <message>
+            <source>Outbox</source>
+            <translation>Postausgang</translation>
+        </message>
+        <message>
             <source>Sent</source>
             <translation>Gesendet</translation>
         </message>
@@ -1096,6 +1100,53 @@
         <message>
             <source>Reply drafted: answers both of Mara's questions</source>
             <translation>Antwortentwurf beantwortet beide Fragen von Mara</translation>
+        </message>
+    </context>
+    <context>
+        <name>OutboxList</name>
+        <message>
+            <source>Messages in the Outbox</source>
+            <translation>Nachrichten im Postausgang</translation>
+        </message>
+        <message>
+            <source>%1, %2, %3</source>
+            <translation>%1, %2, %3</translation>
+        </message>
+        <message>
+            <source>No subject</source>
+            <translation>Ohne Betreff</translation>
+        </message>
+        <message>
+            <source>Not sent.</source>
+            <translation>Nicht gesendet.</translation>
+        </message>
+        <message>
+            <source>It may have gone already. Check Sent before you send it again.</source>
+            <translation>Sie ist vielleicht schon raus. Schau in Gesendet nach, bevor du sie erneut sendest.</translation>
+        </message>
+        <message>
+            <source>Sending…</source>
+            <translation>Wird gesendet…</translation>
+        </message>
+        <message>
+            <source>Sending soon</source>
+            <translation>Wird in Kürze gesendet</translation>
+        </message>
+        <message>
+            <source>Waiting to send.</source>
+            <translation>Wartet auf das Senden.</translation>
+        </message>
+        <message>
+            <source>Send again</source>
+            <translation>Erneut senden</translation>
+        </message>
+        <message>
+            <source>Edit</source>
+            <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>Waiting for a connection. It will go by itself.</source>
+            <translation>Wartet auf eine Verbindung. Sie geht dann von selbst raus.</translation>
         </message>
     </context>
     <context>
@@ -1944,6 +1995,10 @@
         <message>
             <source>Could not bring the draft back from Trash.</source>
             <translation>Der Entwurf konnte nicht aus dem Papierkorb zurückgeholt werden.</translation>
+        </message>
+        <message>
+            <source>No connection. The message will go once there is one.</source>
+            <translation>Keine Verbindung. Die Nachricht geht raus, sobald wieder eine besteht.</translation>
         </message>
     </context>
     <context>

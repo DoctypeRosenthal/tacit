@@ -44,9 +44,9 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | PUT | `/v1/drafts/{id}` | Replace draft; returns 200 |
 | POST | `/v1/agent/draft-suggestion` | `account_id`, `source_id`, `instruction`, `subject`, `recipients`, `all_accounts`; returns `{draft}`, or `{error}` when the local model is unavailable |
 | POST | `/v1/send` | `draft_id`, `idempotency_key`, optional `undo_seconds` (0–60); returns durable job, 202 |
-| GET | `/v1/outbox` | Active and retryable jobs as `{jobs:[...]}` |
+| GET | `/v1/outbox` | Active and retryable jobs as `{jobs:[...]}`; each has `message` with `account_id`, `subject`, `to` and `preview` for the Outbox |
 | GET | `/v1/outbox/{id}` | Job state, attempts and last error |
-| POST | `/v1/outbox/{id}/undo` | `{}`; restore a queued message to Drafts before its undo deadline |
+| POST | `/v1/outbox/{id}/undo` | `{}`; restore a message to Drafts: a queued one before its undo deadline, a `failed` or `uncertain` one at any time |
 | POST | `/v1/outbox/{id}/retry` | `{}`; retry `failed` or `uncertain` job |
 | POST | `/v1/sync` | `account_id`; receive one batch (up to 100 events). Returns `{sign_in_again}` when the provider needs a new sign-in (an expired Google or Fastmail sign-in, or a password the IMAP server refused; the account's `sign_in` says how); any other failure is an error to retry |
 | POST | `/v1/sync/wait` | `account_id`; wait until the account's Inbox is ready, returns `{ready}` |
@@ -59,7 +59,7 @@ The `/v1/oauth` routes and the account routes for connecting, reconnecting and d
 
 Errors: 400 invalid input, 404 unknown resource, 409 incompatible state/key reuse, 413 attachment too large, 415 wrong content type, 504 remote image not cached, 500 internal failure. The error body is plain text. Successful response bodies are JSON except attachment bytes. Lists return `{messages,total,limit,offset}`. Conversation and account responses are arrays. Repeated sync calls are needed while `has_more` is true.
 
-Job states: `queued` → `sending` → `sent` or `failed`. Restart changes interrupted `sending` jobs to `uncertain`. Only explicit retry requeues a failed/uncertain job. “Sent” is mock delivery only.
+Job states: `queued` → `sending` → `sent` or `failed`. Restart changes interrupted `sending` jobs to `uncertain`. A job that failed only because the server could not be reached carries `retry_at` (Unix ms) and is requeued by itself at that time, waiting longer each try up to five minutes; any other failed or uncertain job is requeued only by an explicit retry. “Sent” is mock delivery only.
 
 `Message` uses snake_case fields. Core fields: `id`, `account_id`, `remote_id`, `conversation_id`, `from:{name,email}`, `to`, `cc`, `bcc`, `subject`, `body_text`, `body_html`, `mailbox`, `unread`, `flagged`, `date` (RFC3339), `attachments`. Derived for the UI from the provider's own marks: `flagged` and `important` include Gmail's star and importance, `category` is the inbox category, and `sent_copy` marks a copy of sent mail the provider filed in the Inbox; provider labels are not returned. Optional threading fields: `message_id`, `in_reply_to`, `references`. Attachment response fields: `id`, `filename`, `media_type`, `size`. IDs are opaque. Upload a file first, then use `attachments:[{"id":"RETURNED_ATTACHMENT_ID"}]` in a draft or mock incoming message. References must belong to the same account. Supplied metadata is resolved from the stored reference. For draft updates provide the whole draft with the IDs to retain; omitted attachments are detached. Inline `data` in JSON is rejected. Attachment references and their bytes are immutable, so replacing a file means uploading a new reference. From defaults to the account identity; sending as another identity is rejected. Empty draft bodies/recipients are allowed while editing, but sending requires a recipient.
 

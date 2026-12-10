@@ -33,6 +33,8 @@ var migrations = []string{
 		DELETE FROM search WHERE rowid=(SELECT search_row FROM message_search_rows WHERE message_id=OLD.id);
 		DELETE FROM message_search_rows WHERE message_id=OLD.id;
 	END;`,
+	// 12: when mail that could not go for want of a connection is tried again by itself.
+	`CREATE TABLE IF NOT EXISTS outbox_retries(job_id TEXT PRIMARY KEY REFERENCES outbox(id) ON DELETE CASCADE,retry_at INTEGER NOT NULL);`,
 }
 
 // schemaVersion is the layout after every migration.

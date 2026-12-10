@@ -144,7 +144,7 @@ Item {
             }
 
             Repeater {
-                model: ["Inbox", "Starred", "Drafts", "Sent", "Archive", "Spam", "Trash"]
+                model: rail.controller.mailFolders
                 FolderRow {
                     required property string modelData
                     label: modelData

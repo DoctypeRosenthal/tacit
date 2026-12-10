@@ -286,6 +286,42 @@ QtObject {
         mailboxClient.disconnectInternetAccount(account, true);
     }
     property var outbox: ({})
+    // The Outbox: mail that has not gone yet, waiting, being sent, or stopped because it failed or may not have gone.
+    // It stands in the folders only while it holds something.
+    readonly property var outboxJobs: Object.values(outbox).filter(job => !!job.message
+        && ["queued", "sending", "failed", "uncertain"].includes(job.state))
+    readonly property var mailFolders: ["Inbox", "Starred", "Drafts"]
+        .concat(outboxJobs.length ? ["Outbox"] : [], ["Sent", "Archive", "Spam", "Trash"])
+    // The message taken back from the Outbox to be changed; its draft opens once it is back in Drafts.
+    property string editingOutboxMessage: ""
+    onOutboxJobsChanged: if (!outboxJobs.length && ui.folder === "Outbox" && !ui.searching)
+        Qt.callLater(() => { if (ui.folder === "Outbox" && !outboxJobs.length) act("folder", {folder: "Sent", account: ui.account}); })
+    function outboxRows(account) {
+        return outboxJobs.filter(job => account === "All accounts" || job.message.account_id === account);
+    }
+    // Mail that could not go for want of a connection is sent again by grammad by itself; once its time has come, ask
+    // how it stands.
+    property Timer outboxConnectionCheck: Timer {
+        interval: 5000
+        repeat: true
+        running: !!state.mailboxClient && state.outboxJobs.some(job => job.state === "failed" && job.retry_at > 0)
+        onTriggered: {
+            for (const job of state.outboxJobs) {
+                if (job.state === "failed" && job.retry_at > 0 && job.retry_at <= Date.now())
+                    state.mailboxClient.refreshOutboxJob(job.id);
+            }
+        }
+    }
+    function retryOutbox(job) {
+        if (mailboxClient && ["failed", "uncertain"].includes(job.state))
+            mailboxClient.retrySend(job.id);
+    }
+    function editOutbox(job) {
+        if (!mailboxClient || !["failed", "uncertain"].includes(job.state))
+            return;
+        editingOutboxMessage = job.message_id;
+        mailboxClient.undoSend(job.id);
+    }
     property var optimisticReplies: ({})
     property var confirmedReplyPresentations: ({})
     readonly property string presentationThread: selectedRow?.backendAccount && selectedRow?.backendConversation
@@ -779,7 +815,11 @@ QtObject {
                 state.act("notice", {text: qsTr("Message sent.")});
             if (job.state === "cancelled" && !optimistic)
                 state.act("notice", {text: qsTr("Sending cancelled. Draft restored.")});
-            if (job.state === "failed" || job.state === "uncertain")
+            // Mail waiting for a connection is said once, at its first try; trying it again by itself is not news.
+            if (job.state === "failed" && job.retry_at > 0) {
+                if (job.attempts <= 1)
+                    state.act("notice", {text: qsTr("No connection. The message will go once there is one.")});
+            } else if (job.state === "failed" || job.state === "uncertain")
                 state.act("notice", {text: job.last_error || qsTr("Message delivery failed.")});
         }
     }
@@ -801,6 +841,12 @@ QtObject {
             if (JSON.stringify(updated.drafts) !== JSON.stringify(state.data.drafts)
                     || JSON.stringify(updated.ui) !== JSON.stringify(state.ui))
                 state.data = updated;
+            const editing = state.editingOutboxMessage;
+            if (editing && state.data.drafts.some(draft => draft.id === editing)) {
+                state.editingOutboxMessage = "";
+                state.act("select", {id: editing});
+                state.editorRequested();
+            }
         }
         onErrorChanged: if (error) state.act("notice", {text: error})
     }
@@ -1138,6 +1184,8 @@ QtObject {
         allFolders: true
     }
     function count(folder, account, unreadOnly = true) {
+        if (folder === "Outbox")
+            return outboxRows(account).length;
         if (!mailboxClient || folder === "Drafts" || !railQuery.displayedKey)
             return Store.folderCount(data, folder, account, unreadOnly);
         return railQuery.messages.reduce((total, entry) => total + (entry.mailbox === folder

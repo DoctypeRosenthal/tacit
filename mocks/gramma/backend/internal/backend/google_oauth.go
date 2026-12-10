@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -204,7 +205,8 @@ func (g GoogleOAuth) exchange(ctx context.Context, form url.Values) (GoogleToken
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return GoogleTokens{}, ErrGoogleOAuthFailed
+		// The cause stays, so a missing connection can be told from a refusal.
+		return GoogleTokens{}, fmt.Errorf("%w: %w", ErrGoogleOAuthFailed, err)
 	}
 	defer res.Body.Close()
 	var response struct {

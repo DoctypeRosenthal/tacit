@@ -164,7 +164,19 @@ type Job struct {
 	State     string  `json:"state"`
 	Attempts  int     `json:"attempts"`
 	LastError string  `json:"last_error,omitempty"`
-	Message   Message `json:"-"`
+	// RetryAt is when mail that failed for want of a connection is tried again by itself, in Unix milliseconds.
+	RetryAt int64   `json:"retry_at,omitempty"`
+	Message Message `json:"-"`
+	// Outgoing is what the Outbox shows of the message while it has not gone yet.
+	Outgoing *OutgoingMessage `json:"message,omitempty"`
+}
+
+// OutgoingMessage is what the Outbox lists of a message waiting to be sent.
+type OutgoingMessage struct {
+	AccountID string   `json:"account_id"`
+	Subject   string   `json:"subject"`
+	To        []string `json:"to"`
+	Preview   string   `json:"preview"`
 }
 type Receipt struct {
 	RemoteID string

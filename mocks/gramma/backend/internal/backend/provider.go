@@ -249,6 +249,9 @@ func (s *Service) SendDraft(ctx context.Context, draft, key string) (Job, error)
 func (s *Service) Flush(ctx context.Context) (int, error) {
 	s.flushMu.Lock()
 	defer s.flushMu.Unlock()
+	if e := s.Store.retryOffline(ctx); e != nil {
+		return 0, e
+	}
 	count := 0
 	for {
 		if e := ctx.Err(); e != nil {

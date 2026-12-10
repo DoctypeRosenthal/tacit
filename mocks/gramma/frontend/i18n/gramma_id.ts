@@ -921,6 +921,10 @@
             <translation>Draf</translation>
         </message>
         <message>
+            <source>Outbox</source>
+            <translation>Kotak Keluar</translation>
+        </message>
+        <message>
             <source>Sent</source>
             <translation>Terkirim</translation>
         </message>
@@ -1094,6 +1098,53 @@
         <message>
             <source>Reply drafted: answers both of Mara's questions</source>
             <translation>Draf balasan menjawab kedua pertanyaan Mara</translation>
+        </message>
+    </context>
+    <context>
+        <name>OutboxList</name>
+        <message>
+            <source>Messages in the Outbox</source>
+            <translation>Pesan di Kotak Keluar</translation>
+        </message>
+        <message>
+            <source>%1, %2, %3</source>
+            <translation>%1, %2, %3</translation>
+        </message>
+        <message>
+            <source>No subject</source>
+            <translation>Tanpa subjek</translation>
+        </message>
+        <message>
+            <source>Not sent.</source>
+            <translation>Tidak terkirim.</translation>
+        </message>
+        <message>
+            <source>It may have gone already. Check Sent before you send it again.</source>
+            <translation>Mungkin sudah terkirim. Periksa Terkirim sebelum mengirimnya lagi.</translation>
+        </message>
+        <message>
+            <source>Sending…</source>
+            <translation>Mengirim…</translation>
+        </message>
+        <message>
+            <source>Sending soon</source>
+            <translation>Segera dikirim</translation>
+        </message>
+        <message>
+            <source>Waiting to send.</source>
+            <translation>Menunggu dikirim.</translation>
+        </message>
+        <message>
+            <source>Send again</source>
+            <translation>Kirim lagi</translation>
+        </message>
+        <message>
+            <source>Edit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>Waiting for a connection. It will go by itself.</source>
+            <translation>Menunggu koneksi. Pesan akan terkirim dengan sendirinya.</translation>
         </message>
     </context>
     <context>
@@ -1938,6 +1989,10 @@
         <message>
             <source>Could not bring the draft back from Trash.</source>
             <translation>Draf tidak dapat dikembalikan dari Sampah.</translation>
+        </message>
+        <message>
+            <source>No connection. The message will go once there is one.</source>
+            <translation>Tidak ada koneksi. Pesan akan terkirim begitu ada koneksi.</translation>
         </message>
     </context>
     <context>
