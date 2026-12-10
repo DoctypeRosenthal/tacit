@@ -147,8 +147,9 @@ type IMAPFolderSettings struct {
 // FolderSettings lists selectable server folders. A non-nil update replaces
 // the account's explicit choices after verifying them against the live catalog.
 func (s *Service) FolderSettings(ctx context.Context, id string, update map[string]string) (IMAPFolderSettings, error) {
-	s.syncMu.Lock()
-	defer s.syncMu.Unlock()
+	lock := s.syncLock(id)
+	lock.Lock()
+	defer lock.Unlock()
 	account, err := s.Store.Account(ctx, id)
 	if err != nil {
 		return IMAPFolderSettings{}, err

@@ -109,6 +109,17 @@ func (m *ManagedAccounts) connect(ctx context.Context, settings InternetAccountS
 	defer m.mu.Unlock()
 	account := Account{ID: "managed-imap-" + strings.ToLower(settings.Email), Name: settings.Email,
 		Email: settings.Email, Provider: ManagedIMAP}
+	// Google may name a mailbox differently than when it was added (gmail.com or googlemail.com): signing in to it
+	// again reaches the account that is already here, under the name it was added with.
+	if existing, err := m.store.gmailAccount(ctx, settings.Email); err != nil {
+		return Account{}, err
+	} else if existing.ID != "" && existing.ID != account.ID {
+		if strings.EqualFold(settings.Username, settings.Email) {
+			settings.Username = existing.Email
+		}
+		settings.Email = existing.Email
+		account = Account{ID: existing.ID, Name: existing.Name, Email: existing.Email, Provider: ManagedIMAP}
+	}
 	previous, err := m.store.Account(ctx, account.ID)
 	if err == nil && previous.Provider == ManagedIMAP && settings.GoogleRefreshToken != "" {
 		value, err := json.Marshal(settings)
@@ -123,13 +134,14 @@ func (m *ManagedAccounts) connect(ctx context.Context, settings InternetAccountS
 		delete(m.googleTokens, previous.ID)
 		return previous, nil
 	}
-	if err == nil && previous.Provider != OfflineIMAP {
+	// An account still being cleared away comes back with what is left of it; its import fetches the rest.
+	if err == nil && previous.Provider != OfflineIMAP && previous.Provider != removingIMAP {
 		return Account{}, ErrConflict
 	}
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return Account{}, err
 	}
-	account.ImportPending = errors.Is(err, ErrNotFound) || previous.ImportPending
+	account.ImportPending = errors.Is(err, ErrNotFound) || previous.ImportPending || previous.Provider == removingIMAP
 	value, err := json.Marshal(settings)
 	if err != nil {
 		return Account{}, err
@@ -293,4 +305,42 @@ func (p *InternetProvider) checkIMAP(ctx context.Context) error {
 	}
 	_, err = client.Select("INBOX", &imap.SelectOptions{ReadOnly: true}).Wait()
 	return err
+}
+
+// gmailAccount finds the account that is the same Gmail mailbox as email, however it is spelled; it gives an empty
+// Account when there is none, or when email is not a Gmail address.
+func (s *Store) gmailAccount(ctx context.Context, email string) (Account, error) {
+	mailbox := gmailMailbox(email)
+	if mailbox == "" {
+		return Account{}, nil
+	}
+	accounts, err := s.Accounts(ctx)
+	if err != nil {
+		return Account{}, err
+	}
+	// The account under exactly this name comes first. One still being cleared away is found too, so signing in to
+	// it again brings back what is left of it.
+	var same Account
+	for _, existing := range accounts {
+		if existing.Provider == stoppingIMAP || gmailMailbox(existing.Email) != mailbox {
+			continue
+		}
+		if strings.EqualFold(existing.Email, email) {
+			return existing, nil
+		}
+		if same.ID == "" {
+			same = existing
+		}
+	}
+	return same, nil
+}
+
+// gmailMailbox gives the one name of a Gmail mailbox, or "" for other mail: Gmail ignores dots before the @ and
+// case, and googlemail.com is gmail.com, so Lorenz.R@googlemail.com and lorenzr@gmail.com are the same mailbox.
+func gmailMailbox(email string) string {
+	local, domain, ok := strings.Cut(strings.ToLower(strings.TrimSpace(email)), "@")
+	if !ok || local == "" || (domain != "gmail.com" && domain != "googlemail.com") {
+		return ""
+	}
+	return strings.ReplaceAll(local, ".", "") + "@gmail.com"
 }

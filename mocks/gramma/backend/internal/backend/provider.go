@@ -133,11 +133,26 @@ type Service struct {
 	Store           *Store
 	provider        Provider
 	flushMu         sync.Mutex
-	syncMu          sync.Mutex
-	syncStateMu     sync.Mutex
-	syncAccount     string
-	cancelSync      context.CancelFunc
-	disconnecting   map[string]bool
+	// Each account syncs on its own, so a long first import of one account never holds up the others.
+	syncStateMu   sync.Mutex
+	syncLocks     map[string]*sync.Mutex
+	cancelSyncs   map[string]context.CancelFunc
+	disconnecting map[string]bool
+}
+
+// syncLock is held while an account syncs, changes its folders or is disconnected.
+func (s *Service) syncLock(account string) *sync.Mutex {
+	s.syncStateMu.Lock()
+	defer s.syncStateMu.Unlock()
+	if s.syncLocks == nil {
+		s.syncLocks = make(map[string]*sync.Mutex)
+	}
+	lock := s.syncLocks[account]
+	if lock == nil {
+		lock = new(sync.Mutex)
+		s.syncLocks[account] = lock
+	}
+	return lock
 }
 
 func NewService(s *Store, p Provider) *Service {
@@ -169,8 +184,9 @@ func (s *Service) Sync(ctx context.Context, account string) (SyncResult, error) 
 }
 
 func (s *Service) SyncWithProgress(ctx context.Context, account string, progress func(int, int)) (SyncResult, error) {
-	s.syncMu.Lock()
-	defer s.syncMu.Unlock()
+	lock := s.syncLock(account)
+	lock.Lock()
+	defer lock.Unlock()
 
 	s.syncStateMu.Lock()
 	if s.disconnecting[account] {
@@ -178,12 +194,15 @@ func (s *Service) SyncWithProgress(ctx context.Context, account string, progress
 		return SyncResult{}, ErrConflict
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	s.syncAccount, s.cancelSync = account, cancel
+	if s.cancelSyncs == nil {
+		s.cancelSyncs = make(map[string]context.CancelFunc)
+	}
+	s.cancelSyncs[account] = cancel
 	s.syncStateMu.Unlock()
 	defer func() {
 		cancel()
 		s.syncStateMu.Lock()
-		s.syncAccount, s.cancelSync = "", nil
+		delete(s.cancelSyncs, account)
 		s.syncStateMu.Unlock()
 	}()
 

@@ -10,6 +10,9 @@ import (
 // Progress events with a negative count describe a phase instead of a message count.
 const importPreparing = -3
 
+// importMailboxSize tells, during the first import, how many messages the whole mailbox at the provider holds.
+const importMailboxSize = -6
+
 const (
 	importAuthorizing = iota
 	importConnecting
@@ -53,6 +56,9 @@ func (s *Store) syncPage(ctx context.Context, account Account, progress func(int
 		if batch.recentImportReady {
 			reportRecentImportReady(progress)
 		} else if progress != nil && batch.hasImportProgress {
+			if batch.mailboxTotal > 0 {
+				progress(importMailboxSize, batch.mailboxTotal)
+			}
 			progress(batch.progressSaved, batch.progressTotal)
 		}
 	}

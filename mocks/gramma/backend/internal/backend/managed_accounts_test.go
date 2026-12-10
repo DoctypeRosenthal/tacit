@@ -54,3 +54,32 @@ func TestManagedSetupRejectsInvalidSettingsBeforeSaving(t *testing.T) {
 		t.Fatalf("rejected setup persisted an account or secret: accounts=%d secrets=%d err=%v", len(accounts), len(secrets.items), err)
 	}
 }
+
+// Google can name a mailbox differently than when it was added; signing in again must reach the same account
+// rather than add the mailbox a second time.
+func TestGmailMailboxIsFoundHoweverItIsSpelled(t *testing.T) {
+	store, _, _ := openTest(t)
+	if err := store.saveManagedAccount(ctx, Account{ID: "managed-imap-first.last@googlemail.com",
+		Name: "first.last@googlemail.com", Email: "first.last@googlemail.com", Provider: ManagedIMAP}); err != nil {
+		t.Fatal(err)
+	}
+	for _, email := range []string{"first.last@gmail.com", "FirstLast@googlemail.com", "firstlast@gmail.com"} {
+		found, err := store.gmailAccount(ctx, email)
+		if err != nil || found.ID != "managed-imap-first.last@googlemail.com" {
+			t.Fatalf("%s found %q, %v", email, found.ID, err)
+		}
+	}
+	// Still being cleared away, it is found, so signing in again brings back what is left of it.
+	if _, err := store.db.ExecContext(ctx, "UPDATE accounts SET provider=? WHERE id=?", removingIMAP,
+		"managed-imap-first.last@googlemail.com"); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := store.gmailAccount(ctx, "first.last@gmail.com"); err != nil || found.ID != "managed-imap-first.last@googlemail.com" {
+		t.Fatalf("the account being removed was not found: %q, %v", found.ID, err)
+	}
+	for _, email := range []string{"first.last@example.com", "other@gmail.com", "first.last@gmail.co"} {
+		if found, err := store.gmailAccount(ctx, email); err != nil || found.ID != "" {
+			t.Fatalf("%s found %q, %v", email, found.ID, err)
+		}
+	}
+}

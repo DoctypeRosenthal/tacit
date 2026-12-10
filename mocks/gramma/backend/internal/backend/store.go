@@ -25,6 +25,9 @@ type Store struct {
 	remoteImagesStop       chan struct{}
 	remoteImagesDone       chan struct{}
 	remoteImagesClose      sync.Once
+	removals               chan struct{}
+	removalsCancel         context.CancelFunc
+	removalsDone           chan struct{}
 	jmapSyncMu             sync.Mutex
 	db                     *sql.DB
 	searchDB               *sql.DB
@@ -96,12 +99,19 @@ func OpenWithPDFWorker(path, worker string) (*Store, error) {
 	s.remoteImagesStop = make(chan struct{})
 	s.remoteImagesDone = make(chan struct{})
 	go s.runRemoteImageCleanup()
+	removalContext, cancelRemovals := context.WithCancel(context.Background())
+	s.removals = make(chan struct{}, 1)
+	s.removalsCancel = cancelRemovals
+	s.removalsDone = make(chan struct{})
+	go s.runAccountRemovals(removalContext)
 	return s, nil
 }
 func (s *Store) Close() error {
 	s.remoteImagesClose.Do(func() {
 		s.attachmentSearchCancel()
 		<-s.attachmentSearchDone
+		s.removalsCancel()
+		<-s.removalsDone
 		close(s.remoteImagesStop)
 		<-s.remoteImagesDone
 		s.remoteImagesHTTP.CloseIdleConnections()
@@ -248,10 +258,18 @@ func (s *Store) write(ctx context.Context, tx *sql.Tx, m Message) error {
 			return e
 		}
 	}
-	if _, e = tx.ExecContext(ctx, `DELETE FROM search WHERE message_id=?`, m.ID); e != nil {
+	if _, e = tx.ExecContext(ctx, `DELETE FROM search WHERE rowid=(SELECT search_row FROM message_search_rows WHERE message_id=?)`, m.ID); e != nil {
 		return e
 	}
-	_, e = tx.ExecContext(ctx, `INSERT INTO search(message_id,content) VALUES(?,?)`, m.ID, search)
+	indexed, e := tx.ExecContext(ctx, `INSERT INTO search(message_id,content) VALUES(?,?)`, m.ID, search)
+	if e != nil {
+		return e
+	}
+	row, e := indexed.LastInsertId()
+	if e != nil {
+		return e
+	}
+	_, e = tx.ExecContext(ctx, `INSERT OR REPLACE INTO message_search_rows(message_id,search_row) VALUES(?,?)`, m.ID, row)
 	return e
 }
 func read(ctx context.Context, q interface {

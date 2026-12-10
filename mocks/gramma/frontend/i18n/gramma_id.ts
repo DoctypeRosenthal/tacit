@@ -1645,24 +1645,8 @@
             <translation>Gagal memeriksa akun email Anda.</translation>
         </message>
         <message>
-            <source>Removing local mail</source>
-            <translation>Menghapus email lokal</translation>
-        </message>
-        <message>
-            <source>Importing the last year of mail…</source>
-            <translation>Mengimpor email setahun terakhir…</translation>
-        </message>
-        <message>
-            <source>Preparing to remove local mail…</source>
-            <translation>Bersiap menghapus email lokal…</translation>
-        </message>
-        <message>
-            <source>Finishing up…</source>
-            <translation>Menyelesaikan…</translation>
-        </message>
-        <message>
-            <source>%L1 of %L2 messages removed.</source>
-            <translation>%L1 dari %L2 pesan telah dihapus.</translation>
+            <source>Importing the past year’s mail…</source>
+            <translation>Mengimpor email dari setahun terakhir…</translation>
         </message>
         <message>
             <source>Sign in to Google again to continue importing mail.</source>
@@ -1693,12 +1677,22 @@
             <translation>%L1 dari %L2 pesan telah diunduh.</translation>
         </message>
         <message>
-            <source>Importing the last year of mail</source>
-            <translation>Mengimpor email setahun terakhir</translation>
+            <source>The past year’s mail is being imported so you can find and open it quickly. After that you can get started straight away.</source>
+            <translation>Email dari setahun terakhir sedang diimpor agar kamu bisa menemukan dan membukanya dengan cepat. Setelah itu kamu bisa langsung mulai.</translation>
         </message>
         <message>
-            <source>You can use your inbox as soon as this finishes. Older mail will be imported in the background.</source>
-            <translation>Kotak masuk dapat digunakan begitu proses ini selesai. Email lama akan diimpor di latar belakang.</translation>
+            <source>Older mail will then be imported from %1 in the background.</source>
+            <translation>Email yang lebih lama lalu diimpor dari %1 di latar belakang.</translation>
+        </message>
+        <message>
+            <source>Older mail will then be imported from your mail provider in the background.</source>
+            <translation>Email yang lebih lama lalu diimpor dari penyedia emailmu di latar belakang.</translation>
+        </message>
+        <message numerus="yes">
+            <source>You have %Ln message(s).</source>
+            <translation>
+                <numerusform>Kamu punya %Ln pesan.</numerusform>
+            </translation>
         </message>
         <message>
             <source>Waiting for your mail provider…</source>
@@ -1842,10 +1836,6 @@
         <message>
             <source>Could not load or save image preferences.</source>
             <translation>Gagal memuat atau menyimpan pengaturan gambar.</translation>
-        </message>
-        <message>
-            <source>Local mail was removed, but Tacit could not refresh the account list.</source>
-            <translation>Email lokal dihapus, tetapi Tacit gagal memperbarui daftar akun.</translation>
         </message>
         <message numerus="yes">
             <source>%n new message(s)</source>

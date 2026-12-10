@@ -102,7 +102,6 @@ Item {
             client.choices = [];
             session.data = Store.emptyMailbox();
             session.syncStatusByAccount = ({});
-            session.removingLocalMailAccount = "";
             session.askedSignatures = ({});
         }
         function settingsOf(item) {
@@ -131,7 +130,10 @@ Item {
             compare(client.choices.length, 1);
             compare(client.choices[0][0], "imap");
             compare(client.choices[0][1], true);
-            compare(session.removingLocalMailAccount, "imap");
+            // The account is gone at once and Settings stays as it is, with the other account in it.
+            compare(session.accounts.map(account => account.id), ["other"]);
+            compare(session.ui.view, "settings");
+            compare(findChild(workspace, "firstMailImport").visible, false);
         }
 
         function shown(root, text) {

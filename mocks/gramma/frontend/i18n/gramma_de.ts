@@ -1649,24 +1649,8 @@
             <translation>E-Mail-Konten konnten nicht geprüft werden.</translation>
         </message>
         <message>
-            <source>Removing local mail</source>
-            <translation>Lokale E-Mails werden entfernt</translation>
-        </message>
-        <message>
-            <source>Importing the last year of mail…</source>
+            <source>Importing the past year’s mail…</source>
             <translation>E-Mails des letzten Jahres werden importiert…</translation>
-        </message>
-        <message>
-            <source>Preparing to remove local mail…</source>
-            <translation>Entfernen lokaler E-Mails wird vorbereitet…</translation>
-        </message>
-        <message>
-            <source>Finishing up…</source>
-            <translation>Wird abgeschlossen…</translation>
-        </message>
-        <message>
-            <source>%L1 of %L2 messages removed.</source>
-            <translation>%L1 von %L2 Nachrichten entfernt.</translation>
         </message>
         <message>
             <source>Sign in to Google again to continue importing mail.</source>
@@ -1697,12 +1681,23 @@
             <translation>%L1 von %L2 Nachrichten geladen.</translation>
         </message>
         <message>
-            <source>Importing the last year of mail</source>
-            <translation>E-Mails des letzten Jahres werden importiert</translation>
+            <source>The past year’s mail is being imported so you can find and open it quickly. After that you can get started straight away.</source>
+            <translation>Die E-Mails des letzten Jahres werden für schnelles Finden und Laden importiert. Im Anschluss kannst du direkt loslegen.</translation>
         </message>
         <message>
-            <source>You can use your inbox as soon as this finishes. Older mail will be imported in the background.</source>
-            <translation>Sobald der Vorgang abgeschlossen ist, kannst du den Posteingang verwenden. Ältere E-Mails werden im Hintergrund importiert.</translation>
+            <source>Older mail will then be imported from %1 in the background.</source>
+            <translation>Ältere Mails werden dann im Hintergrund von %1 importiert.</translation>
+        </message>
+        <message>
+            <source>Older mail will then be imported from your mail provider in the background.</source>
+            <translation>Ältere Mails werden dann im Hintergrund von deinem Mailanbieter importiert.</translation>
+        </message>
+        <message numerus="yes">
+            <source>You have %Ln message(s).</source>
+            <translation>
+                <numerusform>Du hast %Ln Nachricht.</numerusform>
+                <numerusform>Du hast %Ln Nachrichten.</numerusform>
+            </translation>
         </message>
         <message>
             <source>Waiting for your mail provider…</source>
@@ -1846,10 +1841,6 @@
         <message>
             <source>Could not load or save image preferences.</source>
             <translation>Bildeinstellungen konnten nicht geladen oder gespeichert werden.</translation>
-        </message>
-        <message>
-            <source>Local mail was removed, but Tacit could not refresh the account list.</source>
-            <translation>Lokale E-Mails entfernt, aber die Kontoliste konnte nicht aktualisiert werden.</translation>
         </message>
         <message numerus="yes">
             <source>%n new message(s)</source>

@@ -113,16 +113,6 @@ QtObject {
     property string firstImportAccount: ""
     property bool firstImportInterrupted: false
     property int retryImportDownloaded: -1
-    property string removingLocalMailAccount: ""
-    property int removalCompleted: 0
-    property int removalTotal: -1
-    property bool waitingForRemovalAccounts: false
-    function startLocalMailRemoval(account) {
-        removalCompleted = 0;
-        removalTotal = -1;
-        waitingForRemovalAccounts = false;
-        removingLocalMailAccount = account;
-    }
     property bool waitingForImportedInbox: false
     property int importDownloaded: 0
     property int displayedImportDownloaded: 0
@@ -137,6 +127,38 @@ QtObject {
         onTriggered: ++state.displayedImportDownloaded
     }
 
+    // The import's progress comes as a stream, and a computer that slept or a window the system put to rest can miss
+    // the moment the past year was in. So while the import screen is up, ask the backend where the import stands each
+    // time the app is back in use, and now and then besides.
+    property bool checkingFirstImport: false
+    function checkFirstImport() {
+        if (!firstImportAccount || waitingForImportedInbox || !mailboxClient || loadingAccounts)
+            return;
+        checkingFirstImport = true;
+        requestAccounts();
+    }
+    property Timer checkFirstImportNow: Timer {
+        interval: 30000
+        repeat: true
+        running: !!state.firstImportAccount && !state.waitingForImportedInbox && !!state.mailboxClient
+        onTriggered: state.checkFirstImport()
+    }
+    property Connections appActivation: Connections {
+        target: Qt.application
+        function onStateChanged() {
+            if (Qt.application.state === Qt.ApplicationActive)
+                state.checkFirstImport();
+        }
+    }
+    function openImportedInbox() {
+        firstImportInterrupted = false;
+        folderQuery.refresh();
+        if (folderQuery.loading)
+            waitingForImportedInbox = true;
+        else
+            finishFirstImport();
+    }
+
     property Timer measureImportBatchWait: Timer {
         interval: 1000
         repeat: true
@@ -145,6 +167,8 @@ QtObject {
         onTriggered: state.importBatchWaitSeconds = Math.floor((Date.now() - state.importBatchStartedAt) / 1000)
     }
     property int importTotal: -1
+    // How many messages the whole mailbox at the provider holds, once the first import has asked; -1 until then.
+    property int importMailboxTotal: -1
     property int importPreparation: -1
     readonly property string importPreparationText: {
         switch (importPreparation) {
@@ -239,11 +263,26 @@ QtObject {
         leftLists = lists;
         act("notice", {text: qsTr("Still subscribed to %1").arg(pending.name)});
     }
-    // Removing an account: its credential and its local copy go; the page shows the progress until it is gone.
+    // Removing an account: it and its mail go from every view at once, and the mail of the other accounts stays as
+    // it is. grammad clears the local copy away in the background.
     function removeAccount(account) {
         if (!mailboxClient)
             return;
-        startLocalMailRemoval(account);
+        const ids = Object.values(data.records).filter(row => row.backendAccount === account).map(row => row.id);
+        const updated = ids.length ? Store.removeMessages(data, ids, true) : data;
+        const draftGone = ui.draftId && Store.draft(data)?.backendAccount === account;
+        data = Object.assign({}, updated, {
+            accounts: updated.accounts.filter(entry => entry.id !== account),
+            drafts: updated.drafts.filter(draft => draft.backendAccount !== account)
+        });
+        if (ui.account === account || ids.includes(ui.selected) || draftGone) {
+            // Settings, where the account was removed, stays open.
+            const inSettings = ui.view === "settings";
+            reader.invalidate();
+            act("folder", {folder: "Inbox", account: "All accounts"});
+            if (inSettings)
+                act("settings");
+        }
         mailboxClient.disconnectInternetAccount(account, true);
     }
     property var outbox: ({})
@@ -336,6 +375,7 @@ QtObject {
         displayedImportDownloaded = 0;
         importBatchWaitSeconds = 0;
         importTotal = -1;
+        importMailboxTotal = -1;
         importPreparation = -1;
         firstImportInterrupted = false;
         waitingForImportedInbox = false;
@@ -402,18 +442,18 @@ QtObject {
         }
         function onAccountsLoaded(accounts, ok) {
             state.loadingAccounts = false;
+            const checking = state.checkingFirstImport;
+            state.checkingFirstImport = false;
             if (!ok) {
-                if (state.waitingForRemovalAccounts) {
-                    state.waitingForRemovalAccounts = false;
-                    state.removingLocalMailAccount = "";
-                    state.act("notice", {text: qsTr("Local mail was removed, but Tacit could not refresh the account list.")});
-                }
-                if (state.firstImportAccount) {
+                // A check that failed says nothing about the import itself, which goes on.
+                if (state.firstImportAccount && !checking) {
                     state.firstImportInterrupted = true;
                 }
                 return;
             }
-            const mapped = accounts.map(account => ({
+            // An account being removed is gone for the person already; grammad only clears its local copy away.
+            const removed = accounts.filter(account => account.state === "removing").map(account => account.id);
+            const mapped = accounts.filter(account => account.state !== "removing").map(account => ({
                 id: account.id,
                 name: Store.accountLabel([], account.id) !== account.id
                     ? Store.accountLabel([], account.id) : account.name || account.email,
@@ -438,7 +478,8 @@ QtObject {
                         folders: snapshot.synced_folders || {}, sentCopyPending: !!snapshot.sent_copy_pending};
             }
             state.syncStatusByAccount = statuses;
-            const hidden = new Set(mapped.filter(account => !Store.isConnectedAccount(account)).map(account => account.id));
+            const hidden = new Set(mapped.filter(account => !Store.isConnectedAccount(account)).map(account => account.id)
+                .concat(removed));
             const visible = row => !hidden.has(row.backendAccount);
             const labelRow = row => row.backendAccount
                 ? Object.assign({}, row, {account: Store.accountLabel(mapped, row.backendAccount)}) : row;
@@ -456,11 +497,7 @@ QtObject {
                 reader.invalidate();
                 state.act("folder", {folder: "Inbox", account: "All accounts"});
             }
-            if (state.waitingForRemovalAccounts && !mapped.some(account => account.id === state.removingLocalMailAccount)) {
-                state.waitingForRemovalAccounts = false;
-                state.removingLocalMailAccount = "";
-            }
-            if (state.signedInAccountCount === 0 && state.ui.view !== "setup" && !state.waitingForRemovalAccounts)
+            if (state.signedInAccountCount === 0 && state.ui.view !== "setup")
                 state.act("setup");
             const remoteAccounts = mapped.filter(account => account.atProvider && !account.state);
             if (state.firstImportAccount && !remoteAccounts.some(account => account.id === state.firstImportAccount))
@@ -471,6 +508,9 @@ QtObject {
                     older[account.id] = state.olderImports[account.id] || {saved: 0, total: -1, interrupted: false};
             }
             state.olderImports = older;
+            if (remoteAccounts.some(account => account.id === state.firstImportAccount && account.recentImportReady)
+                    && !state.waitingForImportedInbox)
+                state.openImportedInbox();
             const waiting = {};
             for (const account of remoteAccounts)
                 if (state.waitingForMailProvider[account.id])
@@ -484,20 +524,10 @@ QtObject {
                     ++state.inboxSyncsPending;
             state.hasLoadedAccounts = true;
         }
-        function onInternetAccountRemovalProgress(id, removed, total) {
-            if (id !== state.removingLocalMailAccount)
-                return;
-            state.removalCompleted = removed;
-            state.removalTotal = total;
-        }
         function onInternetAccountDisconnected(id, removed, ok) {
-            if (removed && id === state.removingLocalMailAccount) {
-                state.waitingForRemovalAccounts = ok;
-                if (!ok) {
-                    state.removingLocalMailAccount = "";
-                    state.act("notice", {text: qsTr("Could not remove the account. Try again.")});
-                }
-            }
+            // The account list comes back from grammad after this, with the account still in it.
+            if (removed && !ok)
+                state.act("notice", {text: qsTr("Could not remove the account. Try again.")});
             if (!ok)
                 return;
             if (removed)
@@ -530,6 +560,11 @@ QtObject {
                     state.showFirstImport(account);
                 return;
             }
+            if (downloaded === -6) {
+                if (account === state.firstImportAccount)
+                    state.importMailboxTotal = total;
+                return;
+            }
             if (downloaded === -3) {
                 if (account === state.firstImportAccount && !state.firstImportInterrupted) {
                     state.importPreparation = total;
@@ -549,14 +584,8 @@ QtObject {
                     accounts: state.accounts.map(entry => entry.id === account
                         ? Object.assign({}, entry, {recentImportReady: true}) : entry)
                 });
-                if (account === state.firstImportAccount) {
-                    state.firstImportInterrupted = false;
-                    state.folderQuery.refresh();
-                    if (state.folderQuery.loading)
-                        state.waitingForImportedInbox = true;
-                    else
-                        state.finishFirstImport();
-                }
+                if (account === state.firstImportAccount)
+                    state.openImportedInbox();
                 return;
             }
             if (downloaded < 0)

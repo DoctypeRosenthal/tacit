@@ -12,7 +12,7 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | POST | `/v1/accounts/{id}/reconnect` | `password`; store a new password for a managed account; returns `{ok}` or `{error}` |
 | GET | `/v1/accounts/{id}/signature` | `{signature}`: the signature set up at the provider (a Fastmail identity, over JMAP) as plain text; empty for every other account |
 | GET | `/v1/accounts/{id}/disconnect` | `{drafts, waiting, uncertain}`: unsent work that disconnecting would affect |
-| POST | `/v1/accounts/{id}/disconnect` | `remove_local_copy` (required); returns `{ok}`. With `?progress=1` and removal, streams NDJSON: `{started}`, `{removed,total}`…, `{done,ok}` |
+| POST | `/v1/accounts/{id}/disconnect` | `remove_local_copy` (required); returns `{ok}`. A removed account and its mail are hidden at once; grammad clears the local copy away in the background, and after a restart goes on where it stopped |
 | GET | `/v1/accounts/{id}/folders` | `{available, assigned, manual}`: provider folders and which one serves each mailbox |
 | PUT | `/v1/accounts/{id}/folders` | `manual` (object, required); override the mapping, returns the new settings |
 | GET | `/v1/accounts/{id}/address-suggestions` | `q`; known addresses for the recipient fields |

@@ -41,7 +41,9 @@ Item {
         signal outboxChanged(var job)
         signal sendRejected(string draftId)
         signal failed()
-        function loadAccounts() {}
+        property int accountLoads: 0
+        function disconnectInternetAccount(id, remove) {}
+        function loadAccounts() { ++accountLoads; }
         property int googleConnectRequests: 0
         function connectGoogleAccount() { ++googleConnectRequests; }
         function cancelGoogleAccount() {}
@@ -137,22 +139,30 @@ Item {
             session.railQuery.displayedKey = "";
         }
 
-        function test_removalWaitsForConfirmedAccountList() {
-            client.accountsLoaded([{id: "first", email: "first@example.test", sign_in: "password", at_provider: true, state: "signed_out"}], true);
+        // Removing an account takes it and its mail out of every view at once; the other account's mail stays, and an
+        // account grammad is still clearing away does not come back.
+        function test_removedAccountGoesAtOnce() {
+            const workspace = createTemporaryObject(workspaceComponent, fixture);
+            verify(workspace);
+            const first = {id: "first", email: "first@example.test", sign_in: "password", at_provider: true};
+            const other = {id: "other", email: "other@example.test", sign_in: "password", at_provider: true};
+            client.accountsLoaded([first, other], true);
+            session.data = Queries.fromMailbox(session.data, ["first", "other"].map(account => ({id: "mail-" + account,
+                account_id: account, conversation_id: "thread-" + account, mailbox: "Inbox",
+                from: {email: "sender@example.test"}, subject: "Kept or removed", body_text: "Mail",
+                date: "2026-11-16T12:00:00Z"})));
             session.act("settings");
-            session.startLocalMailRemoval("first");
-            client.internetAccountRemovalProgress("other", 10, 20);
-            compare(session.removalTotal, -1);
-            client.internetAccountRemovalProgress("first", 50, 100);
-            compare(session.removalCompleted, 50);
-            compare(session.removalTotal, 100);
+            session.removeAccount("first");
+            compare(session.accounts.map(account => account.id), ["other"]);
+            const left = Object.values(session.data.records).map(row => row.backendAccount);
+            verify(!left.includes("first"));
+            verify(left.includes("other"));
             compare(session.ui.view, "settings");
-            client.internetAccountDisconnected("first", true, true);
-            compare(session.removingLocalMailAccount, "first");
+            compare(findChild(workspace, "firstMailImport").visible, false);
+
+            client.accountsLoaded([Object.assign({}, first, {state: "removing"}), other], true);
+            compare(session.accounts.map(account => account.id), ["other"]);
             compare(session.ui.view, "settings");
-            client.accountsLoaded([], true);
-            compare(session.removingLocalMailAccount, "");
-            compare(session.ui.view, "setup");
         }
 
         function test_disconnectKeepingMail_data() {
@@ -345,6 +355,24 @@ Item {
             compare(session.firstImportInterrupted, false);
         }
 
+        function test_importNamesTheProviderAndTheWholeMailbox() {
+            const workspace = createTemporaryObject(workspaceComponent, fixture);
+            verify(workspace);
+            client.accountsLoaded([{id: "first", email: "new@example.test",
+                sign_in: "google", at_provider: true, import_pending: true}], true);
+            const progress = findChild(workspace, "firstMailImport");
+            verify(progress.visible);
+            const explanation = findChild(workspace, "mailImportExplanation");
+            verify(explanation.text.indexOf("imported from Google in the background.") >= 0);
+            verify(explanation.text.indexOf("You have") < 0);
+            client.inboxImportProgress("first", -6, 22956);
+            client.inboxImportProgress("first", 36, 265);
+            compare(findChild(workspace, "mailProgressDetail").text, "36 of 265 messages downloaded.");
+            verify(explanation.text.indexOf("You have " + Number(22956).toLocaleString(Qt.locale(), "f", 0) + " message") >= 0);
+            client.inboxImportProgress("other", -6, 5);
+            compare(session.importMailboxTotal, 22956);
+        }
+
         function test_retryKeepsProgressAndLayoutUntilNewMailArrives() {
             const workspace = createTemporaryObject(workspaceComponent, fixture);
             verify(workspace);
@@ -447,6 +475,35 @@ Item {
             verify(!session.olderImportProgress.interrupted);
             client.inboxSyncFinished("first", true);
             verify(!session.loadingOlderMail);
+        }
+
+        // A computer that slept can miss the event that the past year is in; asking the backend again opens the inbox.
+        function test_missedRecentImportStillOpensMailbox() {
+            const pending = {id: "first", email: "asleep@example.test", sign_in: "google", at_provider: true,
+                import_pending: true};
+            client.accountsLoaded([pending], true);
+            compare(session.firstImportAccount, "first");
+            client.inboxImportProgress("first", 25, 100);
+            verify(session.checkFirstImportNow.running);
+
+            client.accountLoads = 0;
+            session.checkFirstImport();
+            compare(client.accountLoads, 1);
+            client.accountsLoaded([], false);
+            compare(session.firstImportInterrupted, false, "A failed check does not pause the import");
+            compare(session.firstImportAccount, "first");
+
+            session.checkFirstImport();
+            client.accountsLoaded([pending], true);
+            compare(session.firstImportAccount, "first");
+
+            session.checkFirstImport();
+            client.accountsLoaded([Object.assign({}, pending, {recent_import_ready: true})], true);
+            if (session.waitingForImportedInbox)
+                client.replyMailbox(session.folderQuery.revision, [], true);
+            compare(session.firstImportAccount, "");
+            verify(session.loadingOlderMail);
+            verify(!session.checkFirstImportNow.running);
         }
 
         function test_searchFooterShowsProgressAndSearchSortsNewerFirst() {

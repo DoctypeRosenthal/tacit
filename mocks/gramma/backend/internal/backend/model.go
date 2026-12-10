@@ -139,6 +139,7 @@ type Batch struct {
 	importComplete               bool
 	hasImportProgress            bool
 	progressSaved, progressTotal int
+	mailboxTotal                 int
 	Removed                      []string
 	Messages                     []Message
 	Cursor                       string

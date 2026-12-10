@@ -313,3 +313,134 @@ func TestGmailPacingAdaptsToProviderLimits(t *testing.T) {
 		t.Fatalf("simultaneous failures should slow the rate once: %s", c.readInterval())
 	}
 }
+
+// Gmail forgets an account's history after a while, for instance while it waited to be signed in again. The mail
+// already imported is then checked without the first import's screen and without fetching a body again.
+func TestGmailExpiredHistoryKeepsTheImportedMail(t *testing.T) {
+	store, _, _ := openTest(t)
+	var mu sync.Mutex
+	var downloaded []string
+	expired := false
+	gmail := gmailClient{http: &http.Client{Transport: gmailTestTransport(func(r *http.Request) (*http.Response, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		path := strings.TrimPrefix(r.URL.Path, "/gmail/v1/users/me/")
+		switch path {
+		case "profile":
+			return gmailTestResponse(200, `{"historyId":"200"}`), nil
+		case "messages":
+			if strings.HasPrefix(r.URL.Query().Get("q"), "after:") {
+				return gmailTestResponse(200, `{"messages":[{"id":"recent"}]}`), nil
+			}
+			return gmailTestResponse(200, `{"messages":[{"id":"old"}]}`), nil
+		case "history":
+			if expired && r.URL.Query().Get("startHistoryId") == "101" {
+				return gmailTestResponse(404, "{}"), nil
+			}
+			return gmailTestResponse(200, `{"historyId":"201"}`), nil
+		case "messages/recent", "messages/old":
+			gmailID := strings.TrimPrefix(path, "messages/")
+			record := gmailMessage{ID: gmailID, HistoryID: "101", InternalDate: strconv.FormatInt(time.Now().AddDate(0, -6, 0).UnixMilli(), 10),
+				LabelIDs: []string{"INBOX"}}
+			if gmailID == "old" {
+				record.InternalDate = "1200000000000"
+			}
+			if r.URL.Query().Get("format") == "raw" {
+				downloaded = append(downloaded, gmailID)
+				record.Raw = base64.RawURLEncoding.EncodeToString([]byte("From: Sender <sender@example.org>\r\nSubject: Example " +
+					gmailID + "\r\nMessage-ID: <" + gmailID + "@example.org>\r\n\r\nSearchable body\r\n"))
+			}
+			payload, _ := json.Marshal(record)
+			return gmailTestResponse(200, string(payload)), nil
+		default:
+			t.Errorf("unexpected path %s", path)
+			return gmailTestResponse(500, "{}"), nil
+		}
+	})}}
+	account, err := store.Account(ctx, "work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.syncGmail(ctx, account, gmail, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.ExecContext(ctx, "UPDATE metadata SET value='101' WHERE key=?", gmailHistoryKey+"work"); err != nil {
+		t.Fatal(err)
+	}
+	account, _ = store.Account(ctx, "work")
+	if account.ImportPending || !account.RecentImportReady || len(downloaded) != 2 {
+		t.Fatalf("first import did not finish: %+v, %v", account, downloaded)
+	}
+
+	expired = true
+	var events [][2]int
+	if _, err := store.syncGmail(ctx, account, gmail, func(saved, total int) {
+		events = append(events, [2]int{saved, total})
+		if current, err := store.Account(ctx, "work"); err != nil || current.ImportPending || !current.RecentImportReady {
+			t.Errorf("the check looked like a first import: %+v, %v", current, err)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 0 {
+		t.Errorf("the check reported import progress: %v", events)
+	}
+	if len(downloaded) != 2 {
+		t.Errorf("bodies were fetched again: %v", downloaded)
+	}
+	account, _ = store.Account(ctx, "work")
+	if account.ImportPending || !account.RecentImportReady {
+		t.Fatalf("import markers after the check: %+v", account)
+	}
+	result, err := store.List(ctx, Query{AccountID: "work", Search: "Searchable"})
+	if err != nil || result.Total != 2 {
+		t.Fatalf("imported mail after the check: %d, %v", result.Total, err)
+	}
+}
+
+// The first import tells how much mail the whole mailbox holds, also when it goes on after a restart.
+func TestGmailFirstImportTellsTheMailboxSize(t *testing.T) {
+	store, _, _ := openTest(t)
+	gmail := gmailClient{http: &http.Client{Transport: gmailTestTransport(func(r *http.Request) (*http.Response, error) {
+		path := strings.TrimPrefix(r.URL.Path, "/gmail/v1/users/me/")
+		switch path {
+		case "profile":
+			return gmailTestResponse(200, `{"historyId":"300","messagesTotal":4321}`), nil
+		case "messages":
+			return gmailTestResponse(200, `{}`), nil
+		case "history":
+			return gmailTestResponse(200, `{"historyId":"301"}`), nil
+		default:
+			t.Errorf("unexpected path %s", path)
+			return gmailTestResponse(500, "{}"), nil
+		}
+	})}}
+	for _, restarted := range []bool{false, true} {
+		if restarted {
+			// Gone on after a restart: the import has begun, the past year is not in yet.
+			if _, err := store.db.ExecContext(ctx, "DELETE FROM metadata WHERE key IN (?,?)",
+				gmailHistoryKey+"work", recentImportKey+"work"); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.beginGmailImport(ctx, "work", gmailImportState{Started: "300", Cutoff: time.Now().AddDate(-1, 0, 0)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		account, err := store.Account(ctx, "work")
+		if err != nil {
+			t.Fatal(err)
+		}
+		account.RecentImportReady = false
+		size := 0
+		if _, err := store.syncGmail(ctx, account, gmail, func(saved, total int) {
+			if saved == importMailboxSize {
+				size = total
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if size != 4321 {
+			t.Fatalf("restarted %v: mailbox size %d, want 4321", restarted, size)
+		}
+	}
+}

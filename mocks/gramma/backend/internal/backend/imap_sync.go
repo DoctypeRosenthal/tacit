@@ -218,6 +218,7 @@ func (p *InternetProvider) syncFolders(ctx context.Context, account Account, pro
 	var incoming []Message
 	var plans []imapFetchPlan
 	total := 0
+	mailboxTotal := 0
 	downloaded := 0
 	selectedFolder := ""
 	scan := func(plan *imapFetchPlan, recentOnly bool) error {
@@ -257,6 +258,7 @@ func (p *InternetProvider) syncFolders(ctx context.Context, account Account, pro
 		if err := scan(&plan, stagedImport && !backfill); err != nil {
 			return result, err
 		}
+		mailboxTotal += int(plan.mailboxCount)
 		if len(plan.pending) > 0 || len(plan.cached) > 0 || liveProgress {
 			plans = append(plans, plan)
 			total += len(plan.pending)
@@ -284,6 +286,9 @@ func (p *InternetProvider) syncFolders(ctx context.Context, account Account, pro
 	}
 	if stagedImport && backfill {
 		reportRecentImportReady(progress)
+	}
+	if stagedImport && !backfill && progress != nil && mailboxTotal > 0 {
+		progress(importMailboxSize, mailboxTotal)
 	}
 	report()
 	lastCountCheck := time.Now()

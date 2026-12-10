@@ -381,12 +381,21 @@ func (g gmailClient) list(ctx context.Context, search string) ([]string, error) 
 }
 
 func (g gmailClient) profile(ctx context.Context) (string, error) {
-	var profile struct{ HistoryID string }
-	err := g.request(ctx, http.MethodGet, "profile", url.Values{"fields": {"historyId"}}, nil, &profile)
+	history, _, err := g.mailboxProfile(ctx)
+	return history, err
+}
+
+// mailboxProfile gives the mailbox's history cursor and how many messages it holds.
+func (g gmailClient) mailboxProfile(ctx context.Context) (string, int, error) {
+	var profile struct {
+		HistoryID     string
+		MessagesTotal int
+	}
+	err := g.request(ctx, http.MethodGet, "profile", url.Values{"fields": {"historyId,messagesTotal"}}, nil, &profile)
 	if err == nil && profile.HistoryID == "" {
 		err = errors.New("Gmail API did not return a history cursor")
 	}
-	return profile.HistoryID, err
+	return profile.HistoryID, profile.MessagesTotal, err
 }
 
 func (g gmailClient) changes(ctx context.Context, since string) ([]string, string, error) {

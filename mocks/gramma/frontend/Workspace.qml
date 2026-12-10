@@ -36,11 +36,10 @@ FocusScope {
     readonly property bool firstImport: !!controller.firstImportAccount
     readonly property bool managingImport: firstImport && controller.firstImportInterrupted
         && ["settings", "setup"].includes(controller.ui.view)
-    readonly property bool removingLocalMail: !!controller.removingLocalMailAccount
     readonly property bool waitingForStartupAccounts: !!controller.mailboxClient && !controller.hasLoadedAccounts
     readonly property bool selectingProvider: controller.ui.view === "setup"
         || (!!controller.mailboxClient && controller.signedInAccountCount === 0 && controller.ui.view !== "settings")
-    readonly property bool fullPage: waitingForStartupAccounts || firstImport || removingLocalMail
+    readonly property bool fullPage: waitingForStartupAccounts || firstImport
         || selectingProvider || controller.ui.view === "settings"
     property bool compactReading: true
     property string selection: controller.ui.selected
@@ -1055,7 +1054,7 @@ FocusScope {
         }
     }
     GrammaSettings {
-        visible: !workspace.waitingForStartupAccounts && workspace.controller.ui.view === "settings" && !workspace.removingLocalMail
+        visible: !workspace.waitingForStartupAccounts && workspace.controller.ui.view === "settings"
         anchors.fill: parent
         controller: workspace.controller
         googleReconnectPending: accountSetup.oauthProvider === "Google"
@@ -1067,7 +1066,7 @@ FocusScope {
         id: accountSetup
         anchors.fill: parent
         visible: !workspace.waitingForStartupAccounts && workspace.selectingProvider
-            && (!workspace.firstImport || workspace.managingImport) && !workspace.removingLocalMail
+            && (!workspace.firstImport || workspace.managingImport)
         controller: workspace.controller
     }
     K.PageState {
@@ -1082,19 +1081,16 @@ FocusScope {
     }
     Column {
         id: mailProgress
-        visible: (workspace.firstImport && !workspace.managingImport && workspace.controller.ui.view !== "settings")
-            || workspace.removingLocalMail
+        visible: workspace.firstImport && !workspace.managingImport && workspace.controller.ui.view !== "settings"
         objectName: "firstMailImport"
         anchors.centerIn: parent
         width: Math.max(0, Math.min(workspace.t.width.panel, parent.width - 2 * workspace.t.space.xl))
         spacing: workspace.t.space.l
-        readonly property int completed: workspace.removingLocalMail
-            ? workspace.controller.removalCompleted : workspace.controller.displayedImportDownloaded
-        readonly property int total: workspace.removingLocalMail
-            ? workspace.controller.removalTotal : workspace.controller.importTotal
+        readonly property int completed: workspace.controller.displayedImportDownloaded
+        readonly property int total: workspace.controller.importTotal
         Headline {
             width: parent.width
-            text: workspace.removingLocalMail ? qsTr("Removing local mail") : qsTr("Importing the last year of mail…")
+            text: qsTr("Importing the past year’s mail…")
         }
         K.TacitText {
             width: parent.width
@@ -1102,16 +1098,12 @@ FocusScope {
             ink: "sec"
             id: importDetail
             objectName: "mailProgressDetail"
-            height: workspace.removingLocalMail ? implicitHeight : Math.max(implicitHeight, 2 * importDetailMetrics.height)
+            height: Math.max(implicitHeight, 2 * importDetailMetrics.height)
             FontMetrics {
                 id: importDetailMetrics
                 font: importDetail.font
             }
-            text: workspace.removingLocalMail
-                ? (mailProgress.total < 0 ? qsTr("Preparing to remove local mail…")
-                    : mailProgress.completed >= mailProgress.total ? qsTr("Finishing up…")
-                    : qsTr("%L1 of %L2 messages removed.").arg(mailProgress.completed).arg(mailProgress.total))
-                : workspace.controller.firstImportInterrupted
+            text: workspace.controller.firstImportInterrupted
                     ? (workspace.controller.syncStatusByAccount[workspace.controller.firstImportAccount]?.signInAgain
                         && workspace.controller.accounts.find(account => account.id === workspace.controller.firstImportAccount)?.signIn === "google"
                         ? qsTr("Sign in to Google again to continue importing mail.")
@@ -1130,25 +1122,38 @@ FocusScope {
         }
         K.Progress {
             width: parent.width
-            visible: !workspace.removingLocalMail && !workspace.controller.waitingForImportedInbox
-                && !workspace.controller.firstImportInterrupted && workspace.controller.importPreparation !== 3
+            // While the import is paused the bar keeps its room, so the column does not move when it stops and goes on.
+            opacity: workspace.controller.firstImportInterrupted ? 0 : 1
+            Accessible.ignored: opacity === 0
+            visible: !workspace.controller.waitingForImportedInbox
+                && workspace.controller.importPreparation !== 3
                 && (mailProgress.total < 0 || mailProgress.completed < mailProgress.total
                     || workspace.controller.importPreparation === 10)
-            label: qsTr("Importing the last year of mail")
+            label: qsTr("Importing mail")
             going: mailProgress.total < 0 || workspace.controller.importPreparation === 10
             value: mailProgress.total > 0 ? mailProgress.completed / mailProgress.total : 0
         }
         K.TacitText {
-            visible: !workspace.removingLocalMail
             width: parent.width
             wrapMode: Text.Wrap
             ink: "sec"
-            text: qsTr("You can use your inbox as soon as this finishes. Older mail will be imported in the background.")
+            objectName: "mailImportExplanation"
+            readonly property string signIn: workspace.controller.accounts.find(
+                account => account.id === workspace.controller.firstImportAccount)?.signIn ?? ""
+            readonly property string older: signIn === "google"
+                ? qsTr("Older mail will then be imported from %1 in the background.").arg("Google")
+                : signIn === "fastmail"
+                    ? qsTr("Older mail will then be imported from %1 in the background.").arg("Fastmail")
+                    : qsTr("Older mail will then be imported from your mail provider in the background.")
+            text: [qsTr("The past year’s mail is being imported so you can find and open it quickly. After that you can get started straight away."),
+                    older,
+                    workspace.controller.importMailboxTotal > 0
+                        ? qsTr("You have %Ln message(s).", "", workspace.controller.importMailboxTotal) : ""]
+                .filter(sentence => sentence).join(" ")
         }
         Item {
             width: parent.width
             implicitHeight: retrySettings.implicitHeight
-            visible: !workspace.removingLocalMail
             Row {
                 id: providerWait
                 objectName: "waitingForMailProvider"

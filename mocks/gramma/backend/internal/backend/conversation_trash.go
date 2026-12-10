@@ -153,7 +153,6 @@ func forgetMessage(ctx context.Context, tx *sql.Tx, m Message) error {
 func deleteMessage(ctx context.Context, tx *sql.Tx, id string) error {
 	for _, statement := range []string{
 		"DELETE FROM outbox WHERE message_id=? AND state IN ('sent','cancelled')",
-		"DELETE FROM search WHERE message_id=?",
 		"DELETE FROM messages WHERE id=?",
 	} {
 		if _, err := tx.ExecContext(ctx, statement, id); err != nil {

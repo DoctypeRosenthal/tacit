@@ -1649,24 +1649,8 @@
             <translation>आपके ईमेल खातों की जाँच नहीं हो सकी।</translation>
         </message>
         <message>
-            <source>Removing local mail</source>
-            <translation>स्थानीय ईमेल हटाए जा रहे हैं</translation>
-        </message>
-        <message>
-            <source>Importing the last year of mail…</source>
+            <source>Importing the past year’s mail…</source>
             <translation>पिछले साल के ईमेल आयात हो रहे हैं…</translation>
-        </message>
-        <message>
-            <source>Preparing to remove local mail…</source>
-            <translation>स्थानीय ईमेल हटाने की तैयारी हो रही है…</translation>
-        </message>
-        <message>
-            <source>Finishing up…</source>
-            <translation>पूरा किया जा रहा है…</translation>
-        </message>
-        <message>
-            <source>%L1 of %L2 messages removed.</source>
-            <translation>%L2 में से %L1 संदेश हटाए गए।</translation>
         </message>
         <message>
             <source>Sign in to Google again to continue importing mail.</source>
@@ -1697,12 +1681,23 @@
             <translation>%L2 में से %L1 संदेश डाउनलोड हुए।</translation>
         </message>
         <message>
-            <source>Importing the last year of mail</source>
-            <translation>पिछले साल के ईमेल आयात हो रहे हैं</translation>
+            <source>The past year’s mail is being imported so you can find and open it quickly. After that you can get started straight away.</source>
+            <translation>पिछले साल के ईमेल आयात हो रहे हैं ताकि तुम उन्हें जल्दी ढूँढ और खोल सको। इसके बाद तुम सीधे शुरू कर सकते हो।</translation>
         </message>
         <message>
-            <source>You can use your inbox as soon as this finishes. Older mail will be imported in the background.</source>
-            <translation>यह पूरा होते ही आप इनबॉक्स इस्तेमाल कर सकते हैं। पुराने ईमेल पृष्ठभूमि में आयात होंगे।</translation>
+            <source>Older mail will then be imported from %1 in the background.</source>
+            <translation>पुराने ईमेल फिर बैकग्राउंड में %1 से आयात होंगे।</translation>
+        </message>
+        <message>
+            <source>Older mail will then be imported from your mail provider in the background.</source>
+            <translation>पुराने ईमेल फिर बैकग्राउंड में तुम्हारे मेल प्रदाता से आयात होंगे।</translation>
+        </message>
+        <message numerus="yes">
+            <source>You have %Ln message(s).</source>
+            <translation>
+                <numerusform>तुम्हारे पास %Ln संदेश है।</numerusform>
+                <numerusform>तुम्हारे पास %Ln संदेश हैं।</numerusform>
+            </translation>
         </message>
         <message>
             <source>Waiting for your mail provider…</source>
@@ -1846,10 +1841,6 @@
         <message>
             <source>Could not load or save image preferences.</source>
             <translation>छवियों की सेटिंग लोड या सहेजी नहीं जा सकीं।</translation>
-        </message>
-        <message>
-            <source>Local mail was removed, but Tacit could not refresh the account list.</source>
-            <translation>स्थानीय ईमेल हटा दिए गए, लेकिन Tacit खाता सूची अपडेट नहीं कर सका।</translation>
         </message>
         <message numerus="yes">
             <source>%n new message(s)</source>

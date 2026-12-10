@@ -25,6 +25,14 @@ var migrations = []string{
 	DROP TABLE woken;
 	DROP TABLE snoozes;
 	ALTER TABLE outbox DROP COLUMN scheduled;`,
+	// 11: where each message stands in the search index. The index can only be searched for a message by reading
+	// all of it, which held up the whole mailbox for every message saved while mail was being imported.
+	`CREATE TABLE IF NOT EXISTS message_search_rows(message_id TEXT PRIMARY KEY,search_row INTEGER NOT NULL);
+	INSERT OR REPLACE INTO message_search_rows(message_id,search_row) SELECT message_id,rowid FROM search;
+	CREATE TRIGGER IF NOT EXISTS message_search_delete AFTER DELETE ON messages BEGIN
+		DELETE FROM search WHERE rowid=(SELECT search_row FROM message_search_rows WHERE message_id=OLD.id);
+		DELETE FROM message_search_rows WHERE message_id=OLD.id;
+	END;`,
 }
 
 // schemaVersion is the layout after every migration.

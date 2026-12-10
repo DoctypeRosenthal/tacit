@@ -91,9 +91,9 @@ func (m *ManagedAccounts) completeFastmail(ctx context.Context, open func(string
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return Account{}, err
 	}
-	newAccount := errors.Is(err, ErrNotFound)
-	if previous.Provider == stoppingIMAP || previous.Provider == removingIMAP {
-		return Account{}, ErrConflict
+	save, importPending, err := fastmailSignIn(previous, errors.Is(err, ErrNotFound))
+	if err != nil {
+		return Account{}, err
 	}
 	if ctx.Err() != nil {
 		return Account{}, ctx.Err()
@@ -112,8 +112,8 @@ func (m *ManagedAccounts) completeFastmail(ctx context.Context, open func(string
 	if err != nil {
 		return Account{}, ErrCredentialStore
 	}
-	if previous.Provider != ManagedJMAP {
-		account.ImportPending = newAccount || previous.ImportPending
+	if save {
+		account.ImportPending = importPending
 		if err := m.store.saveManagedAccount(ctx, account); err != nil {
 			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer cancel()
@@ -122,6 +122,19 @@ func (m *ManagedAccounts) completeFastmail(ctx context.Context, open func(string
 		}
 	}
 	return account, nil
+}
+
+// fastmailSignIn says what signing in to a Fastmail account does to the one already here under its name: whether it
+// is saved, and whether its import still has mail to fetch. An account still being cleared away comes back with what
+// is left of it, and its import fetches the rest.
+func fastmailSignIn(previous Account, newAccount bool) (save, importPending bool, err error) {
+	switch previous.Provider {
+	case stoppingIMAP:
+		return false, false, ErrConflict
+	case ManagedJMAP:
+		return false, false, nil
+	}
+	return true, newAccount || previous.ImportPending || previous.Provider == removingIMAP, nil
 }
 
 func (m *ManagedAccounts) cacheFastmailToken(id string, token GoogleTokens) {

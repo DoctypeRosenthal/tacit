@@ -88,8 +88,9 @@ func (s *Store) syncGmail(ctx context.Context, account Account, client gmailClie
 		return result, err
 	}
 	var state gmailImportState
+	mailboxTotal := 0
 	if rawState == "" {
-		state.Started, err = client.profile(ctx)
+		state.Started, mailboxTotal, err = client.mailboxProfile(ctx)
 		if err != nil {
 			return result, err
 		}
@@ -98,16 +99,32 @@ func (s *Store) syncGmail(ctx context.Context, account Account, client gmailClie
 		if err := s.beginGmailImport(ctx, account.ID, state); err != nil {
 			return result, err
 		}
-		if progress != nil {
+		if progress != nil && !state.Refresh {
 			progress(-4, 0)
 		}
-		account.RecentImportReady = false
+		if !state.Refresh {
+			account.RecentImportReady = false
+		}
 	} else if err := json.Unmarshal([]byte(rawState), &state); err != nil {
 		return result, err
 	}
+	// Gmail forgets its history after a while, for instance while the account waited to be signed in again. The mail
+	// already here is then only checked against Gmail, quietly: the inbox stays open and no body is fetched again.
+	if state.Refresh {
+		progress = nil
+	}
 
-	if !account.RecentImportReady {
+	if !account.RecentImportReady || state.Refresh {
 		if progress != nil {
+			// An import that goes on after a restart asks again how much mail there is.
+			if rawState != "" {
+				if _, mailboxTotal, err = client.mailboxProfile(ctx); err != nil {
+					return result, err
+				}
+			}
+			if mailboxTotal > 0 {
+				progress(importMailboxSize, mailboxTotal)
+			}
 			progress(importPreparing, importCheckingFolder)
 		}
 		recent, err := client.list(ctx, fmt.Sprintf("after:%d", state.Cutoff.Unix()-1))
@@ -371,13 +388,22 @@ func (s *Store) beginGmailImport(ctx context.Context, account string, state gmai
 	}
 	defer tx.Rollback()
 	for _, query := range []string{
-		"DELETE FROM search WHERE message_id IN (SELECT id FROM messages WHERE account_id=? AND remote_id LIKE 'imap:%')",
 		"DELETE FROM outbox WHERE state IN ('sent','cancelled') AND message_id IN (SELECT id FROM messages WHERE account_id=? AND remote_id LIKE 'imap:%')",
 		"DELETE FROM messages WHERE account_id=? AND remote_id LIKE 'imap:%'",
 	} {
 		if _, err := tx.ExecContext(ctx, query, account); err != nil {
 			return err
 		}
+	}
+	if state.Refresh {
+		// Checking mail already imported is no first import: the inbox stays usable meanwhile.
+		if _, err := tx.ExecContext(ctx, "DELETE FROM metadata WHERE key=?", gmailHistoryKey+account); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO metadata VALUES(?,?)", gmailImportKey+account, string(raw)); err != nil {
+			return err
+		}
+		return tx.Commit()
 	}
 	for _, key := range []string{recentImportKey, gmailHistoryKey, "imap-sync-snapshot:"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM metadata WHERE key=?", key+account); err != nil {

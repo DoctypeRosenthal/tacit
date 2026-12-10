@@ -118,6 +118,8 @@ type jmapCursor struct {
 	Imported    bool
 	Cutoff      *time.Time
 	RecentReady bool
+	// MailboxTotal is how many messages the whole mailbox held when the first import began.
+	MailboxTotal int `json:",omitempty"`
 }
 
 func (m *jmapMailbox) receive(ctx context.Context, cursor string) (Batch, error) {
@@ -160,6 +162,16 @@ func (m *jmapMailbox) receivePage(ctx context.Context, cursor string, staged boo
 				return Batch{}, err
 			}
 			state.State = sample.State
+		}
+		if progress != nil && state.Cutoff != nil && !state.RecentReady && state.MailboxTotal == 0 {
+			// Each folder knows how many messages it holds; mail rarely sits in more than one of them.
+			folders, err := jmapCall[*mailbox.GetResponse](ctx, m, &mailbox.Get{Account: m.account, Properties: []string{"totalEmails"}})
+			if err != nil {
+				return Batch{}, err
+			}
+			for _, folder := range folders.List {
+				state.MailboxTotal += int(folder.TotalEmails)
+			}
 		}
 		query := &email.Query{Account: m.account, Position: state.Position, Limit: pageSize,
 			Sort: []*email.SortComparator{{Property: "receivedAt"}}, CalculateTotal: progress != nil}
@@ -208,6 +220,7 @@ func (m *jmapMailbox) receivePage(ctx context.Context, cursor string, staged boo
 		if progress != nil && !state.Imported && !recentReady {
 			batch.progressSaved, batch.progressTotal = saved, total
 			batch.hasImportProgress = true
+			batch.mailboxTotal = state.MailboxTotal
 		}
 	}
 	for _, remoteID := range removed {

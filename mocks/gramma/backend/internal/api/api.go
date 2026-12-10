@@ -239,30 +239,6 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 				respond(w, nil, backend.ErrInvalid)
 				return
 			}
-			if *choice.Remove && r.URL.Query().Get("progress") == "1" {
-				controller := http.NewResponseController(w)
-				if err := controller.SetWriteDeadline(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
-					respond(w, nil, err)
-					return
-				}
-				w.Header().Set("Content-Type", "application/x-ndjson")
-				ctx, cancel := context.WithTimeout(r.Context(), 15*time.Minute)
-				defer cancel()
-				encoder := json.NewEncoder(w)
-				write := func(event any) {
-					_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
-					if encoder.Encode(event) != nil || controller.Flush() != nil {
-						cancel()
-					}
-					_ = controller.SetWriteDeadline(time.Time{})
-				}
-				write(map[string]bool{"started": true})
-				err := s.DisconnectInternetAccountWithProgress(ctx, accounts[0], r.PathValue("id"), true, func(removed, total int64) {
-					write(map[string]int64{"removed": removed, "total": total})
-				})
-				write(map[string]bool{"done": true, "ok": err == nil})
-				return
-			}
 			err := s.DisconnectInternetAccount(r.Context(), accounts[0], r.PathValue("id"), *choice.Remove)
 			respond(w, map[string]bool{"ok": err == nil}, err)
 		})
@@ -557,17 +533,26 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
 		encoder := json.NewEncoder(w)
-		write := func(value any) {
-			_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		// A client that does not read for a while (a computer asleep) only holds up the writes, never the import.
+		// A write fails once the client has gone, and the import then stops with it.
+		write := func(value any) bool {
 			if encoder.Encode(value) != nil || controller.Flush() != nil {
 				cancel()
+				return false
 			}
-			_ = controller.SetWriteDeadline(time.Time{})
+			return true
 		}
-		write(map[string]bool{"started": true})
-		v, err := s.SyncWithProgress(ctx, in.AccountID, func(done, total int) {
-			write(map[string]int{"downloaded": done, "total": total})
-		})
+		if !write(map[string]bool{"started": true}) {
+			return
+		}
+		stream := newProgressStream()
+		sent := make(chan bool, 1)
+		go func() { sent <- stream.send(write) }()
+		v, err := s.SyncWithProgress(ctx, in.AccountID, stream.add)
+		stream.close()
+		if !<-sent {
+			return
+		}
 		if signInAgain(err) {
 			write(map[string]any{"done": true, "ok": false, "result": map[string]bool{"sign_in_again": true}})
 			return

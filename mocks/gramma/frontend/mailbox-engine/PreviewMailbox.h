@@ -259,18 +259,11 @@ public:
 
     Q_INVOKABLE void disconnectInternetAccount(const QString &account, bool remove)
     {
-        std::function<void(const QJsonObject &)> progress;
-        if (remove) {
-            progress = [this, account](const QJsonObject &event) {
-                if (event.contains("removed"))
-                    emit internetAccountRemovalProgress(account, event.value("removed").toInt(), event.value("total").toInt());
-            };
-        }
-        requestDocument("POST", "/v1/accounts/" + encode(account) + "/disconnect" + (remove ? "?progress=1" : ""),
+        requestDocument("POST", "/v1/accounts/" + encode(account) + "/disconnect",
             {{"remove_local_copy", remove}}, [this, account, remove](const QJsonDocument &document, bool ok) {
                 emit internetAccountDisconnected(account, remove, ok && document.object().value("ok").toBool());
                 refreshAccountsAndMailbox();
-            }, remove ? "910" : "28", progress);
+            }, "28");
     }
 
     Q_INVOKABLE void loadDrafts(const QString &account, int revision)
@@ -918,7 +911,6 @@ signals:
     void disconnectSummaryLoaded(const QString &account, const QVariantMap &summary, bool ok);
     void providerSignatureLoaded(const QString &account, const QString &signature, bool ok);
     void internetAccountDisconnected(const QString &account, bool removed, bool ok);
-    void internetAccountRemovalProgress(const QString &account, int removed, int total);
     void conversationTrashed(const QString &token);
     void conversationTrashUndone(bool ok);
     void accountsLoaded(const QVariantList &accounts, bool ok);

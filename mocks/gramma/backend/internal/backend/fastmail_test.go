@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -52,5 +53,27 @@ func TestFastmailOAuthUsesRegisteredLoopbackAndJMAPResource(t *testing.T) {
 	})
 	if err != nil || tokens.clientID != "native-client" || tokens.RefreshToken != "refresh" {
 		t.Fatalf("Fastmail authorization failed: %v", err)
+	}
+}
+
+// Signing in again to a Fastmail account still being cleared away brings it back; one being stopped is still busy.
+func TestSigningInToFastmailAgainKeepsWhatIsLeft(t *testing.T) {
+	for _, c := range []struct {
+		previous      Account
+		newAccount    bool
+		save, pending bool
+		err           error
+	}{
+		{Account{}, true, true, true, nil},
+		{Account{Provider: OfflineIMAP}, false, true, false, nil},
+		{Account{Provider: OfflineIMAP, ImportPending: true}, false, true, true, nil},
+		{Account{Provider: removingIMAP}, false, true, true, nil},
+		{Account{Provider: ManagedJMAP}, false, false, false, nil},
+		{Account{Provider: stoppingIMAP}, false, false, false, ErrConflict},
+	} {
+		save, pending, err := fastmailSignIn(c.previous, c.newAccount)
+		if save != c.save || pending != c.pending || !errors.Is(err, c.err) {
+			t.Errorf("%q: save %v, import pending %v, %v; want %v, %v, %v", c.previous.Provider, save, pending, err, c.save, c.pending, c.err)
+		}
 	}
 }

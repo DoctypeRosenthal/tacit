@@ -6,9 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"time"
 )
 
 const (
@@ -17,8 +20,10 @@ const (
 	removingIMAP = "removing-imap"
 )
 
-// Retained mail is visible again when the account is reconnected.
-const visibleMailAccount = "account_id NOT IN (SELECT id FROM accounts WHERE provider IN ('offline-imap','stopping-imap','removing-imap'))"
+// Retained mail is visible again when the account is reconnected. Naming the visible accounts, rather than leaving
+// out the hidden ones, lets a list across all accounts (such as the saved drafts) use the mailbox index instead of
+// reading every message.
+const visibleMailAccount = "account_id IN (SELECT id FROM accounts WHERE provider NOT IN ('offline-imap','stopping-imap','removing-imap'))"
 
 type DisconnectSummary struct {
 	Drafts    int `json:"drafts"`
@@ -46,11 +51,9 @@ func (m *ManagedAccounts) DisconnectSummary(ctx context.Context, id string) (Dis
 	return v, err
 }
 
+// DisconnectInternetAccount signs an account out. Removing it also hides its mail at once and clears the local copy
+// away in the background.
 func (s *Service) DisconnectInternetAccount(ctx context.Context, m *ManagedAccounts, id string, remove bool) error {
-	return s.DisconnectInternetAccountWithProgress(ctx, m, id, remove, nil)
-}
-
-func (s *Service) DisconnectInternetAccountWithProgress(ctx context.Context, m *ManagedAccounts, id string, remove bool, progress func(int64, int64)) error {
 	s.syncStateMu.Lock()
 	if s.disconnecting[id] {
 		s.syncStateMu.Unlock()
@@ -60,8 +63,8 @@ func (s *Service) DisconnectInternetAccountWithProgress(ctx context.Context, m *
 		s.disconnecting = make(map[string]bool)
 	}
 	s.disconnecting[id] = true
-	if s.syncAccount == id && s.cancelSync != nil {
-		s.cancelSync()
+	if cancel := s.cancelSyncs[id]; cancel != nil {
+		cancel()
 	}
 	s.syncStateMu.Unlock()
 	defer func() {
@@ -70,8 +73,9 @@ func (s *Service) DisconnectInternetAccountWithProgress(ctx context.Context, m *
 		s.syncStateMu.Unlock()
 	}()
 
-	s.syncMu.Lock()
-	defer s.syncMu.Unlock()
+	lock := s.syncLock(id)
+	lock.Lock()
+	defer lock.Unlock()
 	s.flushMu.Lock()
 	defer s.flushMu.Unlock()
 	m.mu.Lock()
@@ -105,10 +109,12 @@ func (s *Service) DisconnectInternetAccountWithProgress(ctx context.Context, m *
 		}
 	}
 	if remove {
-		if err := m.store.removeInternetCache(ctx, id, progress); err != nil {
+		// The account and its mail are hidden at once; the local copy is cleared away in the background.
+		if _, err := m.store.db.ExecContext(ctx, "UPDATE accounts SET provider=? WHERE id=?", removingIMAP, id); err != nil {
 			return err
 		}
-		return m.store.finishInternetRemoval(ctx, id)
+		m.store.wakeRemovals()
+		return nil
 	}
 	_, err = m.store.db.ExecContext(ctx, "UPDATE accounts SET provider=? WHERE id=?", OfflineIMAP, id)
 	return err
@@ -161,70 +167,214 @@ func collectStrings(rows *sql.Rows) ([]string, error) {
 	return values, rows.Err()
 }
 
-func (s *Store) removeInternetCache(ctx context.Context, account string, progress func(int64, int64)) error {
+// removeAccounts clears away the local copy of every account being removed. The account is hidden from the first
+// moment, so this goes in small steps, each its own transaction: the app goes on reading and syncing in between, and
+// a removal cut short by a restart goes on from where it stopped.
+func (s *Store) removeAccounts(ctx context.Context) error {
+	rows, err := s.db.QueryContext(ctx, "SELECT id FROM accounts WHERE provider=?", removingIMAP)
+	if err != nil {
+		return err
+	}
+	ids, err := collectStrings(rows)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := s.removeAccount(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+const removalBatch = 200
+
+func (s *Store) removeAccount(ctx context.Context, account string) error {
+	imageScope, _ := json.Marshal([]string{account})
+	stopped := false
+	if err := s.removalStep(ctx, func(tx *sql.Tx) error {
+		var err error
+		if stopped, err = removalStopped(ctx, tx, account); err != nil || stopped {
+			return err
+		}
+		for _, deletion := range []struct{ query, value string }{
+			{`DELETE FROM metadata WHERE key GLOB 'trash-undo:*' AND
+			  EXISTS (SELECT 1 FROM json_each(metadata.value) j JOIN messages m ON j.key=m.id WHERE m.account_id=?)`, account},
+			{"DELETE FROM metadata WHERE instr(key,?)=1", "image-policy:" + string(imageScope[:len(imageScope)-1]) + ","},
+			{"DELETE FROM metadata WHERE instr(key,?)=1", ignoredIMAPPrefix + account + ":"},
+			{"DELETE FROM outbox WHERE message_id IN (SELECT id FROM messages WHERE account_id=?)", account},
+			{"DELETE FROM cursors WHERE account_id=?", account},
+			{"DELETE FROM metadata WHERE key=?", pendingImportKey + account},
+			{"DELETE FROM metadata WHERE key=?", recentImportKey + account},
+			{"DELETE FROM metadata WHERE key=?", gmailImportKey + account},
+			{"DELETE FROM metadata WHERE key=?", gmailHistoryKey + account},
+			{"DELETE FROM metadata WHERE key=?", imapFolderSettingsKey + account},
+			{"DELETE FROM metadata WHERE key=?", "imap-sync-snapshot:" + account},
+		} {
+			if _, err := tx.ExecContext(ctx, deletion.query, deletion.value); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil || stopped {
+		return err
+	}
+
+	indexed, err := s.searchEntries(ctx, account)
+	if err != nil {
+		return err
+	}
+	for {
+		removed, stopped, err := s.removeMessageBatch(ctx, account, indexed)
+		if err != nil || stopped {
+			return err
+		}
+		if removed == 0 {
+			break
+		}
+	}
+
+	// Persist the digests before deleting the records, so a removal cut short still finds the files to delete.
+	if err := s.removalStep(ctx, func(tx *sql.Tx) error {
+		var err error
+		if stopped, err = removalStopped(ctx, tx, account); err != nil || stopped {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO metadata(key,value)
+			SELECT ?,json_group_array(DISTINCT digest) FROM attachments WHERE account_id=?`, "account-removal:"+account, account); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, "DELETE FROM attachments WHERE account_id=?", account)
+		return err
+	}); err != nil || stopped {
+		return err
+	}
+	return s.finishInternetRemoval(ctx, account)
+}
+
+// searchEntries finds where each message of the account stands in the search index.
+func (s *Store) searchEntries(ctx context.Context, account string) (map[string][]any, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT message_id,search_row FROM message_search_rows
+		WHERE message_id IN (SELECT id FROM messages WHERE account_id=?)`, account)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	indexed := map[string][]any{}
+	for rows.Next() {
+		var id string
+		var rowID int64
+		if err := rows.Scan(&id, &rowID); err != nil {
+			return nil, err
+		}
+		indexed[id] = append(indexed[id], rowID)
+	}
+	return indexed, rows.Err()
+}
+
+// removeMessageBatch takes some of the account's messages away together with their search entries, so whatever is
+// still here when the account is signed in to again is complete and its import goes on with it. It stops when the
+// account was signed in to again.
+func (s *Store) removeMessageBatch(ctx context.Context, account string, indexed map[string][]any) (int, bool, error) {
+	removed, stopped := 0, false
+	err := s.removalStep(ctx, func(tx *sql.Tx) error {
+		var err error
+		if stopped, err = removalStopped(ctx, tx, account); err != nil || stopped {
+			return err
+		}
+		rows, err := tx.QueryContext(ctx, "SELECT id FROM messages WHERE account_id=? LIMIT ?", account, removalBatch)
+		if err != nil {
+			return err
+		}
+		ids, err := collectStrings(rows)
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		// The mail of an account being removed is in no list any more, so taking it away changes none: the list
+		// version stays as it was. Otherwise every step would make the app start its list over, and a long removal
+		// would keep it from ever loading one.
+		var generation int64
+		if err := tx.QueryRowContext(ctx, "SELECT value FROM message_list_generation WHERE id=1").Scan(&generation); err != nil {
+			return err
+		}
+		var entries, messages []any
+		for _, id := range ids {
+			entries = append(entries, indexed[id]...)
+			messages = append(messages, id)
+		}
+		if len(entries) > 0 {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM search WHERE rowid IN (?"+strings.Repeat(",?", len(entries)-1)+")", entries...); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM messages WHERE id IN (?"+strings.Repeat(",?", len(messages)-1)+")", messages...); err != nil {
+			return err
+		}
+		removed = len(ids)
+		_, err = tx.ExecContext(ctx, "UPDATE message_list_generation SET value=? WHERE id=1", generation)
+		return err
+	})
+	return removed, stopped, err
+}
+
+// removalStopped says whether the account was signed in to again while it was being cleared away: then what is left
+// of it stays.
+func removalStopped(ctx context.Context, tx *sql.Tx, account string) (bool, error) {
+	var provider string
+	err := tx.QueryRowContext(ctx, "SELECT provider FROM accounts WHERE id=?", account).Scan(&provider)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	return provider != removingIMAP, err
+}
+
+// removalStep runs one short transaction and then leaves the database to the app for a moment.
+func (s *Store) removalStep(ctx context.Context, step func(*sql.Tx) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, "UPDATE accounts SET provider=? WHERE id=?", removingIMAP, account); err != nil {
+	if err := step(tx); err != nil {
 		return err
 	}
-	// Persist the digests before deleting the records so interrupted cleanup can resume.
-	key := "account-removal:" + account
-	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO metadata(key,value)
-        SELECT ?,json_group_array(DISTINCT digest) FROM attachments WHERE account_id=?`, key, account); err != nil {
+	if err := tx.Commit(); err != nil {
 		return err
 	}
-	var total int64
-	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM messages WHERE account_id=?", account).Scan(&total); err != nil {
-		return err
+	pause := time.NewTimer(20 * time.Millisecond)
+	defer pause.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-pause.C:
+		return nil
 	}
-	if progress != nil {
-		progress(0, total)
+}
+
+// wakeRemovals starts clearing away the accounts being removed, unless that is already under way.
+func (s *Store) wakeRemovals() {
+	select {
+	case s.removals <- struct{}{}:
+	default:
 	}
-	imageScope, _ := json.Marshal([]string{account})
-	for _, deletion := range []struct{ query, value string }{
-		{`DELETE FROM metadata WHERE key GLOB 'trash-undo:*' AND
-		  EXISTS (SELECT 1 FROM json_each(metadata.value) j JOIN messages m ON j.key=m.id WHERE m.account_id=?)`, account},
-		{"DELETE FROM metadata WHERE instr(key,?)=1", "image-policy:" + string(imageScope[:len(imageScope)-1]) + ","},
-		{"DELETE FROM metadata WHERE instr(key,?)=1", ignoredIMAPPrefix + account + ":"},
-		{"DELETE FROM outbox WHERE message_id IN (SELECT id FROM messages WHERE account_id=?)", account},
-		{"DELETE FROM search WHERE message_id IN (SELECT id FROM messages WHERE account_id=?)", account},
-		{"DELETE FROM cursors WHERE account_id=?", account},
-		{"DELETE FROM metadata WHERE key=?", pendingImportKey + account},
-		{"DELETE FROM metadata WHERE key=?", recentImportKey + account},
-		{"DELETE FROM metadata WHERE key=?", gmailImportKey + account},
-		{"DELETE FROM metadata WHERE key=?", gmailHistoryKey + account},
-		{"DELETE FROM metadata WHERE key=?", imapFolderSettingsKey + account},
-		{"DELETE FROM metadata WHERE key=?", "imap-sync-snapshot:" + account},
-	} {
-		if _, err := tx.ExecContext(ctx, deletion.query, deletion.value); err != nil {
-			return err
+}
+
+func (s *Store) runAccountRemovals(ctx context.Context) {
+	defer close(s.removalsDone)
+	retry := time.NewTimer(0)
+	defer retry.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.removals:
+		case <-retry.C:
+		}
+		if err := s.removeAccounts(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("account removal stopped and will try again: %v", err)
+			retry.Reset(time.Minute)
 		}
 	}
-	for removed := int64(0); removed < total; {
-		result, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE id IN (
-			SELECT id FROM messages WHERE account_id=? LIMIT 250)`, account)
-		if err != nil {
-			return err
-		}
-		count, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return ErrConflict
-		}
-		removed += count
-		if progress != nil {
-			progress(removed, total)
-		}
-	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM attachments WHERE account_id=?", account); err != nil {
-		return err
-	}
-	return tx.Commit()
 }
 
 func (s *Store) finishInternetRemoval(ctx context.Context, account string) error {
