@@ -101,6 +101,8 @@ type Account struct {
 	// CategoryProvider names whose inbox categories the account's mail carries ("gmail"); internal, the UI reads
 	// Categories.
 	CategoryProvider string `json:"-"`
+	// MessageCount is how many messages of the account are on this computer, in all its folders.
+	MessageCount int `json:"message_count"`
 	// What the account can do and where it stands, for the UI: filled in by describe when accounts are read, so the
 	// UI never reads the provider. SignIn is how the person signs in again ("google", "fastmail", "password"); State is
 	// "signed_out", "stopping" or "removing" while the account is not syncing; AtProvider says its mail lives at a

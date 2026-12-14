@@ -438,6 +438,14 @@
     <context>
         <name>GrammaSettings</name>
         <message>
+            <source>%L1 message on this computer</source>
+            <translation>%L1 Nachricht auf diesem Computer</translation>
+        </message>
+        <message>
+            <source>%L1 messages on this computer</source>
+            <translation>%L1 Nachrichten auf diesem Computer</translation>
+        </message>
+        <message>
             <source>Back to Mail</source>
             <translation>Zurück zu den E-Mails</translation>
         </message>
@@ -1605,8 +1613,8 @@
             <translation>%L1 Treffer · Alle Konten, alle Ordner</translation>
         </message>
         <message>
-            <source>Opening %1… · %2</source>
-            <translation>%1 wird geöffnet… · %2</translation>
+            <source>Opening %1…</source>
+            <translation>%1 wird geöffnet…</translation>
         </message>
         <message>
             <source>%L1 unread · %L2 total</source>

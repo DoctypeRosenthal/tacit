@@ -162,6 +162,16 @@ Item {
             tryVerify(() => shown(workspace, "Spam folder not found"));
         }
 
+        // Each account says how much of its mail is on this computer, all folders together.
+        function test_accountsSayHowMuchMailIsHere() {
+            const workspace = createTemporaryObject(workspaceComponent, fixture);
+            client.accountsLoaded([{id: "gmail", email: "mail@gmail.example", sign_in: "google", at_provider: true, message_count: 1},
+                {id: "imap", email: "mail@example.test", sign_in: "password", at_provider: true, message_count: 0}], true);
+            session.act("settings");
+            tryVerify(() => shown(workspace, "1 message on this computer"));
+            verify(shown(workspace, "0 messages on this computer"));
+        }
+
         // Only Fastmail (JMAP) tells its signature: only it is asked; the others say so above their field.
         function test_onlyProvidersThatTellTheirSignatureAreAsked() {
             client.askedSignatures = [];

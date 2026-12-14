@@ -438,6 +438,14 @@
     <context>
         <name>GrammaSettings</name>
         <message>
+            <source>%L1 message on this computer</source>
+            <translation>%L1 pesan di komputer ini</translation>
+        </message>
+        <message>
+            <source>%L1 messages on this computer</source>
+            <translation>%L1 pesan di komputer ini</translation>
+        </message>
+        <message>
             <source>Back to Mail</source>
             <translation>Kembali ke email</translation>
         </message>
@@ -1602,8 +1610,8 @@
             <translation>%L1 hasil · Semua akun, semua folder</translation>
         </message>
         <message>
-            <source>Opening %1… · %2</source>
-            <translation>Membuka %1… · %2</translation>
+            <source>Opening %1…</source>
+            <translation>Membuka %1…</translation>
         </message>
         <message>
             <source>%L1 unread · %L2 total</source>

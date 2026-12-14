@@ -472,16 +472,19 @@ FocusScope {
                                         : qsTr("%L1 results · All accounts, all folders")).arg(controller.rows.length);
                                 const {folder, account} = controller.ui;
                                 const label = controller.accounts.find(entry => entry.id === account)?.name ?? Labels.display(account);
+                                // A category the person chose opens by its own name; the inbox as a whole opens as the inbox.
+                                const chosenCategory = folder === "Inbox" && controller.ui.category
+                                    ? controller.inboxCategories.find(entry => entry.id === controller.ui.category)?.label ?? "" : "";
                                 if (!controller.rows.length && workspace.listLoading)
-                                    return qsTr("Opening %1… · %2").arg(Labels.display(folder)).arg(label);
+                                    return qsTr("Opening %1…").arg(chosenCategory || Labels.display(folder));
                                 if (!controller.rows.length && (workspace.listError || workspace.listImportInterrupted))
                                     return label;
                                 if (!workspace.listCountsKnown && controller.count(folder, account, false) === 0)
                                     return label;
                                 if (folder === "Inbox")
                                     return qsTr("%L1 unread · %L2 total")
-                                        .arg(controller.count(folder, account))
-                                        .arg(controller.count(folder, account, false));
+                                        .arg(controller.count(folder, account, true, controller.activeCategory))
+                                        .arg(controller.count(folder, account, false, controller.activeCategory));
                                 return qsTr("%L1 total").arg(controller.count(folder, account, false));
                             }
                         }

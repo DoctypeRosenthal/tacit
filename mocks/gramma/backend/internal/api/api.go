@@ -265,6 +265,10 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 		counts, err := store.MailboxCounts(r.Context())
 		respond(w, counts, err)
 	})
+	mux.HandleFunc("GET /v1/mailboxes/category-counts", func(w http.ResponseWriter, r *http.Request) {
+		counts, err := store.CategoryCounts(r.Context())
+		respond(w, counts, err)
+	})
 	mux.HandleFunc("GET /v1/messages", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		query := backend.Query{AccountID: q.Get("account_id"), Mailbox: q.Get("mailbox"), Search: q.Get("q")}

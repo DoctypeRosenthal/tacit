@@ -239,7 +239,11 @@ Item {
                         // Sync has stopped (sign-in needed, interrupted, signed out): then when it last synced is said.
                         readonly property bool syncStopped: offline || google || fastmail || password || interrupted
                             || accountState === "stopping"
-                        readonly property var notes: [sync?.lastSynced && syncStopped ? qsTr("Last synced %1").arg(syncedAt) : "",
+                        // How much of its mail is on this computer, in all its folders.
+                        readonly property var notes: [(modelData.messageCount ?? -1) >= 0
+                                ? (modelData.messageCount === 1 ? qsTr("%L1 message on this computer")
+                                    : qsTr("%L1 messages on this computer")).arg(modelData.messageCount) : "",
+                            sync?.lastSynced && syncStopped ? qsTr("Last synced %1").arg(syncedAt) : "",
                             signedOut ? qsTr("Mail and drafts are saved on this computer.") : "",
                             sync?.sentCopyPending ? qsTr("Mail sent. Copy in Sent pending.") : ""].filter(Boolean)
                         readonly property bool open: settings.accountOpen[modelData.id] ?? (needsPerson || google || fastmail || password)

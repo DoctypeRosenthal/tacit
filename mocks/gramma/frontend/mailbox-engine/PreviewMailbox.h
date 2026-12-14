@@ -283,7 +283,23 @@ public:
     Q_INVOKABLE void loadMailboxCounts(int revision)
     {
         requestDocument("GET", "/v1/mailboxes/counts", {}, [this, revision](const QJsonDocument &document, bool ok) {
-            emit mailboxLoaded(revision, document.array().toVariantList(), ok && document.isArray());
+            if (!ok || !document.isArray()) {
+                emit mailboxLoaded(revision, {}, false);
+                return;
+            }
+            auto counts = document.array().toVariantList();
+            // Each Gmail inbox category's counts come along as Inbox entries that name their category.
+            requestDocument("GET", "/v1/mailboxes/category-counts", {},
+                [this, revision, counts](const QJsonDocument &categories, bool loaded) mutable {
+                    if (loaded && categories.isArray()) {
+                        for (const auto &entry : categories.array()) {
+                            auto count = entry.toObject().toVariantMap();
+                            count.insert("mailbox", QStringLiteral("Inbox"));
+                            counts.append(count);
+                        }
+                    }
+                    emit mailboxLoaded(revision, counts, true);
+                });
         });
     }
 

@@ -501,7 +501,8 @@ QtObject {
                 providerSignature: !!account.provider_signature,
                 categories: account.categories || [],
                 importPending: !!account.import_pending,
-                recentImportReady: !!account.recent_import_ready
+                recentImportReady: !!account.recent_import_ready,
+                messageCount: account.message_count ?? -1
             }));
             const statuses = {};
             for (const account of accounts) {
@@ -1183,12 +1184,15 @@ QtObject {
             ? state.mailboxClient : null
         allFolders: true
     }
-    function count(folder, account, unreadOnly = true) {
+    // A category counts only its own mail in the inbox; without one, the whole folder counts.
+    function count(folder, account, unreadOnly = true, category = "") {
         if (folder === "Outbox")
             return outboxRows(account).length;
         if (!mailboxClient || folder === "Drafts" || !railQuery.displayedKey)
-            return Store.folderCount(data, folder, account, unreadOnly);
+            return Store.folderCount(data, folder, account, unreadOnly, folder === "Inbox" ? category : "");
+        const wanted = folder === "Inbox" ? category : "";
         return railQuery.messages.reduce((total, entry) => total + (entry.mailbox === folder
+            && (entry.category ?? "") === wanted
             && (account === "All accounts" || entry.account_id === account) ? (unreadOnly ? entry.unread : entry.total) : 0), 0);
     }
     function highlight(text, ink, background){return Store.highlight(String(text),ui.searching?ui.query:"",ink,background);}

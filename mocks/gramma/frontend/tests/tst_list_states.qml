@@ -122,6 +122,12 @@ Item {
             compare(status.text, "Your Inbox is empty."); compare(status.action, "");
             verify(item("mailboxCaption").text.includes("0 total"));
         }
+        // While a list opens, the line under the folder names only the folder; the account is said nowhere new.
+        function test_openingNamesOnlyTheFolder() {
+            emptyInbox(); client.enabled = true; session.folderQuery.refresh();
+            verify(session.folderQuery.loading);
+            compare(item("mailboxCaption").text, "Opening Inbox…");
+        }
         function test_mailboxFailureAndRetryAreInsideCompactList() {
             fixture.width = 400; workspace.compactReading = false;
             emptyInbox(); client.enabled = true; session.folderQuery.refresh();

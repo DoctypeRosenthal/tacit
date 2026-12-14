@@ -149,7 +149,8 @@ func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
 		EXISTS(SELECT 1 FROM metadata WHERE key='recent-import-ready:' || accounts.id),
 		COALESCE((SELECT value FROM metadata WHERE key='imap-sync-snapshot:' || accounts.id),''),
         CASE WHEN EXISTS(SELECT 1 FROM metadata WHERE key IN ('gmail-history:'||accounts.id,'gmail-import:'||accounts.id))
-            OR EXISTS(SELECT 1 FROM messages WHERE account_id=accounts.id AND remote_id LIKE 'gmail:%') THEN 'gmail' ELSE '' END
+            OR EXISTS(SELECT 1 FROM messages WHERE account_id=accounts.id AND remote_id LIKE 'gmail:%') THEN 'gmail' ELSE '' END,
+		(SELECT count(*) FROM messages WHERE account_id=accounts.id AND mailbox NOT IN ('Drafts','Outbox'))
 		FROM accounts ORDER BY id`)
 	if e != nil {
 		return nil, e
@@ -159,7 +160,7 @@ func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
 	for rows.Next() {
 		var x Account
 		var snapshot string
-		if e = rows.Scan(&x.ID, &x.Name, &x.Email, &x.Provider, &x.ImportPending, &x.RecentImportReady, &snapshot, &x.CategoryProvider); e != nil {
+		if e = rows.Scan(&x.ID, &x.Name, &x.Email, &x.Provider, &x.ImportPending, &x.RecentImportReady, &snapshot, &x.CategoryProvider, &x.MessageCount); e != nil {
 			return nil, e
 		}
 		if snapshot != "" {
@@ -460,14 +461,12 @@ type MailboxCount struct {
 
 func (s *Store) MailboxCounts(ctx context.Context) ([]MailboxCount, error) {
 	rows, err := s.db.QueryContext(ctx, `
+		-- Read from the list's own copy of each message, which leaves the bodies out: counting the full messages
+		-- took most of a minute in a large mailbox, and held up every other request while it ran.
 		WITH cached AS MATERIALIZED (
-			SELECT account_id, mailbox, COALESCE(json_extract(payload, '$.unread'), 0) AS unread,
-				json_extract(payload, '$.flagged') AS flagged,
-				mailbox='Inbox' AND EXISTS (
-					SELECT 1 FROM json_each(payload, '$.gmail_labels') WHERE value='SENT'
-				) AS sent_from_inbox,
-				COALESCE(json_extract(payload, '$.to_self'), 0) AS to_self
-			FROM messages WHERE mailbox != 'Drafts' AND mailbox != 'Outbox' AND `+visibleMailAccount+`
+			SELECT account_id, mailbox, unread, json_extract(summary, '$.flagged') AS flagged,
+				gmail_sent AS sent_from_inbox, COALESCE(json_extract(summary, '$.to_self'), 0) AS to_self
+			FROM message_list WHERE mailbox != 'Drafts' AND mailbox != 'Outbox' AND `+visibleMailAccount+`
 		), folders AS (
 			SELECT account_id, CASE WHEN sent_from_inbox THEN 'Sent' ELSE mailbox END AS folder, unread FROM cached
 			UNION ALL
@@ -486,6 +485,50 @@ func (s *Store) MailboxCounts(ctx context.Context) ([]MailboxCount, error) {
 	for rows.Next() {
 		var count MailboxCount
 		if err := rows.Scan(&count.AccountID, &count.Mailbox, &count.Unread, &count.Total); err != nil {
+			return nil, err
+		}
+		counts = append(counts, count)
+	}
+	return counts, rows.Err()
+}
+
+// CategoryCount is how much mail a Gmail inbox category of an account holds, counted as its list shows it.
+type CategoryCount struct {
+	AccountID string `json:"account_id"`
+	Category  string `json:"category"`
+	Unread    int    `json:"unread"`
+	Total     int    `json:"total"`
+}
+
+// CategoryCounts counts the mail in each Gmail inbox category, by the same rules the category's list follows: mail
+// Gmail marks as personal, or with no category at all, is personal.
+func (s *Store) CategoryCounts(ctx context.Context) ([]CategoryCount, error) {
+	has := func(label string) string {
+		return `EXISTS(SELECT 1 FROM json_each(summary,'$.gmail_labels') WHERE value='` + label + `')`
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		WITH inbox AS MATERIALIZED (
+			SELECT account_id, unread, `+has("CATEGORY_PERSONAL")+` AS personal,
+				`+has("CATEGORY_PROMOTIONS")+` AS promotions, `+has("CATEGORY_SOCIAL")+` AS social,
+				`+has("CATEGORY_UPDATES")+` AS updates, `+has("CATEGORY_FORUMS")+` AS forums
+			FROM message_list WHERE mailbox='Inbox' AND `+visibleMailAccount+`
+				AND (NOT gmail_sent OR COALESCE(json_extract(summary,'$.to_self'),0))
+				AND (json_extract(summary,'$.remote_id') LIKE 'gmail:%' OR COALESCE(json_array_length(summary,'$.gmail_labels'),0)>0)
+		)
+		SELECT account_id, 'personal', sum(unread), count(*) FROM inbox
+			WHERE personal OR NOT (promotions OR social OR updates OR forums) GROUP BY account_id
+		UNION ALL SELECT account_id, 'promotions', sum(unread), count(*) FROM inbox WHERE promotions GROUP BY account_id
+		UNION ALL SELECT account_id, 'social', sum(unread), count(*) FROM inbox WHERE social GROUP BY account_id
+		UNION ALL SELECT account_id, 'updates', sum(unread), count(*) FROM inbox WHERE updates GROUP BY account_id
+		UNION ALL SELECT account_id, 'forums', sum(unread), count(*) FROM inbox WHERE forums GROUP BY account_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := []CategoryCount{}
+	for rows.Next() {
+		var count CategoryCount
+		if err := rows.Scan(&count.AccountID, &count.Category, &count.Unread, &count.Total); err != nil {
 			return nil, err
 		}
 		counts = append(counts, count)

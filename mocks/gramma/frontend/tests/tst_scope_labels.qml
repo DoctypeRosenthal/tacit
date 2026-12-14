@@ -58,16 +58,21 @@ Item {
                 language.select("en");
             }
         }
-        function test_categoryCountsExplicitlyDescribeEntireInbox() {
+        // The numbers above the list are the chosen category's; the whole inbox still counts all of it.
+        function test_categoryCountsDescribeTheChosenCategory() {
             const caption = findChild(workspace, "mailboxCaption");
             verify(!!caption);
             const total = session.count("Inbox", "All accounts", false);
-            compare(caption.text, qsTr("%L1 unread · %L2 total").arg(session.count("Inbox", "All accounts")).arg(total));
-            verify(caption.text.endsWith(total + " total"));
+            const category = session.activeCategory;
+            compare(caption.text, qsTr("%L1 unread · %L2 total")
+                .arg(session.count("Inbox", "All accounts", true, category))
+                .arg(session.count("Inbox", "All accounts", false, category)));
             verify(!caption.truncated);
             session.act("category", {value: "promotions"});
-            compare(caption.text, qsTr("%L1 unread · %L2 total").arg(session.count("Inbox", "All accounts")).arg(total));
-            verify(caption.text.endsWith(total + " total"));
+            compare(caption.text, qsTr("%L1 unread · %L2 total")
+                .arg(session.count("Inbox", "All accounts", true, "promotions"))
+                .arg(session.count("Inbox", "All accounts", false, "promotions")));
+            verify(session.count("Inbox", "All accounts", false, "promotions") < total);
             compare(session.count("Inbox", "All accounts", false), total);
         }
         function test_searchScopeAndThreadCountStayVisibleWithoutChangingSelection() {

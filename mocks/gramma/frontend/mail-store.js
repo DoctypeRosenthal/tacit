@@ -285,9 +285,10 @@ function results(state) {
             starred: row.starred || view.metadata[row.id].starred
         }));
 }
-function folderCount(state, folder, account, unreadOnly = true) {
+function folderCount(state, folder, account, unreadOnly = true, category = "") {
     if (folder === "Drafts") return state.drafts.filter(draft => !account || account === "All accounts" || accountKey(draft) === account).length;
-    return mailboxMessages(state).filter(row => matchesFolder(row, folder, account, unreadOnly ? "Unread" : "All mail")).length;
+    return mailboxMessages(state).filter(row => matchesFolder(row, folder, account, unreadOnly ? "Unread" : "All mail")
+        && matchesCategory(row, category)).length;
 }
 function remember(s){s.ui.undo={records:copy(s.records),mailboxIds:s.mailboxIds.slice(),backendViews:s.backendViews?copy(s.backendViews):undefined,drafts:copy(s.drafts),jobs:copy(s.jobs),accounts:copy(s.accounts),selected:s.ui.selected};}
 function showReplyDraft(state) {

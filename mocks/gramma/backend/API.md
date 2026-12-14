@@ -7,7 +7,7 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | Method | Path | Behaviour |
 | --- | --- | --- |
 | GET | `/v1/health` | Status and API version |
-| GET | `/v1/accounts` | Accounts as an array; with `--seed` the synthetic `work` and `personal`. Besides `id`, `name`, `email`, each says what it can do: `sign_in` (`google`, `fastmail` or `password`: how the person signs in again), `state` (`signed_out`, `stopping` or `removing` while it does not sync), `at_provider` (its mail lives at a provider), `provider_signature` (the provider tells its signature) and `categories` (the inbox categories its mail is sorted into). `provider` is the transport, for diagnostics; the UI does not read it |
+| GET | `/v1/accounts` | Accounts as an array; with `--seed` the synthetic `work` and `personal`. Besides `id`, `name`, `email`, each says what it can do: `sign_in` (`google`, `fastmail` or `password`: how the person signs in again), `state` (`signed_out`, `stopping` or `removing` while it does not sync), `at_provider` (its mail lives at a provider), `provider_signature` (the provider tells its signature), `categories` (the inbox categories its mail is sorted into) and `message_count` (how many of its messages are on this computer, drafts and the outbox aside). `provider` is the transport, for diagnostics; the UI does not read it |
 | POST | `/v1/accounts/imap` | Connect an IMAP/SMTP account: `email`, `username`, `imap`, `smtp`, `password`; returns `{account}` or `{error}` |
 | POST | `/v1/accounts/{id}/reconnect` | `password`; store a new password for a managed account; returns `{ok}` or `{error}` |
 | GET | `/v1/accounts/{id}/signature` | `{signature}`: the signature set up at the provider (a Fastmail identity, over JMAP) as plain text; empty for every other account |
@@ -20,6 +20,7 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | GET | `/v1/oauth/{provider}/{id}` | State of a browser sign-in |
 | DELETE | `/v1/oauth/{provider}/{id}` | Cancel a browser sign-in; returns `{ok}` |
 | GET | `/v1/mailboxes/counts` | Array of `{account_id, mailbox, unread, total}` |
+| GET | `/v1/mailboxes/category-counts` | `[{account_id,category,unread,total}]` for each Gmail inbox category, counted as its list shows it |
 | GET | `/v1/messages` | `account_id`, `mailbox`, `q`, `limit` (default 50, max 100), `offset`. `summary=1` omits HTML and shortens bodies. `view=1` returns a list view instead, with `search`, `snapshot`, `category` (`personal`, `promotions`, `social`, `updates` or `forums`), `filter`, `sort`, `generation`, `locale`, `selected_id` |
 | GET | `/v1/messages/{id}` | Message with attachment metadata |
 | PATCH | `/v1/messages/{id}` | Optional `unread`, `flagged`, `mailbox` |

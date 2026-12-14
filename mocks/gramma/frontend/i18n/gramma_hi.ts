@@ -438,6 +438,14 @@
     <context>
         <name>GrammaSettings</name>
         <message>
+            <source>%L1 message on this computer</source>
+            <translation>इस कंप्यूटर पर %L1 संदेश</translation>
+        </message>
+        <message>
+            <source>%L1 messages on this computer</source>
+            <translation>इस कंप्यूटर पर %L1 संदेश</translation>
+        </message>
+        <message>
             <source>Back to Mail</source>
             <translation>ईमेल पर वापस जाएँ</translation>
         </message>
@@ -1605,8 +1613,8 @@
             <translation>%L1 परिणाम · सभी खाते, सभी फ़ोल्डर</translation>
         </message>
         <message>
-            <source>Opening %1… · %2</source>
-            <translation>%1 खुल रहा है… · %2</translation>
+            <source>Opening %1…</source>
+            <translation>%1 खुल रहा है…</translation>
         </message>
         <message>
             <source>%L1 unread · %L2 total</source>
