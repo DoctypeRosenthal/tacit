@@ -6,7 +6,7 @@ import "file:GRAMMA/frontend" as Mail
 import "file:GRAMMA/frontend/tests/fixtures/mailbox.js" as Fixture
 
 // The design council's screens for Settings, as a person on Tacit sees them: accounts at a provider, over the
-// wallpaper and under the notch. shoot.sh fills in GRAMMA (this app's folder), OUTDIR and LANGUAGE ("" keeps English).
+// wallpaper and under the notch. shoot-settings.sh fills in GRAMMA (this app's folder), OUTDIR and LANGUAGE ("" keeps English).
 Item {
     MailLanguage { id: language }
     id: desktop

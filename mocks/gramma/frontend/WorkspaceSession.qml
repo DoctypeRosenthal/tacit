@@ -26,7 +26,7 @@ QtObject {
     }
     function allowRemoteImages(messageId) { reader.allowRemoteImages(messageId); }
     // What the agent made (a drafted reply, its reason, its settings) is marked in one blue under every wallpaper, so
-    // it is told from the person's own mail at a glance. The kit has no ink for it yet (kit-pending/KIT-PR.md).
+    // it is told from the person's own mail at a glance. The kit's own `agent` ink is still on its gramma-pending branch.
     property color agentInk: Qt.rgba(178 / 255, 168 / 255, 220 / 255, 1)
     property var reduceAction: Store.reduce
     property var queryRows: Store.results

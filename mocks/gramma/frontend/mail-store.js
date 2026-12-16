@@ -592,21 +592,6 @@ function entryHeaderFields(entry) {
     return fields.filter(field => field.value);
 }
 
-// The words the times below are said in. Without them (in node and in the tests) they are English; the app passes
-// the translated ones from mail-labels.js (`timeWords`). `tr` translates a sentence, whose %1 and %2 are filled in
-// here; `weekday` and `date` are the short names ("Thu", "12 Jan"), `longDate` the long day ("Friday 4 December",
-// with the year when asked), `count` a number of minutes, hours or days ("22 hours").
-const englishWords = {
-    tr: text => text,
-    weekday: date => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.getDay()],
-    date: date => date.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
-        "Dec"][date.getMonth()],
-    longDate: (date, year) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][date.getDay()]
-        + " " + date.getDate() + " " + ["January", "February", "March", "April", "May", "June", "July", "August",
-        "September", "October", "November", "December"][date.getMonth()] + (year ? " " + date.getFullYear() : ""),
-    count: (n, unit) => n + " " + unit + (n === 1 ? "" : "s")
-};
-
 function fill(text, ...values) {
     return values.reduce((said, value, i) => said.split("%" + (i + 1)).join(value), text);
 }
@@ -622,45 +607,11 @@ function daysAway(when, now) {
 }
 
 // A time that has passed, as a row's facts say it: "09:42", "yesterday at 18:10", "Mon at 08:00", "12 Jan at 08:00".
+// `words` are the translated ones from mail-labels.js (`timeWords`).
 function pastTime(when, now, words) {
-    const w = words || englishWords;
     const days = daysAway(when, now);
     // Today needs no day: "Synced 09:40".
     if (days === 0) return clock(when);
-    if (days === -1) return fill(w.tr("yesterday at %1"), clock(when));
-    return fill(w.tr("%1 at %2"), days > -7 && days < 0 ? w.weekday(when) : w.date(when), clock(when));
-}
-
-// A time ahead inside a sentence: "tomorrow at 08:00", "Thu at 08:00".
-function sendSentence(when, now, words) {
-    const w = words || englishWords;
-    const days = daysAway(when, now);
-    if (days === 0) return fill(w.tr("today at %1"), clock(when));
-    if (days === 1) return fill(w.tr("tomorrow at %1"), clock(when));
-    return fill(w.tr("%1 at %2"), days > 1 && days < 7 ? w.weekday(when) : w.date(when), clock(when));
-}
-
-// The line under a chosen day and time: "Friday 4 December, in 22 hours" while it can be used, or what is wrong and
-// what to do, a short sentence each (the design guide's errors). `at` is
-// null while a part is missing; `noSuchDay` when the day is typed whole but does not exist (31 April). A time can be
-// chosen up to a year ahead. `missing` ("date" or "time") names what is still to type.
-function choiceLine(at, now, noSuchDay, missing, words) {
-    const w = words || englishWords;
-    if (noSuchDay)
-        return {ok: false, risk: true, text: w.tr("There is no such day. Check the day and the month.")};
-    if (!at)
-        return {ok: false, risk: false, text: w.tr(missing === "date" ? "Finish the date" : missing === "time"
-            ? "Finish the time" : "Type the day and the time")};
-    const ms = at.getTime() - now.getTime();
-    if (ms <= 0)
-        return {ok: false, risk: true, text: w.tr(daysAway(at, now) < 0 ? "That day has passed. Pick today or later."
-            : "That time has passed. Pick a later time.")};
-    if (ms > 366 * 86400000)
-        return {ok: false, risk: true, text: w.tr("That is more than a year away. Pick an earlier day.")};
-    const minutes = Math.round(ms / 60000);
-    const hours = Math.round(ms / 3600000);
-    const away = minutes < 60 ? w.count(Math.max(1, minutes), "minute") : hours < 48 ? w.count(hours, "hour")
-        : w.count(daysAway(at, now), "day");
-    return {ok: true, risk: false,
-        text: fill(w.tr("%1, in %2"), w.longDate(at, at.getFullYear() !== now.getFullYear()), away)};
+    if (days === -1) return fill(words.tr("yesterday at %1"), clock(when));
+    return fill(words.tr("%1 at %2"), days > -7 && days < 0 ? words.weekday(when) : words.date(when), clock(when));
 }

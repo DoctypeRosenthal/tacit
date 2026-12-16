@@ -34,17 +34,15 @@ function display(value) {
     }
 }
 
-// The words mail-store.js says times in, in the language of the translation: "Fri 08:00", "tomorrow at 08:00",
-// "Friday 4 December, in 22 hours". The day and month names come from the language the app is shown in, as the
-// mail list's dates do, so they match the words around them.
+// The words mail-store.js says times in, in the language of the translation: "yesterday at 18:10", "Mon at 08:00".
+// The day and month names come from the language the app is shown in, as the mail list's dates do, so they match the
+// words around them.
 function timeWords() {
     const tr = text => qsTranslate("MailTimes", text);
     const locale = Qt.locale(Qt.uiLanguage || "en");
     return {
         tr: tr,
         weekday: date => locale.toString(date, tr("ddd")),
-        date: date => locale.toString(date, tr("d MMM")),
-        longDate: (date, year) => locale.toString(date, year ? tr("dddd d MMMM yyyy") : tr("dddd d MMMM")),
-        count: (n, unit) => n === 1 ? tr("1 " + unit) : tr("%1 " + unit + "s").split("%1").join(String(n))
+        date: date => locale.toString(date, tr("d MMM"))
     };
 }
