@@ -79,6 +79,37 @@ Item {
             compare(Object.keys(session.optimisticReplies).length, 0);
         }
 
+        function test_undoBringsTheReplyBackAsItWasWritten() {
+            const session = createTemporaryObject(sessionComponent, this);
+            const client = createTemporaryObject(clientComponent, this);
+            session.mailboxClient = client;
+            const message = Object.assign(Store.message("original", "Sender", "Subject",
+                "Hello", "Work", "Today", "12:00", false), {
+                backendAccount: "work", backendConversation: "thread"
+            });
+            const data = Store.upsertMessages(Store.emptyMailbox(), [message]);
+            data.ui.selected = message.id;
+            session.data = data;
+            session.reply("Reply", false, message.id);
+            const id = session.draft.id;
+            const html = "<p>Keep <strong>this</strong>.</p>";
+            session.act("send", {body: "Keep this.", bodyHtml: html, to: "sender@example.test"});
+            client.draftSaved(id, "saved-reply");
+            client.outboxChanged({id: "job", message_id: "saved-reply", state: "queued", undo_until: Date.now() + 10000});
+            compare(session.ui.view, "read");
+            verify(session.undoAvailable);
+            session.act("undo");
+            compare(client.restoredJob, "job");
+            client.outboxChanged({id: "job", message_id: "saved-reply", state: "cancelled"});
+
+            compare(session.ui.view, "draft");
+            compare(session.draft.id, id);
+            compare(session.draft.body, "Keep this.");
+            compare(session.draft.bodyHtml, html);
+            compare(session.ui.notice, "Sending cancelled. Draft restored.");
+            verify(!session.undoAvailable);
+        }
+
         function test_confirmedReplyRemainsUntilItsThreadLoads_data() {
             return [{tag: "job confirmed", job: true}, {tag: "missed status update", job: false}];
         }

@@ -12,7 +12,7 @@ function fromMailbox(state, messages, sourceRows) {
     const rows = Store.mailboxRows(state.accounts, messages);
     const drafts = Store.mailboxDrafts(state.accounts, messages, sourceRows || rows);
     return orderedView(Object.assign({}, replaceMailboxRows(state, rows), {
-        drafts, jobs: [],
+        drafts,
         ui: Object.assign({}, state.ui, {
             selected: rows.some(row => row.id === state.ui.selected)
                 ? state.ui.selected : rows.find(row => row.folder === "Inbox")?.id || "",

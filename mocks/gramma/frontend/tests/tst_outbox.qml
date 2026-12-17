@@ -64,7 +64,16 @@ Item {
                 ++mailboxRequests;
         }
         function loadDrafts(account, revision) {}
-        function saveDraft(localId, remoteId, draft) {}
+        property bool savesDrafts: false
+        property var saved: ({})
+        property var sent: []
+        function saveDraft(localId, remoteId, draft) {
+            if (!savesDrafts)
+                return;
+            saved = draft;
+            Qt.callLater(() => draftSaved(localId, "message-a"));
+        }
+        function sendDraft(id, undoSeconds) { sent = sent.concat([[id, undoSeconds]]); }
         function loadThread(account, conversation, revision) { ++threadRequests; }
         function prefetchThread(account, conversation, ticket) { lastPrefetchTicket = ticket; }
         function search(query, revision) {}
@@ -95,6 +104,8 @@ Item {
             client.retried = [];
             client.undone = [];
             client.refreshed = [];
+            client.savesDrafts = false;
+            client.sent = [];
             session.data = Store.emptyMailbox();
             session.outbox = ({});
             session.editingOutboxMessage = "";
@@ -143,6 +154,43 @@ Item {
             compare(session.ui.notice, "");
             client.outboxChanged(job("a", "sent", {attempts: 3}));
             compare(session.ui.notice, "Message sent.");
+        }
+
+        function test_newMailCanBeTakenBackWhileItWaits() {
+            const workspace = createTemporaryObject(workspaceComponent, fixture);
+            verify(workspace);
+            client.savesDrafts = true;
+            const html = "<p>See <strong>you</strong></p>";
+            session.act("new");
+            session.act("draft", {account: "Work", backendAccount: "work", to: "friend@example.test",
+                subject: "Plans", body: "See you", bodyHtml: html});
+            verify(session.canSend);
+            session.act("send");
+            tryVerify(() => client.sent.length === 1);
+            compare(client.sent[0], ["message-a", session.settings.undoSeconds]);
+            compare(client.saved.body_html, html);
+            client.outboxChanged(job("a", "queued", {undo_until: Date.now() + 10000}));
+            compare(session.ui.view, "read");
+            compare(session.ui.notice, "Sending soon");
+            verify(session.undoAvailable);
+            session.act("undo");
+            compare(client.undone, ["a"]);
+            client.outboxChanged(job("a", "cancelled"));
+            verify(!session.undoAvailable);
+            compare(session.ui.notice, "Sending cancelled. Draft restored.");
+            client.draftsLoaded(session.draftQuery.revision, [{id: "message-a", account_id: "work", conversation_id: "",
+                mailbox: "Drafts", subject: "Plans", to: [{email: "friend@example.test"}], body_text: "See you",
+                body_html: html}], true);
+            tryVerify(() => session.data.drafts.some(draft => draft.backendId === "message-a" && draft.bodyHtml === html));
+        }
+
+        function test_undoEndsOnceMailIsOnItsWay() {
+            client.outboxChanged(job("a", "queued", {undo_until: Date.now() - 1}));
+            verify(!session.undoAvailable);
+            client.outboxChanged(job("b", "sending", {undo_until: Date.now() + 10000}));
+            verify(!session.undoAvailable);
+            session.act("undo");
+            compare(client.undone, []);
         }
 
         function test_stoppedMailCanBeSentAgainOrChanged() {

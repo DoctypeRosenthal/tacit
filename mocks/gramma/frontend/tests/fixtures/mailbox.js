@@ -106,7 +106,6 @@ function initial(surface) {
 
     if(surface==="importing"){s.ui.view="importing";s.ui.imported=1240;}
     if(surface==="notify"){s.ui.view="read";s.ui.selected="anna";}
-    if(surface==="sent"||surface==="offline"){s.ui.draftId=d.id;s.ui.online=surface!=="offline";s=reduce(s,"send",{now:0});s.ui.notice="";}
     return s;
 }
 
@@ -117,7 +116,15 @@ function removeFixtureMessages(state, ids) {
     state.search = updated.search;
 }
 
-function restoreJob(s,job){var m=Store.find(s,job.conversation);if(m)m.replies=m.replies.filter(function(r){return r.id!==job.id;});if(!s.drafts.some(function(d){return d.id===job.draft.id;}))s.drafts.push(Store.copy(job.draft));s.ui.draftId=job.draft.id;s.ui.selected=job.conversation;s.ui.view=job.draft.conversation?"draft":"compose";s.jobs=s.jobs.filter(function(j){return j.id!==job.id;});if(job.created){removeFixtureMessages(s,[job.conversation]);s.ui.selected="";}}
+// A reply that has already gone stands in its conversation, which is open to read.
+function withSentReply(state, id, reply) {
+    const s = Store.copy(state);
+    Store.find(s, id).replies.push(Object.assign({id: "sent-" + (++s.sequence), body: "", bodyHtml: "",
+        to: "anna.richter@example.net", cc: "", files: [], agent: false, edited: false, status: "sent", date: "Now"}, reply));
+    s.drafts = s.drafts.filter(draft => draft.conversation !== id);
+    Object.assign(s.ui, {view: "read", draftId: "", selected: id});
+    return s;
+}
 function reduce(previous, action, p) {
     p = p || {};
     var s = Store.copy(previous), u = s.ui, m = Store.current(s), d = Store.draft(s);
@@ -125,21 +132,8 @@ function reduce(previous, action, p) {
     switch (action) {
     case "attach":
         return Store.reduce(previous, action, Object.assign({name:"Notes.md", url:"file:///test/Notes.md"}, p), results);
-    case "send":
-        if (d && typeof p.body === "string" && typeof p.bodyHtml === "string") {
-            d.body = p.body;
-            d.bodyHtml = p.bodyHtml;
-        }
-        if(!Store.canSend(d)){u.notice="Add valid recipients and a message or attachment.";break;}
-        var originalDraft=Store.copy(d);var created=!d.conversation;if(created){var own=Store.message("sent-"+(++s.sequence),"You",d.subject||"No subject",d.body,d.account,"Today","Now",false);own.folder="Sent";own.outgoing=true;own.address=d.to;own.files=[];s.records[own.id]=own;s.mailboxIds.unshift(own.id);d.conversation=own.id;u.selected=own.id;m=own;}else m=Store.find(s,d.conversation);
-        var sendId="send-"+(++s.sequence),expires=s.now+s.settings.undoSeconds*1000;var sent={id:sendId,body:d.body,bodyHtml:d.bodyHtml??"",to:d.to,cc:d.cc,files:Store.copy(d.files),agent:d.agent,edited:d.edited,status:u.online?"sending":"queued",date:"Now"};m.replies.push(sent);s.jobs.push({id:sendId,conversation:m.id,draft:originalDraft,expires:expires,created:created});s.drafts=s.drafts.filter(function(x){return x.id!==d.id;});u.view="read";u.notice=u.online?"Sending · you can still undo":"No connection. Your message is waiting safely.";u.undo=null;break;
     case "tick":
-        s.jobs=s.jobs.filter(function(j){if(s.now<j.expires||!u.online)return true;var thread=Store.find(s,j.conversation);if(thread){var r=thread.replies.find(function(x){return x.id===j.id;});if(r)r.status="sent";}u.notice="Message sent (local preview)";return false;});
         if(u.view==="importing"){u.imported=Math.min(8600,u.imported+1240);if(u.imported===8600){u.view="read";u.account="All accounts";u.selected="studio";Store.find(s,s.mailboxIds[1]).unread=false;u.notice="Your mail is ready (local preview)";}}break;
-    case "undoSend":if(s.jobs.length){var last=s.jobs[s.jobs.length-1];if(s.now<=last.expires||!u.online){restoreJob(s,last);u.notice="Sending cancelled. Your draft is ready.";}}break;
-    case "editQueued":var j=s.jobs.find(function(x){return x.conversation===u.selected;});if(j)restoreJob(s,j);break;
-    case "retry":if(u.online){s.jobs.forEach(function(j){if(j.conversation===u.selected)j.expires=s.now;});return reduce(s,"tick",{now:s.now});}u.notice="Still offline. Your message remains queued.";break;
-    case "online":u.online=p.value===undefined?!u.online:!!p.value;s.jobs.forEach(function(j){var mail=Store.find(s,j.conversation);var reply=mail&&mail.replies.find(function(r){return r.id===j.id;});if(reply)reply.status=u.online?"sending":"queued";});u.notice=u.online?"Back online (local preview)":"Working offline";break;
     case "connect":
         if(!Store.validRecipients(u.providerEmail)){u.notice="Enter a valid email address for the preview.";break;}
         if(!s.accounts.some(function(a){return a.email===u.providerEmail;}))s.accounts.push({name:u.providerEmail.split("@")[0],email:u.providerEmail,provider:u.provider||"Another provider"});u.provider="";u.view="importing";u.imported=0;u.notice="Connecting locally · no sign-in or network request";break;

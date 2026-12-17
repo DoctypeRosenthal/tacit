@@ -152,7 +152,7 @@ Item {
         }
 
         function test_replyKeepsDraft(){click("replyAll");compare(state.ui.view,"draft");verify(state.draft.showCc);verify(button("archive").visible);verify(!findChild(workspace,"keepDraft"));state.act("select",{id:"studio"});state.act("select",{id:"mara"});compare(state.ui.view,"draft");}
-        function test_newMessageTyping(){click("newMessage");compare(state.ui.view,"compose");var to=button("draftTo");to.input.forceActiveFocus();keyClicks("anna.richter@example.net");compare(state.draft.to,"anna.richter@example.net");var body=button("draftBody");body.input.forceActiveFocus();keyClicks("A local message");compare(state.draft.body,"A local message\n\nLorenz");verify(state.canSend);click("sendDraft");compare(state.data.jobs.length,1);state.act("undoSend");compare(state.ui.view,"compose");compare(state.draft.body,"A local message\n\nLorenz");}
+        function test_newMessageTyping(){click("newMessage");compare(state.ui.view,"compose");var to=button("draftTo");to.input.forceActiveFocus();keyClicks("anna.richter@example.net");compare(state.draft.to,"anna.richter@example.net");var body=button("draftBody");body.input.forceActiveFocus();keyClicks("A local message");compare(state.draft.body,"A local message\n\nLorenz");verify(state.canSend);verify(button("sendDraft").enabled);}
         function test_recipientMenuLeavesComposerLayoutInPlace() {
             const row = Store.find(state.data, "anna");
             state.data = Store.upsertMessages(state.data, [Object.assign({}, row, {address: "anna@personal.test"})]);
@@ -536,7 +536,7 @@ Item {
             compare(button("attachment-review").fileName,"Review summary.pdf");
         }
         function test_sentMessageToggle(){
-            state.reply("Reply",false);state.act("draft",{body:"A local reply"});state.act("send");wait(30);
+            state.data=Fixture.withSentReply(state.data,state.ui.selected,{body:"A local reply"});wait(30);
             var id=state.selected.replies[0].id;
             var body=button("messageBody-"+id), header=button("messageHeader-"+id);
             verify(body.height>0);header.forceActiveFocus();keyClick(Qt.Key_Return);wait(30);compare(body.height,0);
@@ -919,7 +919,7 @@ Item {
             tryVerify(() => gif.currentFrame !== frame);
         }
 
-        function test_sendReplyWithGifAndTrailingText() {
+        function test_sentReplyShowsGifAndTrailingText() {
             click("replyAll");
             const body = button("draftBody");
             if (!button("formatBold").visible)
@@ -937,8 +937,7 @@ Item {
             verify(html.indexOf("lol", html.indexOf("</a>")) > html.indexOf("</a>"));
             verify(html.length > 200000, "Exercise the large HTML loading path");
 
-            button("mailEditor").sendDraft();
-            compare(state.selected.replies[state.selected.replies.length - 1].bodyHtml, html);
+            state.data = Fixture.withSentReply(state.data, state.ui.selected, body.snapshot());
             tryVerify(() => findChild(workspace, "liteHtmlDocument")?.layoutRevision > 0, 10000);
             const browser = button("liteHtmlDocument");
             verify(waitForRendering(browser));
@@ -988,10 +987,6 @@ Item {
             tryVerify(() => state.draft.bodyHtml.includes("<strong>X</strong>"));
             body.input.undo();
             tryVerify(() => state.draft.bodyHtml === html);
-            state.act("send");
-            compare(state.selected.replies[0].bodyHtml, html);
-            state.act("undoSend");
-            compare(state.draft.bodyHtml, html);
         }
         function test_sidebar(){click("folderMenu");compare(state.ui.rail,true);verify(button("mailboxes").visible);}
     }

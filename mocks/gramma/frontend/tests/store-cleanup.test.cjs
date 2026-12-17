@@ -35,7 +35,7 @@ for (const [action, payload, changes] of cases) {
     assert.equal(next.now, 1234, action);
     assert.equal(JSON.stringify(next.ui), JSON.stringify(Object.assign({}, originalUi, changes)), action);
     assert.equal(JSON.stringify(before.ui), JSON.stringify(originalUi), action);
-    for (const field of ['records', 'mailboxIds', 'drafts', 'jobs', 'accounts', 'settings', 'search'])
+    for (const field of ['records', 'mailboxIds', 'drafts', 'accounts', 'settings', 'search'])
         assert.equal(next[field], before[field], action + ': ' + field);
 }
 function freeze(value) {

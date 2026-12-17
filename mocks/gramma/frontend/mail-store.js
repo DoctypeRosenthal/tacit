@@ -4,7 +4,7 @@ function message(id, from, subject, body, account, day, time, unread) {
     return {id:id, from:from, address:from.toLowerCase().replace(/[^a-z]/g, ".")+"@example.com", subject:subject, body:body, account:account, day:day, time:time, unread:!!unread, starred:false, folder:"Inbox", files:[], replies:[], generated:false};
 }
 function emptyMailbox() {
-    var s={records:{},mailboxIds:[],accounts:[],drafts:[],jobs:[],sequence:0,settings:{agentDrafts:true,agentScope:"All accounts",undoSeconds:10,signatures:{Personal:"Lorenz",Work:"Lorenz\nMoss Studio"},pictures:"Ask first",notifications:"From people only",reducedMotion:false},ui:{view:"read",selected:"",folder:"Inbox",account:"All accounts",rail:false,query:"",searching:false,filter:"All mail",searchFilter:"All mail",category:"",sort:"Newest first",draftId:"",notice:"",undo:null,notification:false,provider:"",providerEmail:"",imported:0,online:true,attachment:null},now:0};
+    var s={records:{},mailboxIds:[],accounts:[],drafts:[],sequence:0,settings:{agentDrafts:true,agentScope:"All accounts",undoSeconds:10,signatures:{Personal:"Lorenz",Work:"Lorenz\nMoss Studio"},pictures:"Ask first",notifications:"From people only",reducedMotion:false},ui:{view:"read",selected:"",folder:"Inbox",account:"All accounts",rail:false,query:"",searching:false,filter:"All mail",searchFilter:"All mail",category:"",sort:"Newest first",draftId:"",notice:"",undo:null,notification:false,provider:"",providerEmail:"",imported:0,attachment:null},now:0};
     return s;
 }
 // Lists store membership only; every view resolves the same message record.
@@ -290,7 +290,7 @@ function folderCount(state, folder, account, unreadOnly = true, category = "") {
     return mailboxMessages(state).filter(row => matchesFolder(row, folder, account, unreadOnly ? "Unread" : "All mail")
         && matchesCategory(row, category)).length;
 }
-function remember(s){s.ui.undo={records:copy(s.records),mailboxIds:s.mailboxIds.slice(),backendViews:s.backendViews?copy(s.backendViews):undefined,drafts:copy(s.drafts),jobs:copy(s.jobs),accounts:copy(s.accounts),selected:s.ui.selected};}
+function remember(s){s.ui.undo={records:copy(s.records),mailboxIds:s.mailboxIds.slice(),backendViews:s.backendViews?copy(s.backendViews):undefined,drafts:copy(s.drafts),accounts:copy(s.accounts),selected:s.ui.selected};}
 function showReplyDraft(state) {
     const row = current(state);
     if (!row || state.ui.view !== "read")
@@ -436,7 +436,7 @@ function reduce(previous,action,p,queryRows = results){
     case "attach":if(d&&p.url&&p.name){d.files.push({id:"local-"+(++s.sequence),name:p.name,kind:"document",inline:!!p.inline,url:p.url});}break;
     case "detach":if(d)d.files=d.files.filter(function(f){return f.id!==p.id;});break;
     case "move":if(m){remember(s);m.folder=p.folder;u.notice="Moved to "+p.folder;var rows=queryRows(s);if(!rows.some(function(x){return x.id===m.id;}))u.selected=rows.length?rows[0].id:"";}break;
-    case "undo":if(u.undo){s.records=Object.assign(Object.create(null),s.records,u.undo.records);s.mailboxIds=u.undo.mailboxIds;s.drafts=u.undo.drafts;s.jobs=u.undo.jobs;s.accounts=u.undo.accounts;u.selected=u.undo.selected;if(u.undo.backendViews){s.backendViews=Object.assign({},s.backendViews,u.undo.backendViews);s.mailboxIds=backendViewIds(s.backendViews,u.selected);}u.undo=null;u.view="read";u.notice="Undone";s=pruneMessages(s);}break;
+    case "undo":if(u.undo){s.records=Object.assign(Object.create(null),s.records,u.undo.records);s.mailboxIds=u.undo.mailboxIds;s.drafts=u.undo.drafts;s.accounts=u.undo.accounts;u.selected=u.undo.selected;if(u.undo.backendViews){s.backendViews=Object.assign({},s.backendViews,u.undo.backendViews);s.mailboxIds=backendViewIds(s.backendViews,u.selected);}u.undo=null;u.view="read";u.notice="Undone";s=pruneMessages(s);}break;
     case "setting":s.settings[p.key]=p.value;break;
     case "escape":if(u.attachment)u.attachment=null;else if(u.view==="draft"||u.view==="compose")u.view="read";else if(u.view!=="read")u.view="read";else if(u.rail)u.rail=false;else u.selected="";break;
     }

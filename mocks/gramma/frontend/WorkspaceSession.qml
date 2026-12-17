@@ -972,12 +972,10 @@ QtObject {
     readonly property var connectedAccounts: accounts.filter(Store.isConnectedAccount)
     readonly property int signedInAccountCount: connectedAccounts.length
     readonly property bool canSend: !draftSync.sendingId && Store.canSend(draft)
-    readonly property bool hasPending: mailboxClient
-        ? !!draftSync.sendingId || Object.keys(outbox).length > 0 : data.jobs.length > 0
+    readonly property bool hasPending: !!draftSync.sendingId || Object.keys(outbox).length > 0
     readonly property var undoJob: Object.values(outbox).reverse().find(job =>
         job.state === "queued" && job.undo_until > Date.now())
-    readonly property bool undoAvailable: mailboxClient ? !!undoJob
-        : hasPending && (data.now <= data.jobs[data.jobs.length - 1].expires || !ui.online)
+    readonly property bool undoAvailable: !!undoJob
     // These are requests to the future system integration, not app-owned surfaces.
     signal authorizationRequested(string provider)
     signal notificationRequested(var message)
@@ -1148,14 +1146,8 @@ QtObject {
             }
             return;
         }
-        const navigation = ["search", "closeSearch", "select", "escape"].includes(action);
-        const previousJobs = navigation || !data.jobs.length ? null : JSON.stringify(data.jobs);
         const previousUndo = ui.undo;
         p.now=Date.now();var next=reduceAction(data,action,p,projectedRows);
-        const jobsChanged = !navigation && (previousJobs === null
-            ? next.jobs.length > 0 : JSON.stringify(next.jobs) !== previousJobs);
-        // Sending/Undo is reported to the system, not duplicated as an app toast.
-        if(jobsChanged&&["send","tick","undoSend","retry"].includes(action))next.ui.notice="";
         // A reply draft brought back by Undo opens again at once; its move out of Trash follows at the provider.
         if (action === "undo" && previousUndo?.drafts.some(item => !data.drafts.some(draft => draft.id === item.id)))
             Store.showReplyDraft(next);
@@ -1169,7 +1161,6 @@ QtObject {
         }
         if(action==="provider")authorizationRequested(ui.provider);
         if(action==="notify"&&ui.notification)notificationRequested(Store.find(data,"anna-notification"));
-        if(jobsChanged)sendStatusChanged({pending:Store.copy(data.jobs),undoAvailable:undoAvailable});
     }
     property MailboxQuery railQuery: MailboxQuery {
         client: state.folderQuery.displayedKey || state.folderQuery.initialLoadFinished
@@ -1213,12 +1204,8 @@ QtObject {
         act("reply", {mode: mode, agent: !!agent, sourceId: sourceId});
         editorRequested();
     }
-    property Timer clock: Timer { interval: 500; repeat: true; running: !state.mailboxClient && state.hasPending; onTriggered: state.act("tick") }
     Component.onCompleted: {
         openKeptSettings();
-        const now = Date.now();
-        data = Object.assign({}, data, {now, jobs: data.jobs.map(job =>
-            Object.assign({}, job, {expires: now + data.settings.undoSeconds * 1000}))});
         rows = projectedRows(data);
     }
 }
