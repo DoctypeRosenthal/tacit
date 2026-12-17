@@ -293,19 +293,6 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 		v, e := store.List(r.Context(), query)
 		for i := range v.Messages {
 			v.Messages[i] = metadata(v.Messages[i])
-			if q.Get("summary") == "1" && v.Messages[i].Mailbox != "Drafts" {
-				m := &v.Messages[i]
-				for j := range m.Attachments {
-					m.Attachments[j].Inline = m.Attachments[j].Inline || strings.Contains(m.BodyHTML, "cid:"+m.Attachments[j].ID)
-				}
-				m.HasHTML = m.BodyHTML != ""
-				m.BodyHTML = ""
-				m.BodyParts = nil
-				preview := []rune(m.BodyText)
-				if len(preview) > 512 {
-					m.BodyText = string(preview[:512])
-				}
-			}
 		}
 		respond(w, v, e)
 	})
@@ -348,20 +335,6 @@ func New(s *backend.Service, p *backend.MockProvider, accounts ...*backend.Manag
 		}
 		v, e := store.Patch(r.Context(), r.PathValue("id"), patch)
 		respond(w, metadata(v), e)
-	})
-	// Cache inventory and effective permission only; this endpoint never fetches origins.
-	mux.HandleFunc("GET /v1/messages/{id}/image-state", func(w http.ResponseWriter, r *http.Request) {
-		m, err := store.Get(r.Context(), r.PathValue("id"))
-		if err != nil {
-			respond(w, nil, err)
-			return
-		}
-		if err = store.ResolveRemoteImages(r.Context(), &m); err != nil {
-			respond(w, nil, err)
-			return
-		}
-		allowed, err := store.MessageImagesAllowed(r.Context(), m.ID)
-		respond(w, map[string]any{"cached_images": m.RemoteImages, "origin_allowed": allowed}, err)
 	})
 	mux.HandleFunc("GET /v1/conversations/{id}", func(w http.ResponseWriter, r *http.Request) {
 		v, e := store.Conversation(r.Context(), r.URL.Query().Get("account_id"), r.PathValue("id"))

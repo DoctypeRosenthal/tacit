@@ -16,7 +16,6 @@ Item {
         property int threadRequests: 0
         property string imageConsentMessage: ""
         property int lastPrefetchTicket: 0
-        property var hydratedMessages: []
         property string lastSyncAccount: ""
         signal accountsLoaded(var accounts, bool ok)
         signal internetAccountRemovalProgress(string account, int removed, int total)
@@ -30,7 +29,6 @@ Item {
         signal imagePoliciesChanged()
         signal threadPrefetched(int ticket, var messages, bool ok)
         signal threadPrefetchImagesLoaded(int ticket, var messages)
-        signal threadMessageLoaded(int revision, var message)
         signal threadLoaded(int revision, var messages, bool ok)
         signal mailboxInvalidated()
         signal mailboxFirstPage(int revision, var messages)
@@ -63,7 +61,6 @@ Item {
         function saveDraft(localId, remoteId, draft) {}
         function loadThread(account, conversation, revision) { ++threadRequests; }
         function prefetchThread(account, conversation, ticket) { lastPrefetchTicket = ticket; }
-        function loadThreadImages(messages, revision) { hydratedMessages = messages; }
         function search(query, revision) {}
         function syncInbox(account) {
             lastSyncAccount = account;
@@ -96,7 +93,6 @@ Item {
             client.threadRequests = 0;
             client.imageConsentMessage = "";
             client.lastPrefetchTicket = 0;
-            client.hydratedMessages = [];
             client.lastSyncAccount = "";
             session.data = Store.emptyMailbox();
             session.hasLoadedAccounts = false;
@@ -590,14 +586,13 @@ Item {
                 attachments: [{id: "picture", filename: "picture.png", media_type: "image/png", size: 4}],
                 date: "2026-11-16T12:00:00Z"};
             session.data = Queries.fromMailbox(session.data, [cached]);
-            client.threadLoaded(session.threadQuery.revision, [cached], true);
             const uri = "gramma-image://mail/v1/messages/cached/attachments/picture";
             const hydrated = Object.assign({}, cached, {
                 attachments: [Object.assign({}, cached.attachments[0], {inline: true, inlineSource: uri})]});
-            client.threadMessageLoaded(session.threadQuery.revision, hydrated);
+            client.threadLoaded(session.threadQuery.revision, [hydrated], true);
             const messages = session.threadQuery.messages;
             session.threadQuery.refresh();
-            client.threadLoaded(session.threadQuery.revision, [cached], true);
+            client.threadLoaded(session.threadQuery.revision, [hydrated], true);
             verify(session.threadQuery.messages === messages);
             session.threadQuery.refresh();
             client.threadLoaded(session.threadQuery.revision, [Object.assign({}, cached, {flagged: true})], true);
@@ -666,7 +661,6 @@ Item {
             verify(!session.threadQuery.loading);
             compare(session.selected.history[0].id, "history");
             compare(session.selected.bodyHtml, hydrated.body_html);
-            compare(client.hydratedMessages.length, 0);
         }
 
         function test_backgroundSyncKeepsRecentThreadImmediatelyAvailable() {
@@ -687,30 +681,6 @@ Item {
             compare(session.selected.id, first.id);
             compare(session.selected.body, first.body_text);
             compare(client.threadRequests, requests + 1); // Refresh metadata without blanking the cached thread.
-        }
-
-        function test_threadImagesArriveIndependentlyWithoutReorderingMessages() {
-            client.accountsLoaded([{id: "first", email: "returning@example.test",
-                sign_in: "password", at_provider: true}], true);
-            const cached = {id: "current", account_id: "first", mailbox: "Inbox",
-                conversation_id: "thread", from: {email: "sender@example.test"},
-                subject: "Thread", body_html: "<p>Current</p>", date: "2026-11-16T12:00:00Z"};
-            session.data = Queries.fromMailbox(session.data, [cached]);
-            const older = Object.assign({}, cached, {id: "older", body_html: "<img src='cid:one'>"});
-            const middle = Object.assign({}, cached, {id: "middle", body_html: "<img src='cid:two'>"});
-            const revision = session.threadQuery.revision;
-            client.threadLoaded(revision, [older, middle, cached], true);
-            verify(!session.threadQuery.loading);
-            compare(session.selected.history.map(entry => entry.id).join(","), "older,middle");
-
-            const loadedMiddle = Object.assign({}, middle, {body_html: "<img src='data:image/png;base64,AQ=='>"});
-            client.threadMessageLoaded(revision, loadedMiddle);
-            compare(session.selected.history[0].bodyHtml, older.body_html);
-            compare(session.selected.history[1].bodyHtml, loadedMiddle.body_html);
-
-            session.threadQuery.refresh();
-            client.threadMessageLoaded(revision, Object.assign({}, older, {body_html: "Stale update"}));
-            compare(session.selected.history[0].bodyHtml, older.body_html);
         }
 
         function test_cachedInboxOpensDuringFailingOlderImport() {

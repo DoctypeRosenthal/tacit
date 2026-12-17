@@ -1031,13 +1031,8 @@ QtObject {
         if(action==="setting"&&data.settings[p.key]===p.value)return;
         if (action === "setting")
             keepSetting(p.key, p.value);
-        if (mailboxClient && selected?.folder === "Trash" && ["restoreTrash", "deleteTrash"].includes(action)) {
-            if (action === "restoreTrash")
-                mailboxClient.restoreTrashedThread(selected.id);
-            else {
-                reader.invalidate([selected.id]);
-                mailboxClient.deleteTrashedMessage(selected.id);
-            }
+        if (mailboxClient && selected?.folder === "Trash" && action === "restoreTrash") {
+            mailboxClient.restoreTrashedThread(selected.id);
             return;
         }
         // One mail of the conversation back out of Trash; the others stay where they are.

@@ -32,7 +32,6 @@ Item {
                 signal sendRejected(string draftId)
                 signal threadPrefetched(int ticket, var messages, bool ok)
                 signal threadPrefetchImagesLoaded(int ticket, var messages)
-                signal threadMessageLoaded(int revision, var message)
                 signal threadLoaded(int revision, var messages, bool ok)
                 signal draftsLoaded(int revision, var messages, bool ok)
                 signal mailboxFirstPage(int revision, var messages)

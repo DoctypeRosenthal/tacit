@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,27 +25,48 @@ func TestImageStateUsesCurrentCacheAndEffectivePermission(t *testing.T) {
 	}
 	provider := &backend.MockProvider{Store: store}
 	h := New(backend.NewService(store, provider), provider)
-	type state struct {
-		Cached  []backend.RemoteImage `json:"cached_images"`
-		Allowed bool                  `json:"origin_allowed"`
+	const id = "seed-rich-text"
+	message, err := store.Get(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
 	}
-	get := func() state {
-		return decode[state](t, request(t, h, "GET", "/v1/messages/seed-rich-text/image-state", nil, 200))
+	// Whether the remote-image route may ask the sender's server.
+	allowed := func() bool {
+		t.Helper()
+		allowed, err := store.MessageImagesAllowed(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return allowed
 	}
-	request(t, h, "GET", "/v1/messages/unknown/image-state", nil, 404)
-	if v := get(); v.Allowed || len(v.Cached) != 0 {
-		t.Fatalf("initial state: %+v", v)
+	// The pictures already here, as the conversation brings them.
+	cached := func() []backend.RemoteImage {
+		t.Helper()
+		route := "/v1/conversations/" + message.ConversationID + "?account_id=" + message.AccountID
+		for _, m := range decode[[]backend.Message](t, request(t, h, "GET", route, nil, 200)) {
+			if m.ID == id {
+				return m.RemoteImages
+			}
+		}
+		t.Fatal("message missing from its conversation")
+		return nil
+	}
+	if _, err := store.MessageImagesAllowed(context.Background(), "unknown"); !errors.Is(err, backend.ErrNotFound) {
+		t.Fatalf("unknown message: %v", err)
+	}
+	if allowed() || len(cached()) != 0 {
+		t.Fatal("images allowed or cached from the start")
 	}
 	request(t, h, "PUT", "/v1/settings/image-policy", map[string]string{"policy": "always"}, 200)
-	if !get().Allowed {
+	if !allowed() {
 		t.Fatal("global permission missing")
 	}
 	request(t, h, "PUT", "/v1/messages/seed-rich-text/image-policy", map[string]string{"policy": "never"}, 200)
-	if get().Allowed {
+	if allowed() {
 		t.Fatal("sender override ignored")
 	}
 	request(t, h, "POST", "/v1/messages/seed-rich-text/image-consent", map[string]any{}, 200)
-	if !get().Allowed {
+	if !allowed() {
 		t.Fatal("explicit message consent missing")
 	}
 	data := []byte("GIF89a-local-image")
@@ -63,14 +85,14 @@ func TestImageStateUsesCurrentCacheAndEffectivePermission(t *testing.T) {
 	if _, err := db.Exec("INSERT INTO remote_images VALUES(?,?,?,?)", "seed-rich-text", raw, digest, "image/gif"); err != nil {
 		t.Fatal(err)
 	}
-	v := get()
-	if len(v.Cached) != 1 || v.Cached[0].URL != raw || !strings.HasPrefix(v.Cached[0].Source, "gramma-image:") {
+	v := cached()
+	if len(v) != 1 || v[0].URL != raw || !strings.HasPrefix(v[0].Source, "gramma-image:") {
 		t.Fatalf("cache state: %+v", v)
 	}
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
-	if len(get().Cached) != 0 {
+	if len(cached()) != 0 {
 		t.Fatal("stale image inventory survived removed file")
 	}
 }

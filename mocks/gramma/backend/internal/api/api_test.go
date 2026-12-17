@@ -363,13 +363,13 @@ func TestImagePolicySenderOverridesGlobal(t *testing.T) {
 	request(t, h, "PUT", message, map[string]string{"policy": "ask_first"}, 400)
 }
 
-func TestMailboxSummaryDoesNotPreloadFullHTMLOrImageData(t *testing.T) {
+func TestListViewDoesNotPreloadFullHTMLOrImageData(t *testing.T) {
 	h, store := apiTest(t)
 	full, err := store.Get(context.Background(), "seed-rich-text")
 	if err != nil || full.BodyHTML == "" {
 		t.Fatalf("missing rich fixture: %v", err)
 	}
-	response := request(t, h, "GET", "/v1/messages?account_id=work&mailbox=Inbox&summary=1", nil, 200)
+	response := request(t, h, "GET", "/v1/messages?account_id=work&mailbox=Inbox&view=1", nil, 200)
 	var page struct {
 		Messages []backend.Message `json:"messages"`
 	}
@@ -398,7 +398,7 @@ func TestMailboxSummaryDoesNotPreloadFullHTMLOrImageData(t *testing.T) {
 			return
 		}
 	}
-	t.Fatal("summary lost full content from thread API")
+	t.Fatal("list view lost full content from thread API")
 }
 
 func TestImageProxyCacheOnlyAndExplicitFetchHeaders(t *testing.T) {

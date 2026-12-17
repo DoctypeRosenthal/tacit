@@ -182,11 +182,6 @@ QtObject {
             }
             query.schedulePrefetch();
         }
-        function onThreadMessageLoaded(revision, message) {
-            if (revision !== query.revision)
-                return;
-            query.setMessages(query.messages.map(entry => entry.id === message.id ? message : entry));
-        }
         function onThreadMessageRecovered(revision, id, message, ok) {
             if (revision !== query.revision || id !== query.requestedMessageId)
                 return;

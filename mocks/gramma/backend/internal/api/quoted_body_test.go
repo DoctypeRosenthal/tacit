@@ -22,19 +22,17 @@ func TestQuotedBodyAPIAndCompactList(t *testing.T) {
 	if full.BodyParts == nil || len(full.BodyParts.Text) != 2 {
 		t.Fatal("message split missing")
 	}
-	for _, suffix := range []string{"&summary=1", "&view=1"} {
-		page := decode[backend.Page](t, request(t, h, "GET", "/v1/messages?account_id=work&mailbox=Inbox"+suffix, nil, 200))
-		found := false
-		for _, row := range page.Messages {
-			if row.ID == id {
-				found = true
-				if row.BodyParts != nil || row.BodyHTML != "" {
-					t.Fatal("list contains full body parts")
-				}
+	page := decode[backend.Page](t, request(t, h, "GET", "/v1/messages?account_id=work&mailbox=Inbox&view=1", nil, 200))
+	found := false
+	for _, row := range page.Messages {
+		if row.ID == id {
+			found = true
+			if row.BodyParts != nil || row.BodyHTML != "" {
+				t.Fatal("list contains full body parts")
 			}
 		}
-		if !found {
-			t.Fatal("message missing from list")
-		}
+	}
+	if !found {
+		t.Fatal("message missing from list")
 	}
 }

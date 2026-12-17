@@ -16,7 +16,6 @@ Item {
         property int threadRequests: 0
         property string imageConsentMessage: ""
         property int lastPrefetchTicket: 0
-        property var hydratedMessages: []
         property string lastSyncAccount: ""
         signal accountsLoaded(var accounts, bool ok)
         signal internetAccountRemovalProgress(string account, int removed, int total)
@@ -30,7 +29,6 @@ Item {
         signal imagePoliciesChanged()
         signal threadPrefetched(int ticket, var messages, bool ok)
         signal threadPrefetchImagesLoaded(int ticket, var messages)
-        signal threadMessageLoaded(int revision, var message)
         signal threadLoaded(int revision, var messages, bool ok)
         signal mailboxInvalidated()
         signal mailboxFirstPage(int revision, var messages)
@@ -69,7 +67,6 @@ Item {
         function saveDraft(localId, remoteId, draft) {}
         function loadThread(account, conversation, revision) { ++threadRequests; }
         function prefetchThread(account, conversation, ticket) { lastPrefetchTicket = ticket; }
-        function loadThreadImages(messages, revision) { hydratedMessages = messages; }
         function search(query, revision) {}
         function syncInbox(account) {
             lastSyncAccount = account;

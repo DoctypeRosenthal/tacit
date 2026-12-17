@@ -17,12 +17,10 @@ Item {
         property string consent: ""
         signal threadPrefetched(int ticket, var messages, bool ok)
         signal threadPrefetchImagesLoaded(int ticket, var messages)
-        signal threadMessageLoaded(int revision, var message)
         signal threadLoaded(int revision, var messages, bool ok)
         function allowMessageImages(id) { consent = id; }
         function loadThread(account, conversation, revision) {}
         function prefetchThread(account, conversation, ticket) {}
-        function loadThreadImages(messages, revision) {}
     }
     Component { id: readingFactory; Mail.ReadingState {} }
     TestCase {

@@ -14,7 +14,6 @@ Item {
         property int searchRequests: 0
         property string imageConsentMessage: ""
         property int lastPrefetchTicket: 0
-        property var hydratedMessages: []
         property string lastSyncAccount: ""
         property string deletedMessage: ""
         signal messageUpdated(string id, bool ok)
@@ -31,7 +30,6 @@ Item {
         signal imagePoliciesChanged()
         signal threadPrefetched(int ticket, var messages, bool ok)
         signal threadPrefetchImagesLoaded(int ticket, var messages)
-        signal threadMessageLoaded(int revision, var message)
         signal threadLoaded(int revision, var messages, bool ok)
         signal mailboxInvalidated()
         signal mailboxFirstPage(int revision, var messages)
@@ -43,7 +41,7 @@ Item {
         signal sendRejected(string draftId)
         signal failed()
         function loadAccounts() {}
-        function deleteTrashedMessage(id) { deletedMessage = id; }
+        function deleteFolderThread(id, ids, spam) { deletedMessage = id; }
         function allowMessageImages(id) { imageConsentMessage = id; }
         function imagePolicy(id, policy, revision) {}
         function replyMailbox(revision, messages, ok) {
@@ -59,7 +57,6 @@ Item {
         function loadDrafts(account, revision) {}
         function loadThread(account, conversation, revision) { ++threadRequests; }
         function prefetchThread(account, conversation, ticket) { lastPrefetchTicket = ticket; }
-        function loadThreadImages(messages, revision) { hydratedMessages = messages; }
         function search(query, revision) { ++searchRequests; }
         function syncInbox(account) {
             lastSyncAccount = account;
@@ -109,13 +106,13 @@ Item {
             client.threadLoaded(session.threadQuery.revision, [entry], true);
             search([entry]);
             compare(session.data.search.selectedId, entry.id);
-            session.act("deleteTrash");
+            session.act("deleteFolderThread", {ids: [entry.id]});
             compare(client.deletedMessage, entry.id);
             verify(Store.find(session.data, entry.id) !== null);
             client.messageUpdated(entry.id, false);
             verify(Store.find(session.data, entry.id) !== null);
             verify(session.data.search.ids.includes(entry.id));
-            session.act("deleteTrash");
+            session.act("deleteFolderThread", {ids: [entry.id]});
             client.messageUpdated(entry.id, true); // A flag update is not a deletion confirmation.
             verify(Store.find(session.data, entry.id) !== null);
             client.messagesDeleted([entry.id]);

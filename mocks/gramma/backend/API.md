@@ -21,7 +21,7 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | DELETE | `/v1/oauth/{provider}/{id}` | Cancel a browser sign-in; returns `{ok}` |
 | GET | `/v1/mailboxes/counts` | Array of `{account_id, mailbox, unread, total}` |
 | GET | `/v1/mailboxes/category-counts` | `[{account_id,category,unread,total}]` for each Gmail inbox category, counted as its list shows it |
-| GET | `/v1/messages` | `account_id`, `mailbox`, `q`, `limit` (default 50, max 100), `offset`. `summary=1` omits HTML and shortens bodies. `view=1` returns a list view instead, with `search`, `snapshot`, `category` (`personal`, `promotions`, `social`, `updates` or `forums`), `filter`, `sort`, `generation`, `locale`, `selected_id` |
+| GET | `/v1/messages` | `account_id`, `mailbox`, `q`, `limit` (default 50, max 100), `offset`. `view=1` returns a list view instead, without HTML and with shortened bodies; it takes `search`, `snapshot`, `category` (`personal`, `promotions`, `social`, `updates` or `forums`), `filter`, `sort`, `generation`, `locale`, `selected_id` |
 | GET | `/v1/messages/{id}` | Message with attachment metadata |
 | PATCH | `/v1/messages/{id}` | Optional `unread`, `flagged`, `mailbox` |
 | DELETE | `/v1/messages/{id}` | Delete a message in Trash for good; returns `{ok}` |
@@ -35,7 +35,6 @@ Transport: HTTP/JSON over a Unix domain socket. No TCP port. Use `http://localho
 | GET / PUT | `/v1/settings/image-policy` | Default remote-image policy; PUT takes `policy`: `always`, `never` or `ask_first` |
 | GET / PUT | `/v1/messages/{id}/image-policy` | Remote-image policy for the message's sender; PUT takes `policy`: `always` or `never` |
 | POST | `/v1/messages/{id}/image-consent` | Allow this message's remote images once; returns `{ok}` |
-| GET | `/v1/messages/{id}/image-state` | `{cached_images, origin_allowed}`; never fetches |
 | GET | `/v1/messages/{id}/headers` | `{headers: [{name, value}]}`: the header fields as the mail arrived, in order; mail without a kept header gets its main fields |
 | POST | `/v1/messages/{id}/unsubscribe` | Leaves the list that sent the mail: one-click HTTPS (RFC 8058) or a mail to its address; returns `{done}`, or `{done: false, open}` with the page to open when the list offers nothing else |
 | GET | `/v1/messages/{id}/remote-image?url=…` | Image bytes from the cache, fetched first if policy allows. `Cache-Control: only-if-cached` never fetches; an uncached image the policy blocks returns 504 |
