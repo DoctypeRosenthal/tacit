@@ -502,28 +502,12 @@
             <translation>Konto hinzufügen</translation>
         </message>
         <message>
-            <source>Remove an account</source>
-            <translation>Konto entfernen</translation>
-        </message>
-        <message>
-            <source>Remove %1</source>
-            <translation>%1 entfernen</translation>
-        </message>
-        <message>
-            <source>Remove %1 from this preview</source>
-            <translation>%1 aus dieser Vorschau entfernen</translation>
-        </message>
-        <message>
             <source>Your agent</source>
             <translation>Dein Agent</translation>
         </message>
         <message>
             <source>Draft replies for you to review</source>
             <translation>Antworten zur Durchsicht entwerfen</translation>
-        </message>
-        <message>
-            <source>Sort new mail into mailboxes</source>
-            <translation>Neue E-Mails in Postfächer einsortieren</translation>
         </message>
         <message>
             <source>Mail it may read</source>
@@ -1682,14 +1666,6 @@
         <message>
             <source>Messages in %1</source>
             <translation>Nachrichten in %1</translation>
-        </message>
-        <message>
-            <source>Getting your mail</source>
-            <translation>E-Mails werden abgerufen</translation>
-        </message>
-        <message>
-            <source>%1 of %2 messages imported from Personal.</source>
-            <translation>%1 von %2 Nachrichten aus dem privaten Konto importiert.</translation>
         </message>
         <message>
             <source>Importing mail</source>

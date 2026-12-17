@@ -16,15 +16,9 @@ Item {
     readonly property var t:K.Kit.tokens
     function roleName(role) { return ({Archive: qsTr("Archive"), Spam: qsTr("Spam"), Sent: qsTr("Sent"), Trash: qsTr("Trash")})[role] ?? role; }
     readonly property real pageInset:width<t.width.list?t.space.xl:t.space.page
-    // The room a field's focus ring takes outside it.
-    readonly property real ringRoom:t.state.focusGap+t.state.focusRing
-    // A one-line row's height: its words and the room above and below them.
-    readonly property real rowHeight:rowProbe.implicitHeight+t.space.l*2
-    K.TacitText {id:rowProbe;visible:false;text:"Ag"}
     readonly property bool twoColumns:width-pageInset*2>=t.width.panel*2+t.space.page
     readonly property real columnWidth:Math.min(twoColumns?t.width.rail*2:t.width.list,(width-pageInset*2-(twoColumns?t.space.page:0))/(twoColumns?2:1))
     property string editingSignature:""
-    property string removalEmail:""
     // What only this computer holds of an account (drafts, unsent mail), for the question before removing it.
     property var unsentHere: ({})
     Connections {
@@ -76,7 +70,7 @@ Item {
         property bool expanded:false
         // A row that opens what belongs to it in place under it (an account): the chevron turns while it is open.
         property bool expands:false
-        readonly property bool opens:options.length>0||actions.length>0||expands
+        readonly property bool opens:options.length>0||expands
         property var options:[]
         // A quiet word or number at the end of each option's line.
         property var details:[]
@@ -86,14 +80,11 @@ Item {
         property bool alert:false
         // A state that stands still and needs nothing (an account disconnected): its value a step quieter.
         property bool paused:false
-        // What the row's menu does, when it acts rather than chooses: [{label, risk}]; actionPicked says which.
-        property var actions:[]
         signal picked(int index)
-        signal actionPicked(int index)
         width:settings.columnWidth;height:rowContent.implicitHeight+settings.t.space.l*2
         readonly property string displayValue: options.length ? Labels.display(value) : value
         text:"";Accessible.name:label+", "+displayValue
-        onActivated:if(options.length||actions.length)menu.openAt(row,row.width-menu.implicitWidth,row.height+settings.t.space.xs)
+        onActivated:if(options.length)menu.openAt(row,row.width-menu.implicitWidth,row.height+settings.t.space.xs)
         ColumnLayout {
             id:rowContent
             anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
@@ -116,7 +107,7 @@ Item {
             K.TacitText {visible:row.note!=="";Layout.fillWidth:true;wrapMode:Text.Wrap;text:row.note;size:"meta";ink:"meta"}
         }
         Rule {visible:row.rule;anchors.bottom:parent.bottom;width:parent.width}
-        GrammaMenu {id:menu;items:row.actions.length?row.actions.map(a=>({label:a.label,risk:!!a.risk})):row.options.map((v,i)=>({label:Labels.display(v),detail:row.details[i]??"",checked:row.chosen>=0?i===row.chosen:v===row.value}));onPicked:i=>row.actions.length?row.actionPicked(i):row.picked(i)}
+        GrammaMenu {id:menu;items:row.options.map((v,i)=>({label:Labels.display(v),detail:row.details[i]??"",checked:row.chosen>=0?i===row.chosen:v===row.value}));onPicked:i=>row.picked(i)}
     }
     // A signature: its row, and under it the editor it opens in place. What is typed is kept at once; Done closes it.
     component Signature:Column {
@@ -403,12 +394,8 @@ Item {
                 Item {
                     // The button at its foot, as far from the last account's rule as rows are from their groups.
                     width:parent.width;height:addRow.height+settings.t.space.l+settings.t.space.xs
-                    Row {id:addRow;anchors.bottom:parent.bottom;spacing:settings.t.space.xl+settings.t.space.xs/2
-                        K.Slab {text:qsTr("Add account");onActivated:settings.controller.act("setup")}
-                        GrammaAction {visible:!settings.controller.mailboxClient;text:qsTr("Remove an account");onActivated:removeMenu.openAt(this,0,height)}
-                    }
+                    K.Slab {id:addRow;anchors.bottom:parent.bottom;text:qsTr("Add account");onActivated:settings.controller.act("setup")}
                 }
-                GrammaAction {visible:settings.removalEmail!=="";text:qsTr("Remove %1").arg(settings.removalEmail);risk:true;confirm:qsTr("Remove %1 from this preview").arg(settings.removalEmail);onActivated:{settings.controller.act("removeAccount",{email:settings.removalEmail});settings.removalEmail="";}}
             }
             Column {
                 id:sendingSection
@@ -432,7 +419,6 @@ Item {
                 x:0;y:accountsSection.y+accountsSection.height+columns.gap;width:settings.columnWidth;spacing:0
                 Heading {text:qsTr("Your agent");agent:true}
                 Toggle {label:qsTr("Draft replies for you to review");checked:!!settings.controller.settings.agentDrafts;onToggled:v=>settings.controller.act("setting",{key:"agentDrafts",value:v})}
-                Toggle {visible: !settings.controller.mailboxClient;label:qsTr("Sort new mail into mailboxes");checked:!!settings.controller.settings.agentSort;onToggled:v=>settings.controller.act("setting",{key:"agentSort",value:v})}
                 Setting {
                     objectName: "agentScopeSetting"
                     // All accounts, or one signed-in account, kept by its id (the preview's accounts by their names).
@@ -498,7 +484,6 @@ Item {
         }
     }
     }
-    GrammaMenu {id:removeMenu;items:settings.controller.accounts.map(a=>({label:a.name+", "+a.email}));onPicked:i=>settings.removalEmail=settings.controller.accounts[i].email}
     K.Glide {view:view}
     K.ScrollBar {view:view;anchors.fill:view}
 }

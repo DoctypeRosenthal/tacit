@@ -1016,8 +1016,7 @@ QtObject {
         if (action === "sort") p = Object.assign({}, p, {value: "Newest first"});
         if (action === "filter" && p.value === "All") p = Object.assign({}, p, {value: "All mail"});
         if (mailboxClient && selected?.backendAccount) {
-            const target = action === "archive" ? "Archive" : action === "trashConversation" ? "Trash"
-                : action === "move" ? p.folder : "";
+            const target = action === "trashConversation" ? "Trash" : action === "move" ? p.folder : "";
             const reported = syncStatusByAccount[selected.backendAccount]?.folders;
             if (["Archive", "Trash", "Spam", "Sent"].includes(target) && reported?.Inbox && !reported[target]) {
                 act("notice", {text: qsTr("This folder is not assigned. Choose a server folder in Settings.")});
@@ -1121,9 +1120,7 @@ QtObject {
             draftSync.discard(draft);
         if (mailboxClient && selected) {
             const current = selected;
-            if (action === "archive")
-                mailboxClient.updateMessage(current.id, {mailbox: "Archive"});
-            else if (action === "move")
+            if (action === "move")
                 mailboxClient.updateMessage(current.id, {mailbox: p.folder});
             else if (action === "unread")
                 mailboxClient.updateMessage(current.id, {unread: !current.unread});
@@ -1221,7 +1218,7 @@ QtObject {
         act("reply", {mode: mode, agent: !!agent, sourceId: sourceId});
         editorRequested();
     }
-    property Timer clock: Timer { interval: 500; repeat: true; running: (!state.mailboxClient && state.hasPending) || state.ui.view === "importing"; onTriggered: state.act("tick") }
+    property Timer clock: Timer { interval: 500; repeat: true; running: !state.mailboxClient && state.hasPending; onTriggered: state.act("tick") }
     Component.onCompleted: {
         openKeptSettings();
         const now = Date.now();

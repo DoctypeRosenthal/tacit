@@ -325,8 +325,6 @@ public:
             if (revision != latestThreadRevision)
                 return;
             emit threadLoaded(revision, messages, ok);
-            if (ok)
-                loadThreadImages(messages, revision);
         });
     }
 
@@ -339,9 +337,7 @@ public:
                     emit threadMessageRecovered(revision, id, {}, false);
                     return;
                 }
-                loadInlineImages({message}, 0, 0, [this, id, revision](const QVariantList &messages) {
-                    emit threadMessageRecovered(revision, id, messages.first().toMap(), true);
-                });
+                emit threadMessageRecovered(revision, id, withInlineImages({message}).first().toMap(), true);
             });
     }
 
@@ -349,27 +345,9 @@ public:
     {
         requestThread(account, conversation, [this, ticket](const QVariantList &messages, bool ok) {
             emit threadPrefetched(ticket, messages, ok);
-            if (ok) {
-                loadInlineImages(messages, 0, 0, [this, ticket](const QVariantList &loaded) {
-                    emit threadPrefetchImagesLoaded(ticket, loaded);
-                });
-            }
+            if (ok)
+                emit threadPrefetchImagesLoaded(ticket, messages);
         });
-    }
-
-    Q_INVOKABLE void loadThreadImages(const QVariantList &messages, int revision)
-    {
-        latestThreadRevision = revision;
-        auto pending = std::make_shared<QVariantList>();
-        for (const auto &entry : messages) {
-            const auto message = entry.toMap();
-            if (message.value("body_html").toString().contains("cid:")
-                && !message.value("attachments").toList().isEmpty())
-                pending->append(entry);
-        }
-        const auto workers = qMin<qsizetype>(4, pending->size());
-        for (qsizetype worker = 0; worker < workers; ++worker)
-            loadNextThreadImageMessage(pending, revision);
     }
 
     Q_INVOKABLE void suggestAddresses(const QString &account, const QString &query, int revision)
@@ -952,7 +930,6 @@ signals:
     void threadPrefetched(int ticket, const QVariantList &messages, bool ok);
     void threadPrefetchImagesLoaded(int ticket, const QVariantList &messages);
     void threadMessageRecovered(int revision, const QString &id, const QVariantMap &message, bool ok);
-    void threadMessageLoaded(int revision, const QVariantMap &message);
     void searchFirstPage(int revision, const QVariantList &messages);
     void addressSuggestionsLoaded(int revision, const QVariantList &addresses);
     void searched(int revision, const QVariantList &messages, bool ok);
@@ -1037,37 +1014,19 @@ private:
     {
         const auto route = QStringLiteral("/v1/conversations/") + encode(conversation)
             + "?account_id=" + encode(account);
-        requestDocument("GET", route, {}, [this, complete](const QJsonDocument &document, bool ok) {
+        requestDocument("GET", route, {}, [complete](const QJsonDocument &document, bool ok) {
             if (!ok || !document.isArray()) { complete({}, false); return; }
-            loadInlineImages(document.array().toVariantList(), 0, 0,
-                [complete](const QVariantList &messages) { complete(messages, true); });
+            complete(withInlineImages(document.array().toVariantList()), true);
         }, "5");
     }
 
     int latestThreadRevision = 0;
 
-    void loadNextThreadImageMessage(const std::shared_ptr<QVariantList> &pending, int revision)
+    // The pictures in each mail's text, with the address the reader loads them from.
+    static QVariantList withInlineImages(QVariantList messages)
     {
-        if (revision != latestThreadRevision || pending->isEmpty())
-            return;
-        const auto entry = pending->takeLast();
-        loadInlineImages({entry}, 0, 0, [this, pending, revision, entry](const QVariantList &loaded) {
-            if (revision != latestThreadRevision)
-                return;
-            if (loaded.first() != entry)
-                emit threadMessageLoaded(revision, loaded.first().toMap());
-            QTimer::singleShot(0, this, [this, pending, revision] {
-                loadNextThreadImageMessage(pending, revision);
-            });
-        });
-    }
-
-    void loadInlineImages(QVariantList messages, qsizetype row, qsizetype firstFile,
-                          const std::function<void(const QVariantList &)> &complete)
-    {
-        Q_UNUSED(firstFile);
-        for (; row < messages.size(); ++row) {
-            auto message = messages[row].toMap();
+        for (auto &loaded : messages) {
+            auto message = loaded.toMap();
             const auto html = message.value("body_html").toString();
             auto files = message.value("attachments").toList();
             for (auto &entry : files) {
@@ -1084,9 +1043,9 @@ private:
                 entry = file;
             }
             message.insert("attachments", files);
-            messages[row] = message;
+            loaded = message;
         }
-        complete(messages);
+        return messages;
     }
 
     void loadDraftInlineImages(QVariantList messages, qsizetype row, qsizetype firstFile,

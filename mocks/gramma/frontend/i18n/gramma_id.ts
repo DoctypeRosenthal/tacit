@@ -502,28 +502,12 @@
             <translation>Tambah akun</translation>
         </message>
         <message>
-            <source>Remove an account</source>
-            <translation>Hapus akun</translation>
-        </message>
-        <message>
-            <source>Remove %1</source>
-            <translation>Hapus %1</translation>
-        </message>
-        <message>
-            <source>Remove %1 from this preview</source>
-            <translation>Hapus %1 dari pratinjau ini</translation>
-        </message>
-        <message>
             <source>Your agent</source>
             <translation>Agen Anda</translation>
         </message>
         <message>
             <source>Draft replies for you to review</source>
             <translation>Buat draf balasan untuk Anda tinjau</translation>
-        </message>
-        <message>
-            <source>Sort new mail into mailboxes</source>
-            <translation>Pilah email baru ke kotak surat</translation>
         </message>
         <message>
             <source>Mail it may read</source>
@@ -1678,14 +1662,6 @@
         <message>
             <source>Messages in %1</source>
             <translation>Pesan di %1</translation>
-        </message>
-        <message>
-            <source>Getting your mail</source>
-            <translation>Mengambil email Anda</translation>
-        </message>
-        <message>
-            <source>%1 of %2 messages imported from Personal.</source>
-            <translation>%1 dari %2 pesan dari akun pribadi telah diimpor.</translation>
         </message>
         <message>
             <source>Importing mail</source>

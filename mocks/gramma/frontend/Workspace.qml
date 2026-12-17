@@ -25,7 +25,6 @@ FocusScope {
         value: true
         when: !!workspace.controller.settings.reducedMotion
     }
-    readonly property bool showingMailLoading: !controller.mailboxClient && controller.ui.view === "importing"
     readonly property var t: K.Kit.tokens
     readonly property real listMinimum: t.width.rail + t.space.xl
     readonly property real readerMinimum: t.width.panel + t.space.page * 2
@@ -46,7 +45,7 @@ FocusScope {
     property string activeView: controller.ui.view
     onSelectionChanged: if (selection)
         compactReading = true
-    onActiveViewChanged: if (["draft", "compose", "importing"].includes(activeView))
+    onActiveViewChanged: if (["draft", "compose"].includes(activeView))
         compactReading = true
 
     // The Outbox lists what waits to be sent in its own list, not as mail in the message list.
@@ -962,7 +961,7 @@ FocusScope {
             Reader {
                 id: reader
                 objectName: "threadReader"
-                visible: !workspace.showingMailLoading && (!!workspace.controller.selected || ["draft", "compose"].includes(workspace.controller.ui.view))
+                visible: !!workspace.controller.selected || ["draft", "compose"].includes(workspace.controller.ui.view)
                 anchors.fill: parent
                 controller: workspace.controller
                 compact: workspace.compact
@@ -1033,32 +1032,8 @@ FocusScope {
                     onFinished: readerSnapshot.clear()
                 }
             }
-            Column {
-                visible: workspace.showingMailLoading
-                x: reader.textX
-                y: reading.statusTop
-                width: reader.textWidth
-                spacing: workspace.t.space.xl
-                Headline {
-                    width: parent.width
-                    text: qsTr("Getting your mail")
-                }
-                K.TacitText {
-                    text: qsTr("%1 of %2 messages imported from Personal.")
-                          .arg(workspace.controller.ui.imported.toLocaleString(Qt.locale(), "f", 0))
-                          .arg((8600).toLocaleString(Qt.locale(), "f", 0))
-                    ink: "sec"
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                }
-                K.Progress {
-                    width: parent.width
-                    value: workspace.controller.ui.imported / 8600
-                    label: qsTr("Importing mail")
-                }
-            }
             K.PageState {
-                visible: !reader.visible && !workspace.showingMailLoading
+                visible: !reader.visible
                     && !(workspace.controller.selectedRow && workspace.controller.threadQuery.loading)
                 x: reader.textX
                 y: reading.statusTop

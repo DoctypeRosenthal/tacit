@@ -502,28 +502,12 @@
             <translation>खाता जोड़ें</translation>
         </message>
         <message>
-            <source>Remove an account</source>
-            <translation>खाता हटाएँ</translation>
-        </message>
-        <message>
-            <source>Remove %1</source>
-            <translation>%1 हटाएँ</translation>
-        </message>
-        <message>
-            <source>Remove %1 from this preview</source>
-            <translation>इस पूर्वावलोकन से %1 हटाएँ</translation>
-        </message>
-        <message>
             <source>Your agent</source>
             <translation>आपका एजेंट</translation>
         </message>
         <message>
             <source>Draft replies for you to review</source>
             <translation>आपकी समीक्षा के लिए जवाबों के ड्राफ़्ट बनाएँ</translation>
-        </message>
-        <message>
-            <source>Sort new mail into mailboxes</source>
-            <translation>नए ईमेल मेलबॉक्स में क्रमबद्ध करें</translation>
         </message>
         <message>
             <source>Mail it may read</source>
@@ -1682,14 +1666,6 @@
         <message>
             <source>Messages in %1</source>
             <translation>%1 में संदेश</translation>
-        </message>
-        <message>
-            <source>Getting your mail</source>
-            <translation>आपके ईमेल प्राप्त किए जा रहे हैं</translation>
-        </message>
-        <message>
-            <source>%1 of %2 messages imported from Personal.</source>
-            <translation>निजी खाते से %2 में से %1 संदेश आयात हुए।</translation>
         </message>
         <message>
             <source>Importing mail</source>
