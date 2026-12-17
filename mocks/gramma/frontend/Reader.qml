@@ -42,7 +42,6 @@ Item {
         id: bodyMetrics
         font: bodyTypography.font
     }
-    readonly property bool queued: !!message?.replies.some(reply => reply.status === "queued")
     // The newest mail in the conversation from a list that can be left, unless it was left already.
     readonly property var listMail: {
         const mail = [message].concat(message?.history ?? []).filter(entry => entry?.unsubscribe && !entry.outgoing)
@@ -71,16 +70,9 @@ Item {
                 agent: presentation.draft.agent, edited: presentation.draft.edited
             }) : Object.assign({historical: true}, entry));
         }
-        const context = queued && !editing;
-        if (!message.outgoing && (!context || history.length > 0)) {
-            const body = context && message.id === "mara"
-                       ? qsTr("Could you take a look at the navigation and the message header before Thursday? The interface should stay quiet, with the content doing most of the talking.")
-                       : message.body;
+        if (!message.outgoing) {
             history.push(Object.assign({}, message, {
                 primary: true,
-                context: context,
-                excerpt: body !== message.body,
-                body: body,
                 date: [message.day, message.time].filter(Boolean).join(" ")
             }));
         }
@@ -143,7 +135,7 @@ Item {
             if (next[id] !== undefined)
                 return;
             next[id] = entry.backendAccount ? index === entries.length - 1
-                : entry.historical ? !!entry.expanded : !entry.context;
+                : entry.historical ? !!entry.expanded : true;
             changed = true;
         });
         if (changed)
@@ -556,9 +548,9 @@ Item {
                                 return agentEntry.visible ? agentEntry.tickOffset : draftTimeline.visible ? footerEditor.item.fromCenter : -1;
                             }
                             replyEditorComponent: index === reader.replySourceIndex && !reader.controller.ui.attachment ? editorComponent : null
-                            actionsVisible: !reader.restrictedFolder && !modelData.context && !reader.editing
+                            actionsVisible: !reader.restrictedFolder && !reader.editing
                                 && !["queued", "sending"].includes(modelData.status)
-                            restorable: modelData.folder === "Trash" && !modelData.context && !reader.editing
+                            restorable: modelData.folder === "Trash" && !reader.editing
                                 && (!reader.inTrash || reader.trashedCount > 1)
                             trashNoted: !reader.inTrash
                             onToggleRequested: reader.toggleMessage(entry.renderId ?? entry.id)

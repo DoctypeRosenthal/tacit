@@ -1203,10 +1203,6 @@
             <translation>आप</translation>
         </message>
         <message>
-            <source>Could you take a look at the navigation and the message header before Thursday? The interface should stay quiet, with the content doing most of the talking.</source>
-            <translation>क्या तुम गुरुवार से पहले नेविगेशन और संदेश का हेडर देख सकते हो? इंटरफ़ेस सादा रहे ताकि ध्यान सामग्री पर जाए।</translation>
-        </message>
-        <message>
             <source>Inbox</source>
             <translation>इनबॉक्स</translation>
         </message>
@@ -1403,10 +1399,6 @@
             <translation>%1 फैलाएँ</translation>
         </message>
         <message>
-            <source>Waiting to send</source>
-            <translation>भेजे जाने की प्रतीक्षा है</translation>
-        </message>
-        <message>
             <source>Sending…</source>
             <translation>भेजा जा रहा है…</translation>
         </message>
@@ -1415,16 +1407,8 @@
             <translation>%1 · भेजा गया</translation>
         </message>
         <message>
-            <source>Retry sending</source>
-            <translation>फिर भेजने की कोशिश करें</translation>
-        </message>
-        <message>
             <source>Could not load the full message. Try again</source>
             <translation>पूरा संदेश लोड नहीं हो सका। फिर कोशिश करें</translation>
-        </message>
-        <message>
-            <source>Excerpt from the original message</source>
-            <translation>मूल संदेश का अंश</translation>
         </message>
         <message>
             <source>External images</source>

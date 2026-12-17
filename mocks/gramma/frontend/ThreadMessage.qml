@@ -68,7 +68,7 @@ Column {
     readonly property var renderedBody: entry.presentation?.draft ?? entry
     readonly property string plainBodyInk: controller.settings.bodyInk === "smart" ? "meta" : controller.settings.bodyInk
     readonly property bool quotedHistoryExpanded: controller.quotedHistoryExpansion?.[renderId] === true
-    readonly property var bodyParts: entry.excerpt ? null : (renderedBody.bodyParts ?? renderedBody.body_parts ?? null)
+    readonly property var bodyParts: renderedBody.bodyParts ?? renderedBody.body_parts ?? null
     readonly property string preparedHTML: MailStore.quotedBodyHTML(bodyParts?.html,
         renderedBody.bodyHtml ?? renderedBody.body_html ?? "")
     readonly property string preparedText: MailStore.quotedBodyText(bodyParts?.text,
@@ -80,7 +80,6 @@ Column {
     // Pictures in the text that could not be loaded go back to the attachments, where they can still be opened or saved.
     property var failedPictures: []
     onRenderIdChanged: failedPictures = []
-    readonly property bool previewWaitingToSend: entry.status === "queued" && !controller.mailboxClient
     readonly property bool hasQuotedHistory: (htmlBody.active && !htmlBody.failed
         ? bodyParts?.html : bodyParts?.text)?.some(part => part.kind === "quotedHistory") ?? false
     readonly property bool layoutPending: htmlBody.loading
@@ -106,7 +105,7 @@ Column {
         height: message.t.space.page + message.expansionProgress * (Math.max(
             message.t.space.page + message.t.space.m,
             (message.t.space.page + message.t.space.m) / 2 + message.t.space.m + recipients.implicitHeight) - message.t.space.page)
-        objectName: (message.entry.historical ? "history-" : message.entry.context ? "contextHeader-" : "messageHeader-") + message.entry.id
+        objectName: (message.entry.historical ? "history-" : "messageHeader-") + message.entry.id
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: (message.expanded ? qsTr("Collapse %1") : qsTr("Expand %1")).arg(message.entry.from)
@@ -180,7 +179,7 @@ Column {
 
             HeaderDetails {
                 objectName: "headerDetails-" + message.entry.id
-                visible: message.expanded && !message.entry.excerpt
+                visible: message.expanded
                 Layout.preferredHeight: message.senderRowHeight
                 Layout.leftMargin: -message.t.space.s
                 client: message.controller.mailboxClient
@@ -202,7 +201,7 @@ Column {
                 objectName: "deliveryStatus-" + message.entry.id
                 text: {
                     switch (message.entry.status) {
-                    case "queued": return message.previewWaitingToSend ? qsTr("Waiting to send") : qsTr("Sending…");
+                    case "queued":
                     case "sending": return qsTr("Sending…");
                     case "sent": return Number.isFinite(message.entry.timestamp)
                         ? Qt.formatTime(new Date(message.entry.timestamp), Qt.locale().timeFormat(Locale.ShortFormat))
@@ -305,58 +304,10 @@ Column {
                 senderAddress: message.entry.address ?? ""
             }
 
-            Rectangle {
-                objectName: "waitingToSend-" + message.entry.id
-                visible: message.previewWaitingToSend
-                width: parent.width
-                height: queueStatus.implicitHeight + 2 * message.t.space.m
-                radius: message.t.radius.panel
-                color: Qt.alpha(message.t.inkMain, message.t.wash.action)
-
-                Column {
-                    id: queueStatus
-                    x: message.t.space.m
-                    y: message.t.space.m
-                    width: parent.width - 2 * x
-                    spacing: message.t.space.s
-
-                    RowLayout {
-                        width: parent.width
-                        spacing: message.t.space.s
-
-                        K.Symbol {
-                            text: "clock"
-                            Layout.alignment: Qt.AlignTop
-                        }
-
-                        K.TacitText {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            weight: "strong"
-                            text: qsTr("Waiting to send")
-                        }
-                    }
-
-                    Flow {
-                        width: parent.width
-                        spacing: message.t.space.l
-
-                        GrammaAction { text: qsTr("Retry sending"); onActivated: message.controller.act("retry") }
-                    }
-                }
-            }
-
             GrammaAction {
                 visible: message.entry.bodyPreview === true
                 text: qsTr("Could not load the full message. Try again")
                 onActivated: message.controller.threadQuery.refresh()
-            }
-
-            K.TacitText {
-                visible: !!message.entry.excerpt
-                text: qsTr("Excerpt from the original message")
-                size: "meta"
-                ink: "meta"
             }
 
             Rectangle {
@@ -441,7 +392,7 @@ Column {
                     readonly property bool failed: !!lease && (lease.status === Loader.Error
                         || (lease.status === Loader.Ready && !!item && !item.loading && !item.ready))
                     property string retainedMessageId: ""
-                    readonly property bool active: !message.entry.excerpt && html.trim() !== ""
+                    readonly property bool active: html.trim() !== ""
                         && (message.expanded || retainedMessageId === message.renderId)
                     readonly property var documentData: ({html, messageId: message.renderId,
                         searchTerm: message.controller.ui.searching ? message.controller.ui.query : "",
@@ -687,7 +638,7 @@ Column {
                     && (!message.placedPictures.includes(file.id) || message.failedPictures.includes(file.id)))
                 onPreviewRequested: file => message.controller.act("preview", {file: file})
                 onSaveRequested: files => message.controller.saveAttachment(files)
-                visible: !message.entry.context && files.length > 0
+                visible: files.length > 0
             }
 
             K.TacitText {

@@ -55,7 +55,6 @@ Item {
             try {
                 language.select("de");
                 compare(findChild(message, "deliveryStatus-forward").text, "Wird gesendet…");
-                verify(!findChild(message, "waitingToSend-forward").visible);
             } finally {
                 language.select("en");
             }

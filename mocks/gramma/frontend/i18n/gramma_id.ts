@@ -1201,10 +1201,6 @@
             <translation>Anda</translation>
         </message>
         <message>
-            <source>Could you take a look at the navigation and the message header before Thursday? The interface should stay quiet, with the content doing most of the talking.</source>
-            <translation>Bisakah kamu melihat navigasi dan bagian kepala pesan sebelum Kamis? Tampilannya sebaiknya tetap sederhana agar isinya lebih menonjol.</translation>
-        </message>
-        <message>
             <source>Inbox</source>
             <translation>Kotak masuk</translation>
         </message>
@@ -1400,10 +1396,6 @@
             <translation>Perluas %1</translation>
         </message>
         <message>
-            <source>Waiting to send</source>
-            <translation>Menunggu dikirim</translation>
-        </message>
-        <message>
             <source>Sending…</source>
             <translation>Mengirim…</translation>
         </message>
@@ -1412,16 +1404,8 @@
             <translation>%1 · Terkirim</translation>
         </message>
         <message>
-            <source>Retry sending</source>
-            <translation>Coba kirim lagi</translation>
-        </message>
-        <message>
             <source>Could not load the full message. Try again</source>
             <translation>Gagal memuat pesan lengkap. Coba lagi</translation>
-        </message>
-        <message>
-            <source>Excerpt from the original message</source>
-            <translation>Kutipan dari pesan asli</translation>
         </message>
         <message>
             <source>External images</source>

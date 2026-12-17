@@ -1081,13 +1081,6 @@ QtObject {
                 mailboxClient.updateMessage(id, {mailbox: "Drafts"});
             }
         }
-        if (mailboxClient && action === "retry") {
-            for (const job of Object.values(outbox)) {
-                if (job.state === "failed" || job.state === "uncertain")
-                    mailboxClient.retrySend(job.id);
-            }
-            return;
-        }
         if (mailboxClient && action === "send") {
             if (!draft || draftSync.sendingId)
                 return;

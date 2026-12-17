@@ -1203,10 +1203,6 @@
             <translation>Du</translation>
         </message>
         <message>
-            <source>Could you take a look at the navigation and the message header before Thursday? The interface should stay quiet, with the content doing most of the talking.</source>
-            <translation>Kannst du dir vor Donnerstag die Navigation und den Nachrichtenkopf ansehen? Die Oberfläche sollte dezent bleiben, damit der Inhalt im Mittelpunkt steht.</translation>
-        </message>
-        <message>
             <source>Inbox</source>
             <translation>Posteingang</translation>
         </message>
@@ -1403,10 +1399,6 @@
             <translation>%1 ausklappen</translation>
         </message>
         <message>
-            <source>Waiting to send</source>
-            <translation>Wartet auf Versand</translation>
-        </message>
-        <message>
             <source>Sending…</source>
             <translation>Wird gesendet…</translation>
         </message>
@@ -1415,16 +1407,8 @@
             <translation>%1 · Gesendet</translation>
         </message>
         <message>
-            <source>Retry sending</source>
-            <translation>Versand erneut versuchen</translation>
-        </message>
-        <message>
             <source>Could not load the full message. Try again</source>
             <translation>Vollständige Nachricht konnte nicht geladen werden. Erneut versuchen</translation>
-        </message>
-        <message>
-            <source>Excerpt from the original message</source>
-            <translation>Auszug aus der ursprünglichen Nachricht</translation>
         </message>
         <message>
             <source>External images</source>
